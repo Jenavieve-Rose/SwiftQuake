@@ -1,0 +1,79 @@
+// swift-tools-version: 6.2
+// SPDX-License-Identifier: GPL-2.0-or-later
+import PackageDescription
+
+/// Settings every SwiftQuake module compiles with. Strictness is a project rule, not a per-target choice.
+let strictSwiftSettings: [SwiftSetting] = [
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .treatAllWarnings(as: .error),
+]
+
+let package = Package(
+    name: "SwiftQuakeEngine",
+    platforms: [.macOS(.v26)],
+    products: [
+        .library(name: "QuakeFoundation", targets: ["QuakeFoundation"]),
+        .library(name: "QuakeCommands", targets: ["QuakeCommands"]),
+        .library(name: "QuakeHost", targets: ["QuakeHost"]),
+        .library(name: "QuakeAssets", targets: ["QuakeAssets"]),
+        // Test-only: lets the app test target share retail-data discovery and tags.
+        .library(name: "QuakeTestSupport", targets: ["QuakeTestSupport"]),
+    ],
+    targets: [
+        .target(name: "QuakeFoundation", swiftSettings: strictSwiftSettings),
+        .target(
+            name: "QuakeCommands",
+            dependencies: ["QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeHost",
+            dependencies: ["QuakeCommands", "QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeAssets",
+            dependencies: ["QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+
+        .target(
+            name: "QuakeTestSupport",
+            dependencies: ["QuakeFoundation"],
+            path: "Tests/QuakeTestSupport",
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeTestSupportTests",
+            dependencies: ["QuakeTestSupport"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeFoundationTests",
+            dependencies: ["QuakeFoundation", "QuakeTestSupport"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeCommandsTests",
+            dependencies: ["QuakeCommands", "QuakeFoundation", "QuakeTestSupport"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeHostTests",
+            dependencies: ["QuakeHost", "QuakeCommands", "QuakeFoundation", "QuakeTestSupport"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeAssetsTests",
+            dependencies: ["QuakeAssets", "QuakeFoundation", "QuakeTestSupport"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)

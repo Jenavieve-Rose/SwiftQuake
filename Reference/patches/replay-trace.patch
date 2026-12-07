@@ -1,0 +1,15 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/cl_parse.c
++++ b/cl_parse.c
+@@ -737,0 +738 @@
++	Ref_DemoPacket(net_message.cursize);
+@@ -744,0 +746 @@
++		if (cmd >= 0) Ref_DemoOpcode(cmd, msg_readcount - 1);
+--- a/r_part.c
++++ b/r_part.c
+@@ -727,0 +728 @@
++		Ref_DemoParticle(p->org, (int)p->color);
+--- a/cl_main.c
++++ b/cl_main.c
+@@ -453,0 +454 @@
++	Ref_DemoFraction(frac);

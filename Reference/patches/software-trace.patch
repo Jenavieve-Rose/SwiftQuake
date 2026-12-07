@@ -1,0 +1,17 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/d_edge.c
++++ b/d_edge.c
+@@ -209,0 +210 @@
++			Ref_RasterSurface(s);
+--- a/r_main.c
++++ b/r_main.c
+@@ -986,0 +987 @@
++	Ref_RasterStage("world");
+@@ -1001,0 +1003 @@
++	Ref_RasterStage("models");
+@@ -1009,0 +1012 @@
++	Ref_RasterStage("weapon");
+@@ -1017,0 +1021 @@
++	Ref_RasterStage("particles");
+@@ -1023,0 +1028 @@
++	Ref_RasterStage("screen");

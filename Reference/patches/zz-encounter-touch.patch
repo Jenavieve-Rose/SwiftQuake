@@ -1,0 +1,5 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/pr_exec.c
++++ b/pr_exec.c
+@@ -372,0 +373 @@
++	Ref_EncounterTouch(fnum);

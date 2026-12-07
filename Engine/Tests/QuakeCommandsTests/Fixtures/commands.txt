@@ -1,0 +1,5 @@
+first
+middle
+-- next host frame --
+resumed
+last;quoted

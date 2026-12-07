@@ -1,0 +1,139 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/common.h
++++ b/common.h
+@@ -63,7 +63,7 @@
+ // (type *)STRUCT_FROM_LINK(link_t *link, type, member)
+ // ent = STRUCT_FROM_LINK(link,entity_t,order)
+ // FIXME: remove this mess!
+-#define	STRUCT_FROM_LINK(l,t,m) ((t *)((byte *)l - (int)&(((t *)0)->m)))
++#define	STRUCT_FROM_LINK(l,t,m) ((t *)((byte *)l - offsetof(t, m)))
+ 
+ //============================================================================
+ 
+--- a/d_edge.c
++++ b/d_edge.c
+@@ -195,7 +195,7 @@
+ 			d_zistepv = s->d_zistepv;
+ 			d_ziorigin = s->d_ziorigin;
+ 
+-			D_DrawSolidSurface (s, (int)s->data & 0xFF);
++			D_DrawSolidSurface (s, (int)((uintptr_t)s->data & 0xFF));
+ 			D_DrawZSpans (s->spans);
+ 		}
+ 	}
+--- a/d_surf.c
++++ b/d_surf.c
+@@ -138,8 +138,8 @@
+ 	if ((size <= 0) || (size > 0x10000))
+ 		Sys_Error ("D_SCAlloc: bad cache size %d\n", size);
+ 	
+-	size = (int)&((surfcache_t *)0)->data[size];
+-	size = (size + 3) & ~3;
++	size += offsetof(surfcache_t, data);
++	size = (size + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
+ 	if (size > sc_size)
+ 		Sys_Error ("D_SCAlloc: %i > cache size",size);
+ 
+--- a/host.c
++++ b/host.c
+@@ -915,6 +915,7 @@
+ 	Hunk_AllocName (0, "-HOST_HUNKLEVEL-");
+ 	host_hunklevel = Hunk_LowMark ();
+ 
++	Ref_RegisterCommands();
+ 	host_initialized = true;
+ 	
+ 	Sys_Printf ("========Quake Initialized=========\n");	
+--- a/sys_null.c
++++ b/sys_null.c
+@@ -178,11 +178,7 @@
+ 
+ double Sys_FloatTime (void)
+ {
+-	static double t;
+-	
+-	t += 0.1;
+-	
+-	return t;
++	return Ref_Time();
+ }
+ 
+ char *Sys_ConsoleInput (void)
+@@ -208,25 +204,3 @@
+ 
+ //=============================================================================
+ 
+-void main (int argc, char **argv)
+-{
+-	static quakeparms_t    parms;
+-
+-	parms.memsize = 8*1024*1024;
+-	parms.membase = malloc (parms.memsize);
+-	parms.basedir = ".";
+-
+-	COM_InitArgv (argc, argv);
+-
+-	parms.argc = com_argc;
+-	parms.argv = com_argv;
+-
+-	printf ("Host_Init\n");
+-	Host_Init (&parms);
+-	while (1)
+-	{
+-		Host_Frame (0.1);
+-	}
+-}
+-
+-
+--- a/vid_null.c
++++ b/vid_null.c
+@@ -29,24 +29,27 @@
+ 
+ byte	vid_buffer[BASEWIDTH*BASEHEIGHT];
+ short	zbuffer[BASEWIDTH*BASEHEIGHT];
+-byte	surfcache[256*1024];
++static union { void *alignment; byte bytes[SURFCACHE_SIZE_AT_320X200]; } surface_cache;
+ 
+ unsigned short	d_8to16table[256];
+ unsigned	d_8to24table[256];
+ 
+ void	VID_SetPalette (unsigned char *palette)
+ {
++	Ref_SetPalette(palette);
+ }
+ 
+ void	VID_ShiftPalette (unsigned char *palette)
+ {
++	Ref_SetPalette(palette);
+ }
+ 
+ void	VID_Init (unsigned char *palette)
+ {
+ 	vid.maxwarpwidth = vid.width = vid.conwidth = BASEWIDTH;
+ 	vid.maxwarpheight = vid.height = vid.conheight = BASEHEIGHT;
+-	vid.aspect = 1.0;
++	vid.aspect = ((float)vid.height / vid.width) * (320.0 / 240.0);
++	Ref_SetPalette(palette);
+ 	vid.numpages = 1;
+ 	vid.colormap = host_colormap;
+ 	vid.fullbright = 256 - LittleLong (*((int *)vid.colormap + 2048));
+@@ -54,7 +57,7 @@
+ 	vid.rowbytes = vid.conrowbytes = BASEWIDTH;
+ 	
+ 	d_pzbuffer = zbuffer;
+-	D_InitCaches (surfcache, sizeof(surfcache));
++	D_InitCaches (surface_cache.bytes, sizeof(surface_cache.bytes));
+ }
+ 
+ void	VID_Shutdown (void)
+--- a/world.h
++++ b/world.h
+@@ -42,6 +42,8 @@
+ #define	MOVE_MISSILE	2
+ 
+ 
++qboolean SV_RecursiveHullCheck (hull_t *hull, int num, float p1f, float p2f, vec3_t p1, vec3_t p2, trace_t *trace);
++
+ void SV_ClearWorld (void);
+ // called after the world model has been loaded, before linking any entities
+ 

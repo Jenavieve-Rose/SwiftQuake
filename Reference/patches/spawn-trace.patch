@@ -1,0 +1,17 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/pr_edict.c
++++ b/pr_edict.c
+@@ -972,0 +973 @@
++		Ref_SpawnEntity(NUM_FOR_EDICT(ent), pr_strings + ent->v.classname);
+--- a/sv_main.c
++++ b/sv_main.c
+@@ -1178,0 +1179 @@
++	Ref_SpawnComplete();
+--- a/pr_exec.c
++++ b/pr_exec.c
+@@ -552,0 +553 @@
++		Ref_QCWrite(st->op,b->_int,(int*)ptr);
+@@ -558,0 +560 @@
++		Ref_QCWrite(st->op,b->_int,(int*)ptr);
+@@ -630,0 +633 @@
++			Ref_QCCall(i);
