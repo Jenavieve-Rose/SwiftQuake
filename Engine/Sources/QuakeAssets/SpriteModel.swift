@@ -28,7 +28,7 @@ public struct SpriteModel: Sendable {
     public let maximumHeight: Int
     public let beamLength: Float
     public let syncType: AliasModel.SyncType
-    public let frames: [AnimationGroup<Frame>]
+    public let frames: [AnimationSequence<Frame>]
 
     public init(data: Data, file: String) throws {
         var reader = BinaryReader(data, file: file, section: "sprite")

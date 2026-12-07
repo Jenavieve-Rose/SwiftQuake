@@ -49,6 +49,19 @@ public enum CollisionHull: Int, Sendable, CaseIterable {
     case large = 2
 }
 
+/// How a plane lines up with the axes. Axial planes let point tests read one coordinate instead of a dot product.
+public enum PlaneKind: Int32, Sendable, CaseIterable {
+    case axialX = 0
+    case axialY = 1
+    case axialZ = 2
+    case mostlyX = 3
+    case mostlyY = 4
+    case mostlyZ = 5
+
+    /// The axis of an axial plane, or `nil` for a sloped one.
+    public var axis: Int? { rawValue < 3 ? Int(rawValue) : nil }
+}
+
 public struct BSPBounds: Sendable, Equatable {
     public var minimum: SIMD3<Float>
     public var maximum: SIMD3<Float>
@@ -69,21 +82,9 @@ public struct BSPBounds: Sendable, Equatable {
 
 extension BSPMap {
     public struct Plane: Sendable, Equatable {
-        /// Axial planes let point tests read one coordinate instead of a dot product.
-        public enum Kind: Int32, Sendable {
-            case axialX = 0
-            case axialY = 1
-            case axialZ = 2
-            case mostlyX = 3
-            case mostlyY = 4
-            case mostlyZ = 5
-
-            public var axis: Int? { rawValue < 3 ? Int(rawValue) : nil }
-        }
-
         public let normal: SIMD3<Float>
         public let distance: Float
-        public let kind: Kind
+        public let kind: PlaneKind
 
         /// The signed distance from the plane, computed in the same order as WinQuake's `DotProduct`.
         public func signedDistance(to point: SIMD3<Float>) -> Float {

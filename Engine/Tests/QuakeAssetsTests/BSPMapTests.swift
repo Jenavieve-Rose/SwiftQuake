@@ -28,11 +28,11 @@ struct BSPMapTests {
         let map = try BSPMap(data: bytes, file: "room.bsp")
 
         #expect(map.entities.first?.className == "worldspawn")
-        #expect(try map.visibleLeaves(fromLeaf: 0).bits == [255])
-        #expect(try map.visibleLeaves(fromLeaf: 1).bits == [255])
+        #expect(try map.potentiallyVisibleSet(fromLeaf: 0).bits == [255])
+        #expect(try map.potentiallyVisibleSet(fromLeaf: 1).bits == [255])
         #expect(try map.contents(at: [0, 0, 48]) == .empty)
         #expect(try map.contents(at: [64, 0, 8]) == .solid)
-        #expect(map.leafIndex(at: [0, 0, 48]) > 0)
+        #expect(map.leafIndex(containing: [0, 0, 48]) > 0)
         #expect(map.surfaceExtents.count == map.faces.count)
         for face in map.faces {
             let count = face.lightStyleCount
@@ -63,8 +63,8 @@ struct BSPMapTests {
         bytes.overwrite(Int32(0), at: leavesOffset + 28 + 4)
         bytes.append(contentsOf: [0, 1])
         let map = try BSPMap(data: bytes, file: "room.bsp")
-        #expect(try map.visibleLeaves(fromLeaf: 1).bits == [0])
-        #expect(try !map.visibleLeaves(fromLeaf: 1).contains(leaf: 1))
+        #expect(try map.potentiallyVisibleSet(fromLeaf: 1).bits == [0])
+        #expect(try !map.potentiallyVisibleSet(fromLeaf: 1).contains(leaf: 1))
 
         for badRunLength: UInt8 in [0, 2] {
             bytes[bytes.count - 1] = badRunLength
@@ -75,7 +75,7 @@ struct BSPMapTests {
     }
 
     @Test(
-        "Corrupt lumps and indices are reported with their lump",
+        "Corrupt lumps and indices are reported with their lump and the offset of the bad value",
         arguments: [
             (field: "planes length", section: "planes"),
             (field: "faces offset", section: "faces"),
@@ -87,20 +87,33 @@ struct BSPMapTests {
     func corruptLumps(field: String, section: String) throws {
         let good = try Self.room()
         var bytes = good
+        let badValueOffset: Int
         switch field {
-        case "planes length": bytes.overwrite(Int32(19), at: HeaderField.length(ofLump: 1))
-        case "faces offset": bytes.overwrite(Int32.max, at: HeaderField.offset(ofLump: 7))
+        case "planes length":
+            // A partial record is reported at the start of the lump.
+            bytes.overwrite(Int32(19), at: HeaderField.length(ofLump: 1))
+            badValueOffset = good.int32(at: HeaderField.offset(ofLump: 1))
+        case "faces offset":
+            // A lump range outside the file is reported at its header entry.
+            badValueOffset = HeaderField.offset(ofLump: 7)
+            bytes.overwrite(Int32.max, at: badValueOffset)
         case "first surface edge":
-            bytes.overwrite(Int32.min, at: good.int32(at: HeaderField.offset(ofLump: HeaderField.surfaceEdges)))
+            badValueOffset = good.int32(at: HeaderField.offset(ofLump: HeaderField.surfaceEdges))
+            bytes.overwrite(Int32.min, at: badValueOffset)
         case "first clip node plane":
-            bytes.overwrite(Int32.max, at: good.int32(at: HeaderField.offset(ofLump: HeaderField.clipNodes)))
+            badValueOffset = good.int32(at: HeaderField.offset(ofLump: HeaderField.clipNodes))
+            bytes.overwrite(Int32.max, at: badValueOffset)
         case "first texture offset":
-            bytes.overwrite(Int32(1), at: good.int32(at: HeaderField.offset(ofLump: HeaderField.textures)) + 4)
+            badValueOffset = good.int32(at: HeaderField.offset(ofLump: HeaderField.textures)) + 4
+            bytes.overwrite(Int32(1), at: badValueOffset)
         default:
-            // Node 0's front child points back at node 0.
-            bytes.overwrite(Int16(0), at: good.int32(at: HeaderField.offset(ofLump: HeaderField.nodes)) + 4)
+            // Node 0's front child points back at node 0; the cycle is reported at the node.
+            badValueOffset = good.int32(at: HeaderField.offset(ofLump: HeaderField.nodes))
+            bytes.overwrite(Int16(0), at: badValueOffset + 4)
         }
-        expectMalformed(file: "broken.bsp", section: section) { try BSPMap(data: bytes, file: "broken.bsp") }
+        expectMalformed(file: "broken.bsp", section: section, offset: badValueOffset) {
+            try BSPMap(data: bytes, file: "broken.bsp")
+        }
     }
 
     @Test("An empty file is rejected")

@@ -2,7 +2,7 @@
 import QuakeFoundation
 
 /// A skin, frame or sprite image that is either a single item or a timed sequence.
-public enum AnimationGroup<Element: Sendable>: Sendable {
+public enum AnimationSequence<Element: Sendable>: Sendable {
     case single(Element)
     /// Items with the cumulative time in seconds at which each one ends.
     case sequence([TimedElement])
@@ -49,9 +49,5 @@ extension BinaryReader {
             try require(interval > 0, "nonpositive animation interval")
             return interval
         }
-    }
-
-    mutating func readPackedVertex() throws -> SIMD4<UInt8> {
-        SIMD4(try readByte(), try readByte(), try readByte(), try readByte())
     }
 }

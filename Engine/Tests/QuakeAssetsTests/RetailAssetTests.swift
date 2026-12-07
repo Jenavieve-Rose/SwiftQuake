@@ -55,7 +55,7 @@ struct RetailAssetTests {
         for path in lumpPictures { _ = try assets.picture(at: path) }
 
         let wad = try assets.wad()
-        let wadPictures = wad.lumps.filter { $0.kind == .statusBarPicture }
+        let wadPictures = wad.lumps.filter { $0.kind == .picture }
         #expect(wadPictures.count == 162)
         for lump in wadPictures { _ = try wad.picture(named: lump.name) }
     }

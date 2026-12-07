@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 1 closed](https://img.shields.io/badge/roadmap-Phase%201%20closed-2ea043)](#roadmap)
+[![Phase 2 closed](https://img.shields.io/badge/roadmap-Phase%202%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked and Phase 1 has 17 of 17; Phases 2 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17 and Phase 2 has 19 of 19; Phases 3 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,14 +90,14 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1 done
+    class P0,P1,P2 done
 ```
 
 | Phase | Its exit gate |
 | --- | --- |
 | 0 · Project foundation | A clean checkout runs `Scripts/verify.sh` green ✅ |
 | 1 · Core runtime | The console, commands and host clock match the C traces with no game data ✅ |
-| 2 · Game data | 51 BSPs, 79 MDLs, 3 SPRs and 225 WAVs decode with no errors |
+| 2 · Game data | 51 BSPs, 79 MDLs, 3 SPRs and 225 WAVs decode with no errors ✅ |
 | 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace |
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C |
 | 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly |
@@ -239,6 +239,8 @@ Everything that simulates the game lives on the **main actor**. Only values cros
 
 A *Quake* level is compiled ahead of time into a **binary space partitioning (BSP)** tree. Each node splits space with a plane, and each leaf is a convex pocket of empty space, water, slime, lava or solid rock. The compiler also stores a **potentially visible set (PVS)** for every leaf: a run-length-encoded bitmap of the leaves that could ever be seen from it. At run time the engine finds the camera's leaf, decompresses that row, and ignores everything else. That is why a 1996 Pentium could draw `e1m1`'s 5,516 faces.
 
+Phase 2 reads all of it. `GameFileSystem` mounts `pak0.pak`, `pak1.pak`… with the highest pack searched first, then loose files, as `common.c` does. `BSPMap` decodes the fifteen lumps into typed records (`BSPChild.leaf(n)` rather than a negative index, `nil` rather than a `-1` offset), then checks every index, every tree for cycles, every lightmap range and every visibility row before the map is used. Models, sprites, sounds, pictures and WAD lumps decode the same way. The result is an immutable `Sendable` value, and a corrupt file fails with its name, the lump and the exact byte offset of the bad value. With retail data present, the tests decode every asset in both packs.
+
 <p align="center">
 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Binary_space_partition.svg/960px-Binary_space_partition.svg.png" alt="Binary space partitioning of an irregular polygon into convex pieces" width="560"><br>
 <sub>Partitioning a polygon into convex pieces, as a BSP compiler does with a level. Jkwchui, CC BY-SA 3.0.</sub>
@@ -318,7 +320,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 and 1 closed
+    2026 : SwiftQuake, Phases 0 to 2 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -352,7 +354,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 4,100" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 4,200" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 

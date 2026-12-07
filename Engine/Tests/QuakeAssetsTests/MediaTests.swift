@@ -39,12 +39,18 @@ struct PictureTests {
         wad.append(Int32(12))
         wad.append(Int32(picture.count))
         wad.append(Int32(picture.count))
-        wad.append(bytes: [WADArchive.LumpKind.statusBarPicture.rawValue, 0, 0, 0])
+        wad.append(bytes: [WADLumpKind.picture.rawValue, 0, 0, 0])
         wad.append("ICON", paddedTo: 16)
 
         let archive = try WADArchive(data: wad.data, file: "test.wad")
         #expect(try archive.picture(named: "Icon").pixels == [10, 255])
         expectMalformed(file: "test.wad", section: "missing") { try archive.picture(named: "missing") }
+
+        var unknownType = wad.data
+        unknownType[unknownType.count - 20] = 69
+        expectMalformed(file: "test.wad", section: "directory", offset: unknownType.count - 19) {
+            try WADArchive(data: unknownType, file: "test.wad")
+        }
 
         var compressed = wad.data
         compressed[compressed.count - 19] = 1

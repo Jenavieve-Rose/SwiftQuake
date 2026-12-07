@@ -3,13 +3,13 @@
 // world.c (SV_HullPointContents) and r_light.c (RecursiveLightPoint).
 import QuakeFoundation
 
-/// The leaves visible from one leaf: a bit per leaf, starting at leaf 1.
-public struct VisibleLeaves: Sendable, Equatable {
+/// The leaves potentially visible from one leaf: a bit per leaf, starting at leaf 1.
+public struct PotentiallyVisibleSet: Sendable, Equatable {
     public let bits: [UInt8]
 
     /// Every leaf visible, used for the solid leaf 0 and for maps compiled without visibility.
-    static func all(leafCount: Int) -> VisibleLeaves {
-        VisibleLeaves(bits: Array(repeating: 0xff, count: (leafCount + 7) / 8))
+    static func all(leafCount: Int) -> PotentiallyVisibleSet {
+        PotentiallyVisibleSet(bits: Array(repeating: 0xff, count: (leafCount + 7) / 8))
     }
 
     public func contains(leaf index: Int) -> Bool {
@@ -36,14 +36,17 @@ extension BSPMap {
     }
 
     /// The world leaf containing a point. A point exactly on a plane goes to the back.
-    public func leafIndex(at point: SIMD3<Float>) -> Int {
+    public func leafIndex(containing point: SIMD3<Float>) -> Int {
         var child = world.pointHullRoot
-        while case .node(let index) = child {
-            let node = nodes[index]
-            child = node.child(onBackSide: !(planes[node.planeIndex].signedDistance(to: point) > 0))
+        while true {
+            switch child {
+            case .leaf(let leafIndex):
+                return leafIndex
+            case .node(let index):
+                let node = nodes[index]
+                child = node.child(onBackSide: !(planes[node.planeIndex].signedDistance(to: point) > 0))
+            }
         }
-        guard case .leaf(let leafIndex) = child else { preconditionFailure("BSP traversal must end in a leaf") }
-        return leafIndex
     }
 
     /// What fills a point in one of a model's hulls. A point exactly on a plane goes to the front.
@@ -57,27 +60,31 @@ extension BSPMap {
         switch hull {
         case .point:
             var child = model.pointHullRoot
-            while case .node(let index) = child {
-                let node = nodes[index]
-                child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
+            while true {
+                switch child {
+                case .leaf(let leafIndex):
+                    return leaves[leafIndex].contents
+                case .node(let index):
+                    let node = nodes[index]
+                    child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
+                }
             }
-            guard case .leaf(let leafIndex) = child else { preconditionFailure("BSP traversal must end in a leaf") }
-            return leaves[leafIndex].contents
         case .player, .large:
             var child = model.clipHullRoots[hull.rawValue - 1]
-            while case .node(let index) = child {
-                let node = clipNodes[index]
-                child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
+            while true {
+                switch child {
+                case .contents(let contents):
+                    return contents
+                case .node(let index):
+                    let node = clipNodes[index]
+                    child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
+                }
             }
-            guard case .contents(let contents) = child else {
-                preconditionFailure("Clip traversal must end in contents")
-            }
-            return contents
         }
     }
 
     /// Decompresses the potentially visible set of a leaf: literal bytes, with zero bytes followed by a run length.
-    public func visibleLeaves(fromLeaf index: Int) throws -> VisibleLeaves {
+    public func potentiallyVisibleSet(fromLeaf index: Int) throws -> PotentiallyVisibleSet {
         guard leaves.indices.contains(index) else {
             throw MalformedDataError(file: file, section: "leaves", offset: 0, reason: "invalid leaf \(index)")
         }
@@ -105,7 +112,7 @@ extension BSPMap {
                 in: .visibility, record: cursor - 1, "invalid zero run in leaf \(index)")
             row += repeatElement(0, count: runLength)
         }
-        return VisibleLeaves(bits: row)
+        return PotentiallyVisibleSet(bits: row)
     }
 
     /// The light level below a point, used to shade models. Returns 255 for maps without lighting.

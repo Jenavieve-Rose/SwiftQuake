@@ -9,8 +9,6 @@ public struct AliasModel: Sendable {
     /// Limits from WinQuake's `r_alias.c`, which the software renderer depends on.
     public static let maximumSkinHeight = 480
     public static let maximumVertexCount = 2000
-    /// The number of entries in Quake's precomputed normal table (`anorms.h`).
-    public static let normalCount: UInt8 = 162
 
     public enum SyncType: Int32, Sendable {
         case synchronized = 0
@@ -47,16 +45,15 @@ public struct AliasModel: Sendable {
     /// One posed set of vertices. Positions are bytes scaled by `scale` and offset by `origin`.
     public struct Pose: Sendable {
         public let name: String
-        public let boundsMinimum: SIMD4<UInt8>
-        public let boundsMaximum: SIMD4<UInt8>
-        /// x, y, z and an index into the normal table.
-        public let vertices: [SIMD4<UInt8>]
+        public let boundsMinimum: PackedVertex
+        public let boundsMaximum: PackedVertex
+        public let vertices: [PackedVertex]
     }
 
     public struct Frame: Sendable {
-        public let boundsMinimum: SIMD4<UInt8>
-        public let boundsMaximum: SIMD4<UInt8>
-        public let poses: AnimationGroup<Pose>
+        public let boundsMinimum: PackedVertex
+        public let boundsMaximum: PackedVertex
+        public let poses: AnimationSequence<Pose>
     }
 
     public let scale: SIMD3<Float>
@@ -71,7 +68,7 @@ public struct AliasModel: Sendable {
     public let syncType: SyncType
     public let effects: Effects
     /// Palette-indexed skins, `skinWidth × skinHeight` bytes each.
-    public let skins: [AnimationGroup<[UInt8]>]
+    public let skins: [AnimationSequence<[UInt8]>]
     public let textureCoordinates: [TextureCoordinate]
     public let triangles: [Triangle]
     public let frames: [Frame]
@@ -108,24 +105,13 @@ public struct AliasModel: Sendable {
                 s: try reader.readInt(as: Int32.self),
                 t: try reader.readInt(as: Int32.self))
         }
-        let vertexRange = 0..<vertexCount
-        triangles = try (0..<reader.validatedCount(triangleCount, recordSize: 16, allowsZero: false)).map { _ in
-            let facesFront = try reader.read(Int32.self) != 0
-            let indices = SIMD3(
-                try reader.readInt(as: Int32.self),
-                try reader.readInt(as: Int32.self),
-                try reader.readInt(as: Int32.self))
-            try reader.require(
-                vertexRange.contains(indices.x) && vertexRange.contains(indices.y) && vertexRange.contains(indices.z),
-                "triangle vertex out of range")
-            return Triangle(facesFront: facesFront, vertexIndices: indices)
-        }
+        triangles = try Self.readTriangles(count: triangleCount, vertexCount: vertexCount, from: &reader)
         frames = try Self.readFrames(count: frameCount, vertexCount: vertexCount, from: &reader)
     }
 
     private static func readSkins(
         count: Int, width: Int, height: Int, from reader: inout BinaryReader
-    ) throws -> [AnimationGroup<[UInt8]>] {
+    ) throws -> [AnimationSequence<[UInt8]>] {
         let pixelCount = try reader.validatedPixelCount(width: width, height: height)
         return try (0..<reader.validatedCount(count, recordSize: pixelCount + 4, allowsZero: false)).map { _ in
             guard try reader.readIsGroup() else {
@@ -137,6 +123,23 @@ public struct AliasModel: Sendable {
                 try intervals.map { endTime in
                     .init(element: try reader.readByteArray(pixelCount), endTime: endTime)
                 })
+        }
+    }
+
+    private static func readTriangles(
+        count: Int, vertexCount: Int, from reader: inout BinaryReader
+    ) throws -> [Triangle] {
+        let vertexRange = 0..<vertexCount
+        return try (0..<reader.validatedCount(count, recordSize: 16, allowsZero: false)).map { _ in
+            let facesFront = try reader.read(Int32.self) != 0
+            let indices = SIMD3(
+                try reader.readInt(as: Int32.self),
+                try reader.readInt(as: Int32.self),
+                try reader.readInt(as: Int32.self))
+            try reader.require(
+                vertexRange.contains(indices.x) && vertexRange.contains(indices.y) && vertexRange.contains(indices.z),
+                "triangle vertex out of range")
+            return Triangle(facesFront: facesFront, vertexIndices: indices)
         }
     }
 
@@ -154,7 +157,7 @@ public struct AliasModel: Sendable {
             let intervals = try reader.readIntervals(count: poseCount)
             try reader.validatedCount(poseCount, recordSize: 24 + vertexCount * 4)
             let poses = try intervals.map { endTime in
-                AnimationGroup<Pose>.TimedElement(
+                AnimationSequence<Pose>.TimedElement(
                     element: try readPose(vertexCount: vertexCount, from: &reader), endTime: endTime)
             }
             return Frame(boundsMinimum: minimum, boundsMaximum: maximum, poses: .sequence(poses))
@@ -167,7 +170,8 @@ public struct AliasModel: Sendable {
         let name = try reader.readFixedLengthString(byteCount: 16)
         let vertices = try (0..<reader.validatedCount(vertexCount, recordSize: 4)).map { _ in
             let vertex = try reader.readPackedVertex()
-            try reader.require(vertex.w < normalCount, "invalid alias normal index \(vertex.w)")
+            try reader.require(
+                vertex.normalIndex < PackedVertex.normalCount, "invalid alias normal index \(vertex.normalIndex)")
             return vertex
         }
         return Pose(name: name, boundsMinimum: minimum, boundsMaximum: maximum, vertices: vertices)

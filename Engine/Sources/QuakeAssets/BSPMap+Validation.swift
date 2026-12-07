@@ -22,7 +22,13 @@ extension BSPMap {
     func validateReferences() throws {
         try require(
             !submodels.isEmpty && !leaves.isEmpty && !nodes.isEmpty, in: .models, record: 0, "missing world hierarchy")
+        try validateSurfaces()
+        try validateLeavesAndModels()
+        try validateTrees()
+    }
 
+    /// Edges, surface edges, texture info, faces and mark surfaces.
+    private func validateSurfaces() throws {
         for (index, edge) in edges.enumerated() {
             try require(
                 vertices.indices.contains(edge.x) && vertices.indices.contains(edge.y),
@@ -51,6 +57,9 @@ extension BSPMap {
         for (index, faceIndex) in markSurfaces.enumerated() {
             try require(faces.indices.contains(faceIndex), in: .markSurfaces, record: index, "invalid face index")
         }
+    }
+
+    private func validateLeavesAndModels() throws {
         for (index, leaf) in leaves.enumerated() {
             try require(
                 leaf.markSurfaceRange.upperBound <= markSurfaces.count, in: .leaves, record: index,
@@ -71,6 +80,10 @@ extension BSPMap {
                 try require(isValid(model.clipHullRoots[hull]), in: .models, record: index, "invalid clip hull root")
             }
         }
+    }
+
+    /// Node and clip node references, and the absence of cycles in either tree.
+    private func validateTrees() throws {
         for (index, node) in nodes.enumerated() {
             try require(
                 planes.indices.contains(node.planeIndex) && node.faceRange.upperBound <= faces.count,
@@ -130,7 +143,7 @@ extension BSPMap {
         var checkedOffsets = Set<Int>()
         for (index, leaf) in leaves.enumerated().dropFirst() {
             guard let offset = leaf.visibilityOffset, checkedOffsets.insert(offset).inserted else { continue }
-            _ = try visibleLeaves(fromLeaf: index)
+            _ = try potentiallyVisibleSet(fromLeaf: index)
         }
     }
 

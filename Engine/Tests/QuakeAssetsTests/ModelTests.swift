@@ -53,7 +53,7 @@ struct ModelTests {
         }
         #expect(poses.map(\.endTime) == [0.1, 0.4])
         #expect(poses.map(\.element.name) == ["first", "second"])
-        #expect(poses[1].element.vertices[2].w == 161)
+        #expect(poses[1].element.vertices[2] == PackedVertex(position: [0, 1, 0], normalIndex: 161))
 
         expectMalformed(file: "group.mdl") { try AliasModel(data: data.dropLast(), file: "group.mdl") }
         var outOfRange = data

@@ -76,18 +76,8 @@ public struct BSPMap: Sendable {
     public var world: Submodel { submodels[0] }
 
     public init(data: Data, file: String, source: String = "memory") throws {
-        var header = BinaryReader(data, file: file)
-        try header.require(try header.read(Int32.self) == Self.version, "expected BSP version 29")
-        let lumps = try [15 of BinaryReader] { index in
-            let lump = Lump.allCases[index]
-            let offset = try header.readInt(as: Int32.self)
-            let length = try header.readInt(as: Int32.self)
-            try header.require(length == 0 || offset >= Lump.headerSize, "\(lump.name) starts inside the header")
-            return try BinaryReader(data, file: file).subreader(at: offset, length: length, section: lump.name)
-        }
-        try Self.requireDisjoint(lumps.elements)
+        let lumps = try Self.readLumps(data: data, file: file)
         func reader(for lump: Lump) -> BinaryReader { lumps[lump.rawValue] }
-
         func records<Record>(_ lump: Lump, _ decode: (inout BinaryReader) throws -> Record) throws -> [Record] {
             var reader = reader(for: lump)
             try reader.require(reader.count.isMultiple(of: lump.recordSize), "partial \(lump.recordSize)-byte record")
@@ -98,80 +88,45 @@ public struct BSPMap: Sendable {
         self.source = source
         lumpOffsets = [15 of Int] { lumps[$0].fileOffset }
         entities = try EntityParser.parse(reader(for: .entities))
-        planes = try records(.planes) { reader in
-            let normal = try reader.readVector3()
-            let distance = try reader.readFloat()
-            let kindCode = try reader.read(Int32.self)
-            guard let kind = Plane.Kind(rawValue: kindCode) else {
-                throw reader.error("invalid plane type \(kindCode)")
-            }
-            return Plane(normal: normal, distance: distance, kind: kind)
-        }
+        planes = try records(.planes, Self.readPlane)
         textures = try Self.decodeTextures(reader(for: .textures))
         vertices = try records(.vertices) { try $0.readVector3() }
         visibility = Array(reader(for: .visibility).bytes)
-        nodes = try records(.nodes) { reader in
-            Node(
-                planeIndex: try reader.readInt(as: Int32.self),
-                front: BSPChild(rawValue: try reader.readInt(as: Int16.self)),
-                back: BSPChild(rawValue: try reader.readInt(as: Int16.self)),
-                bounds: try reader.readShortBounds(),
-                faceRange: try reader.readRange(startAs: UInt16.self, countAs: UInt16.self))
-        }
-        textureInfo = try records(.textureInfo) { reader in
-            TextureInfo(
-                sAxis: try reader.readVector4(),
-                tAxis: try reader.readVector4(),
-                textureIndex: try reader.readInt(as: Int32.self),
-                flags: TextureInfo.Flags(rawValue: try reader.read(Int32.self)))
-        }
-        faces = try records(.faces) { reader in
-            Face(
-                planeIndex: try reader.readInt(as: UInt16.self),
-                isOnBackSide: try reader.read(Int16.self) != 0,
-                surfaceEdgeRange: try reader.readRange(startAs: Int32.self, countAs: Int16.self),
-                textureInfoIndex: try reader.readInt(as: Int16.self),
-                lightStyles: try [4 of UInt8] { _ in try reader.readByte() },
-                lightmapOffset: try reader.readOptionalOffset())
-        }
+        nodes = try records(.nodes, Self.readNode)
+        textureInfo = try records(.textureInfo, Self.readTextureInfo)
+        faces = try records(.faces, Self.readFace)
         lighting = Array(reader(for: .lighting).bytes)
-        clipNodes = try records(.clipNodes) { reader in
-            ClipNode(
-                planeIndex: try reader.readInt(as: Int32.self),
-                front: try reader.readClipChild(),
-                back: try reader.readClipChild())
-        }
-        leaves = try records(.leaves) { reader in
-            let contentsCode = try reader.read(Int32.self)
-            guard let contents = BSPContents(rawValue: contentsCode) else {
-                throw reader.error("invalid leaf contents \(contentsCode)")
-            }
-            return Leaf(
-                contents: contents,
-                visibilityOffset: try reader.readOptionalOffset(),
-                bounds: try reader.readShortBounds(),
-                markSurfaceRange: try reader.readRange(startAs: UInt16.self, countAs: UInt16.self),
-                ambientLevels: try [4 of UInt8] { _ in try reader.readByte() })
-        }
+        clipNodes = try records(.clipNodes, Self.readClipNode)
+        leaves = try records(.leaves, Self.readLeaf)
         markSurfaces = try records(.markSurfaces) { try $0.readInt(as: UInt16.self) }
         edges = try records(.edges) { SIMD2(try $0.readInt(as: UInt16.self), try $0.readInt(as: UInt16.self)) }
         surfaceEdges = try records(.surfaceEdges) { try $0.readInt(as: Int32.self) }
-        submodels = try records(.models) { reader in
-            let bounds = BSPBounds(minimum: try reader.readVector3(), maximum: try reader.readVector3())
-            let origin = try reader.readVector3()
-            let pointHullRoot = BSPChild(rawValue: try reader.readInt(as: Int32.self))
-            let clipHullRoots = try [3 of ClipChild] { _ in try reader.readClipChild(as: Int32.self) }
-            return Submodel(
-                bounds: bounds,
-                origin: origin,
-                pointHullRoot: pointHullRoot,
-                clipHullRoots: clipHullRoots,
-                visibleLeafCount: try reader.readInt(as: Int32.self),
-                faceRange: try reader.readRange(startAs: Int32.self, countAs: Int32.self))
-        }
+        submodels = try records(.models, Self.readSubmodel)
         try validateReferences()
         surfaceExtents = try faces.indices.map { try validatedSurfaceExtents(ofFace: $0) }
         try validateVisibility()
+    }
+
+    /// Reads the header's fifteen lump ranges. Errors point at the header entry holding the bad offset or length.
+    private static func readLumps(data: Data, file: String) throws -> [15 of BinaryReader] {
+        var header = BinaryReader(data, file: file)
+        try header.require(try header.read(Int32.self) == version, "expected BSP version 29")
+        let lumps = try [15 of BinaryReader] { index in
+            let lump = Lump.allCases[index]
+            let entry = header
+            let offset = try header.readInt(as: Int32.self)
+            let length = try header.readInt(as: Int32.self)
+            func entryError(_ reason: String) -> MalformedDataError {
+                MalformedDataError(file: file, section: lump.name, offset: entry.fileOffset, reason: reason)
+            }
+            guard length == 0 || offset >= Lump.headerSize else { throw entryError("lump starts inside the header") }
+            guard offset >= 0, length >= 0, offset <= data.count, length <= data.count - offset else {
+                throw entryError("range \(offset) + \(length) exceeds \(data.count) bytes")
+            }
+            return try BinaryReader(data, file: file).subreader(at: offset, length: length, section: lump.name)
+        }
+        try requireDisjoint(lumps.elements)
+        return lumps
     }
 
     private static func requireDisjoint(_ lumps: [BinaryReader]) throws {
@@ -188,15 +143,17 @@ public struct BSPMap: Sendable {
         var directory = lump
         let count = try directory.readInt(as: Int32.self)
         try directory.validatedCount(count, recordSize: 4)
-        let offsets = try (0..<count).map { _ in try directory.readInt(as: Int32.self) }
+        // Each entry keeps a reader positioned on it, so a bad offset is reported where it is stored.
+        let entries = try (0..<count).map { _ in (reader: directory, offset: try directory.readInt(as: Int32.self)) }
         // Each texture ends where the next one starts, or at the end of the lump.
-        let starts = Set(offsets.filter { $0 >= 0 }).sorted()
+        let starts = Set(entries.map(\.offset).filter { $0 >= 0 }).sorted()
         let ends = Dictionary(uniqueKeysWithValues: zip(starts, starts.dropFirst() + [lump.count]))
         let directoryEnd = 4 + count * 4
-        return try offsets.map { offset in
+        return try entries.map { entry in
+            let offset = entry.offset
             guard offset != -1 else { return nil }
             guard offset >= directoryEnd, let end = ends[offset] else {
-                throw directory.error("invalid miptexture offset \(offset)")
+                throw entry.reader.error("invalid miptexture offset \(offset)")
             }
             return try decodeTexture(lump.subreader(at: offset, length: end - offset, section: "textures"))
         }
@@ -223,42 +180,5 @@ public struct BSPMap: Sendable {
             return Array(pixels.bytes)
         }
         return Texture(name: name, width: width, height: height, mipLevels: mipLevels)
-    }
-}
-
-extension BinaryReader {
-    fileprivate mutating func readShortBounds() throws -> BSPBounds {
-        func readPoint() throws -> SIMD3<Float> {
-            SIMD3(
-                Float(try read(Int16.self)),
-                Float(try read(Int16.self)),
-                Float(try read(Int16.self)))
-        }
-        return BSPBounds(minimum: try readPoint(), maximum: try readPoint())
-    }
-
-    fileprivate mutating func readRange<Start: FixedWidthInteger, Count: FixedWidthInteger>(
-        startAs: Start.Type, countAs: Count.Type
-    ) throws -> Range<Int> {
-        let start = try readInt(as: Start.self)
-        let count = try readInt(as: Count.self)
-        try require(start >= 0 && count >= 0, "negative record range")
-        return start..<start + count
-    }
-
-    /// Reads a 32-bit offset where -1 means none.
-    fileprivate mutating func readOptionalOffset() throws -> Int? {
-        let offset = try readInt(as: Int32.self)
-        try require(offset >= -1, "invalid offset \(offset)")
-        return offset == -1 ? nil : offset
-    }
-
-    fileprivate mutating func readClipChild<Raw: FixedWidthInteger>(as raw: Raw.Type = Int16.self) throws -> ClipChild {
-        let value = try readInt(as: Raw.self)
-        if value >= 0 { return .node(value) }
-        guard let contents = BSPContents(rawValue: Int32(clamping: value)) else {
-            throw error("invalid clip contents \(value)")
-        }
-        return .contents(contents)
     }
 }

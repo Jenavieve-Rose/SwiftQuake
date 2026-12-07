@@ -3,10 +3,11 @@ import Foundation
 import QuakeFoundation
 import Testing
 
-/// Expects a decode to fail with a diagnostic that names the file and, when given, the section.
+/// Expects a decode to fail with a diagnostic that names the file and, when given, the section and byte offset.
 func expectMalformed<Value>(
     file: String,
     section: String? = nil,
+    offset: Int? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
     _ decode: () throws -> Value
 ) {
@@ -14,6 +15,7 @@ func expectMalformed<Value>(
     guard let error else { return }
     #expect(error.file == file, sourceLocation: sourceLocation)
     if let section { #expect(error.section == section, sourceLocation: sourceLocation) }
+    if let offset { #expect(error.offset == offset, sourceLocation: sourceLocation) }
     #expect(!error.reason.isEmpty, sourceLocation: sourceLocation)
 }
 
