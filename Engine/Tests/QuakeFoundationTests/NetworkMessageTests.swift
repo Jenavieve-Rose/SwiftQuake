@@ -34,7 +34,7 @@ struct NetworkMessageTests {
         #expect(reader.offset == 0)
 
         var unterminated = NetworkMessageReader(Array("A".utf8))
-        #expect(throws: NetworkMessageError.unterminatedString) { try unterminated.readString() }
+        #expect(throws: NetworkMessageError.truncated) { try unterminated.readString() }
         #expect(unterminated.offset == 0)
     }
 
@@ -54,9 +54,39 @@ struct NetworkMessageTests {
         #expect(writer.bytes.isEmpty)
     }
 
-    @Test("Strings cannot contain the terminator")
-    func rejectsEmbeddedTerminator() {
+    @Test("Strings cannot contain the terminator or characters above 255")
+    func rejectsUnrepresentableText() {
         var writer = NetworkMessageWriter()
         #expect(throws: NetworkMessageError.unrepresentableValue) { try writer.writeString("a\0b") }
+        #expect(throws: NetworkMessageError.unrepresentableValue) { try writer.writeString("€") }
+        #expect(writer.bytes.isEmpty)
+    }
+
+    @Test("Text is 8-bit: gold and red console characters survive a round trip")
+    func eightBitText() throws {
+        let coloured = NetworkMessage.text(from: [0x80 | UInt8(ascii: "Q"), UInt8(ascii: "!"), 0xfe])
+        var writer = NetworkMessageWriter()
+        try writer.writeString(coloured)
+        #expect(writer.bytes == [0xd1, 0x21, 0xfe, 0])
+        var reader = NetworkMessageReader(writer.bytes)
+        #expect(try reader.readString() == coloured)
+        #expect(reader.isAtEnd)
+    }
+
+    @Test("Byte 255 ends a string, as the signed char -1 does in MSG_ReadString")
+    func byte255EndsString() throws {
+        var reader = NetworkMessageReader([0x61, 0xff, 0x62, 0])
+        #expect(try reader.readString() == "a")
+        #expect(try reader.readString() == "b")
+        #expect(reader.isAtEnd)
+    }
+
+    @Test("Strings longer than 2047 bytes are cut there and the rest is read next")
+    func longStringsAreCut() throws {
+        let bytes = [UInt8](repeating: UInt8(ascii: "x"), count: NetworkMessage.maximumStringLength + 3) + [0]
+        var reader = NetworkMessageReader(bytes)
+        #expect(try reader.readString().count == NetworkMessage.maximumStringLength)
+        #expect(try reader.readString() == "xxx")
+        #expect(reader.isAtEnd)
     }
 }

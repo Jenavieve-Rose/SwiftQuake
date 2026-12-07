@@ -264,6 +264,7 @@ void Ref_RegisterCommands(void) {
     const char *mode = getenv("QUAKE_REFERENCE_MODE");
     if (mode && !strcmp(mode, "host")) Cmd_AddCommand("refmark", mark);
 }
+static void console_fixture(void);
 static void host_fixtures(void) {
     const float dt[] = {0.004f,0.004f,0.008f,0.001f,0.25f,0.0001f,0.02f};
     int i, accepted;
@@ -282,6 +283,82 @@ static void host_fixtures(void) {
     fputs("-- next host frame --\n",command_trace);
     Cbuf_Execute();
     fclose(command_trace);
+    console_fixture();
+}
+
+// The console trace: Engine/Tests/QuakeHostTests/Fixtures/console-steps.txt replayed through the real
+// console, key and button code. Every Con_Printf goes to console.txt, followed after each frame by the
+// buttons that are held or have impulses and the values of the four variables the Swift host registers.
+static FILE *console_trace;
+void Ref_ConsolePrint(const char *text) {
+    if (console_trace) fputs(text, console_trace);
+}
+extern kbutton_t in_mlook, in_klook, in_left, in_right, in_forward, in_back, in_lookup, in_lookdown;
+extern kbutton_t in_moveleft, in_moveright, in_strafe, in_speed, in_use, in_jump, in_attack, in_up, in_down;
+extern cvar_t sensitivity, volume, bgmvolume;
+extern sizebuf_t cmd_text;
+extern void *cmd_alias;
+static void console_frame_state(int frame) {
+    struct { const char *name; kbutton_t *button; } buttons[] = {
+        {"moveup", &in_up}, {"movedown", &in_down}, {"left", &in_left}, {"right", &in_right},
+        {"forward", &in_forward}, {"back", &in_back}, {"lookup", &in_lookup}, {"lookdown", &in_lookdown},
+        {"strafe", &in_strafe}, {"moveleft", &in_moveleft}, {"moveright", &in_moveright}, {"speed", &in_speed},
+        {"attack", &in_attack}, {"use", &in_use}, {"jump", &in_jump}, {"klook", &in_klook}, {"mlook", &in_mlook},
+    };
+    cvar_t *variables[] = {&host_framerate, &sensitivity, &volume, &bgmvolume};
+    int i;
+    fprintf(console_trace, "-- frame %d\n", frame);
+    for (i = 0; i < (int)(sizeof(buttons) / sizeof(buttons[0])); ++i) {
+        kbutton_t *b = buttons[i].button;
+        if (b->state || b->down[0] || b->down[1])
+            fprintf(console_trace, "button %s %d %d %d\n", buttons[i].name, b->state, b->down[0], b->down[1]);
+    }
+    for (i = 0; i < 4; ++i)
+        fprintf(console_trace, "value %s %.9g\n", variables[i]->name, variables[i]->value);
+}
+static void console_fixture(void) {
+    static char *arguments[64];
+    static char argument_text[1024];
+    char line[4096];
+    int frame = 0;
+    FILE *steps = fopen("console-steps.txt", "rb");
+    if (!steps) Sys_Error("Cannot open console-steps.txt");
+    SZ_Clear(&cmd_text);  // Drop the pending "exec quake.rc" so only the steps run.
+    cmd_alias = NULL;
+    // snd_null.c defines these without registering them; the real sound code registers both.
+    if (!Cvar_FindVar("volume")) Cvar_RegisterVariable(&volume);
+    if (!Cvar_FindVar("bgmvolume")) Cvar_RegisterVariable(&bgmvolume);
+    Cvar_Set("host_framerate", "0");  // host_fixtures assigned its value directly.
+    console_trace = output("console.txt");
+    while (fgets(line, sizeof(line), steps)) {
+        line[strcspn(line, "\n")] = 0;
+        if (!line[0] || line[0] == '#') continue;
+        if (!strncmp(line, "text ", 5)) {
+            Cbuf_AddText(line + 5);
+            Cbuf_AddText("\n");
+        } else if (!strncmp(line, "args", 4)) {
+            char *word;
+            com_argc = 0;
+            arguments[com_argc++] = "quake";
+            strcpy(argument_text, line + 4);
+            for (word = strtok(argument_text, " "); word && com_argc < 63; word = strtok(NULL, " "))
+                arguments[com_argc++] = word;
+            com_argv = arguments;
+        } else if (!strncmp(line, "key ", 4)) {
+            int key;
+            char state[8];
+            if (sscanf(line + 4, "%d %7s", &key, state) != 2) Sys_Error("Bad key step: %s", line);
+            key_dest = key_game;
+            con_forcedup = false;
+            Key_Event(key, !strcmp(state, "down"));
+        } else if (!strcmp(line, "frame")) {
+            Cbuf_Execute();
+            console_frame_state(++frame);
+        } else Sys_Error("Unknown console step: %s", line);
+    }
+    fclose(steps);
+    fclose(console_trace);
+    console_trace = NULL;
 }
 static FILE *spawn_trace, *spawn_calls;
 void Ref_QCCall(int slot) {

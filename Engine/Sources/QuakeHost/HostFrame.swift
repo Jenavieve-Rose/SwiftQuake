@@ -46,8 +46,12 @@ public struct HostFrame: Sendable, Equatable {
     public let duration: Double
     /// Accumulated relative pointer movement in points since the previous frame.
     public let pointerMotion: SIMD2<Double>
-    public let heldButtons: Set<String>
+    public let buttons: ButtonStates
+    /// Registered commands the host does not handle itself, such as `map`, in the order they ran.
     public let forwardedCommands: [ConsoleCommand]
-    public let consoleOutput: [String]
+    /// Console text printed during the frame, as WinQuake prints it.
+    public let consoleOutput: String
     public let stages: [HostStage]
+
+    public var heldActions: Set<ButtonAction> { buttons.heldActions }
 }

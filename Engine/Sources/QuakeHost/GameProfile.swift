@@ -11,22 +11,24 @@ import QuakeFoundation
 public struct GameProfile: ScriptSource {
     public static let startupScript = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\nstuffcmds\n"
     /// Keeps the host usable before any game data has been chosen.
-    public static let fallbackBindings = "bind w +forward\nbind s +back\nbind a +moveleft\nbind d +moveright\n"
+    /// Starts with `unbindall`, as the retail `default.cfg` does.
+    public static let fallbackBindings =
+        "unbindall\nbind w +forward\nbind s +back\nbind a +moveleft\nbind d +moveright\n"
     public static let configurationFileName = "config.cfg"
 
     public let gameDirectory: URL
     public let settingsDirectory: URL
-    /// Scripts inside the game's pack files. When present, loose files in the game directory are not read.
-    private let packedScripts: (any ScriptSource)?
+    /// The game's own search path (packs, then loose files). Without one, loose files are read directly.
+    private let gameFiles: (any ScriptSource)?
 
-    public init(gameDirectory: URL, supportDirectory: URL, packedScripts: (any ScriptSource)? = nil) {
+    public init(gameDirectory: URL, supportDirectory: URL, gameFiles: (any ScriptSource)? = nil) {
         let gameDirectory = gameDirectory.resolvingSymlinksInPath().standardizedFileURL
         self.gameDirectory = gameDirectory
         self.settingsDirectory = supportDirectory.appending(
             path: Self.folderName(for: gameDirectory),
             directoryHint: .isDirectory
         )
-        self.packedScripts = packedScripts
+        self.gameFiles = gameFiles
     }
 
     public func script(named name: String) -> String? {
@@ -34,7 +36,7 @@ public struct GameProfile: ScriptSource {
         for directory in searchDirectories(for: name) {
             if let text = Self.readScript(named: name, in: directory) { return text }
         }
-        if let packed = packedScripts?.script(named: name) { return packed }
+        if let text = gameFiles?.script(named: name) { return text }
         return Self.builtInScript(named: name)
     }
 
@@ -50,7 +52,7 @@ public struct GameProfile: ScriptSource {
     private func searchDirectories(for name: String) -> [URL] {
         var directories: [URL] = []
         if name == Self.configurationFileName { directories.append(settingsDirectory) }
-        if packedScripts == nil { directories.append(gameDirectory) }
+        if gameFiles == nil { directories.append(gameDirectory) }
         return directories
     }
 

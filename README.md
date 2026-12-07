@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 0 closed](https://img.shields.io/badge/roadmap-Phase%200%20closed-2ea043)](#roadmap)
+[![Phase 1 closed](https://img.shields.io/badge/roadmap-Phase%201%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked; Phases 1 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked and Phase 1 has 17 of 17; Phases 2 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,13 +90,13 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0 done
+    class P0,P1 done
 ```
 
 | Phase | Its exit gate |
 | --- | --- |
 | 0 · Project foundation | A clean checkout runs `Scripts/verify.sh` green ✅ |
-| 1 · Core runtime | The console, commands and host clock match the C traces with no game data |
+| 1 · Core runtime | The console, commands and host clock match the C traces with no game data ✅ |
 | 2 · Game data | 51 BSPs, 79 MDLs, 3 SPRs and 225 WAVs decode with no errors |
 | 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace |
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C |
@@ -115,7 +115,7 @@ flowchart LR
 | --- | --- | --- |
 | A Mac with Apple Silicon | M1 or newer | arm64 is the only architecture |
 | macOS | 26 or later | Metal 4 and the newest Swift Testing features |
-| Xcode | 26 or later (Swift 6.2+ toolchain) | Building the app and the package |
+| Xcode | 26 or later (Swift 6.4+ toolchain) | Building the app and the package |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) | 2.4x | `project.yml` → `SwiftQuake.xcodeproj` (`brew install xcodegen`) |
 | `swift format` | ships with the toolchain | Lint |
 | Python 3 | any recent | The C reference harness only |
@@ -227,6 +227,12 @@ sequenceDiagram
     R-->>D: pixels (software 320 × 200 or Metal)
 ```
 
+### The console is the control plane
+
+Every key press, menu choice and config line in *Quake* becomes console text. A key runs its binding, `+forward` holds a button until the matching `-forward`, `exec` splices a script into the command buffer, and `wait` stops the buffer until the next frame. Phase 1 ports this layer exactly, quirks included. Numbers parse with Quake's own `Q_atof`, so `0x1F` is 31 and `'7` is 55. A `'` is a word on its own, so `bgmvolume '7` sets 0. Bytes above 127 split words, because C's `char` is signed. A button remembers at most two keys and complains about a third.
+
+The proof is a **console trace**. A script of 17 frames of typed commands, key presses and a launch command line runs through the original C console. It records every line printed, every button's key slots and flags, and four variables. The Swift host replays the same script and has to produce the same file, byte for byte.
+
 Everything that simulates the game lives on the **main actor**. Only values cross isolation boundaries: frame snapshots, decoded assets and network datagrams. The audio callback only copies from a preallocated ring under a `Mutex`.
 
 ### Worlds are BSP trees
@@ -260,7 +266,7 @@ In SwiftQuake the C encoding "a negative child index means a leaf" becomes `BSPC
 4. **Draws entities afterwards** (monsters, items, the view weapon and particles) against a z-buffer that the world spans filled.
 5. Shades everything through a **256-colour palette and a 64-level colormap**, so lighting is just a table lookup.
 
-The parity harness captures this pipeline stage by stage. Below is a frame rendered by the original C code, built for arm64 by `Reference/build.py`, of a synthetic test room with generated textures and a 16-unit step. It is one of the eight pinned fixtures that every SwiftQuake renderer will have to match index for index.
+The parity harness captures this pipeline stage by stage. Below is a frame rendered by the original C code, built for arm64 by `Reference/build.py`, of a synthetic test room with generated textures and a 16-unit step. It is one of the nine pinned fixtures that every SwiftQuake renderer will have to match index for index.
 
 <p align="center">
 <img src="Docs/images/reference-room.png" alt="The synthetic reference room rendered by the original WinQuake C code" width="640">
@@ -312,7 +318,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phase 0 closed
+    2026 : SwiftQuake, Phases 0 and 1 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -346,7 +352,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 3,600" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 4,100" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -360,6 +366,7 @@ All four charts are generated from the repository by [`Docs/images/make_images.p
 
 | Fact | Value | Checked by |
 | --- | ---: | --- |
+| Console trace | 17 frames identical to the C engine, byte for byte | T1.2 |
 | `PAK0` / `PAK1` entries | 339 / 85 | T2.7 |
 | `e1m1` | 5,516 faces, 1,531 leaves, 58 models | T2.7 |
 | `progs.dat` | v6, CRC 5927, 20,940 statements, 2,091 functions | T3.4 |

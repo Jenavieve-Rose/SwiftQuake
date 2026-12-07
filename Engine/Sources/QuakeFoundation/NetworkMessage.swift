@@ -4,7 +4,6 @@
 /// Errors raised while reading or writing a protocol 15 message.
 public enum NetworkMessageError: Error, Equatable, Sendable {
     case truncated
-    case unterminatedString
     case unrepresentableValue
 }
 
@@ -45,10 +44,45 @@ public struct NetworkMessageReader: Sendable {
         Float(try read(Int8.self)) * (360 / 256)
     }
 
+    /// Reads a string the way `MSG_ReadString` does.
+    ///
+    /// The string ends at a zero byte or at byte 255, which C reads as the signed `char` -1 and takes for the
+    /// end of the message. Both are consumed. A string longer than `maximumStringLength` is cut there and the
+    /// rest is left for the next read. Running out of bytes is an error, as WinQuake's bad-read flag is.
     public mutating func readString() throws(NetworkMessageError) -> String {
-        guard let terminator = bytes[offset...].firstIndex(of: 0) else { throw .unterminatedString }
-        defer { offset = terminator + 1 }
-        return String(decoding: bytes[offset..<terminator], as: UTF8.self)
+        var end = offset
+        while end - offset < NetworkMessage.maximumStringLength {
+            guard end < bytes.count else { throw .truncated }
+            if NetworkMessage.isStringTerminator(bytes[end]) { break }
+            end += 1
+        }
+        let text = NetworkMessage.text(from: bytes[offset..<end])
+        let terminatorWasRead = end < bytes.count && NetworkMessage.isStringTerminator(bytes[end])
+        offset = terminatorWasRead ? end + 1 : end
+        return text
+    }
+}
+
+/// Text on the wire is 8-bit: bytes 128–255 draw the console font's second (gold and red) half.
+/// Each byte maps to the Unicode scalar with the same number, so no byte is lost in a `String`.
+public enum NetworkMessage {
+    /// `MSG_ReadString` reads into a 2048-byte buffer, leaving room for the terminator.
+    public static let maximumStringLength = 2047
+
+    static func isStringTerminator(_ byte: UInt8) -> Bool { byte == 0 || byte == 0xff }
+
+    public static func text(from bytes: some Sequence<UInt8>) -> String {
+        String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
+    }
+
+    /// The bytes of 8-bit text, or `nil` if a character lies outside 0–255.
+    public static func bytes(of text: String) -> [UInt8]? {
+        var bytes: [UInt8] = []
+        for scalar in text.unicodeScalars {
+            guard let byte = UInt8(exactly: scalar.value) else { return nil }
+            bytes.append(byte)
+        }
+        return bytes
     }
 }
 
@@ -80,9 +114,12 @@ public struct NetworkMessageWriter: Sendable {
         write(UInt8(truncatingIfNeeded: Int64(wholeDegrees) * 256 / 360))
     }
 
+    /// Writes 8-bit text and its terminator. Text with a zero byte or a character above 255 cannot be sent.
     public mutating func writeString(_ value: String) throws(NetworkMessageError) {
-        guard !value.utf8.contains(0) else { throw .unrepresentableValue }
-        bytes.append(contentsOf: value.utf8)
+        guard let encoded = NetworkMessage.bytes(of: value), !encoded.contains(0) else {
+            throw .unrepresentableValue
+        }
+        bytes.append(contentsOf: encoded)
         bytes.append(0)
     }
 }

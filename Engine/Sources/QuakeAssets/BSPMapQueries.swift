@@ -153,7 +153,8 @@ extension BSPMap {
         let samplesPerStyle = samples.x * samples.y
         let sampleIndex = lightmapOffset + (texel.y >> 4) * samples.x + (texel.x >> 4)
         var total = 0
-        for (styleNumber, style) in face.lightStyles.enumerated() {
+        for styleNumber in 0..<face.lightStyleCount {
+            let style = face.lightStyles[styleNumber]
             let offset = sampleIndex + styleNumber * samplesPerStyle
             guard lighting.indices.contains(offset), styleValues.indices.contains(Int(style)) else { continue }
             total += Int(lighting[offset]) * styleValues[Int(style)]

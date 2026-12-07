@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build the C reference, run its synthetic capture modes and check the eight pinned fixtures.
+"""Build the C reference, run its synthetic capture modes and check the nine pinned fixtures.
 
 The engine still needs the retail packs to start (Host_Init reads gfx.wad and default.cfg),
 so they are hash-checked and linked read-only into a private run directory. Nothing is
@@ -23,9 +23,13 @@ RETAIL_PACKS = {
 }
 SYNTHETIC_ROOM = ENGINE_TESTS / 'QuakeAssetsTests/Fixtures/room.bsp'
 SYNTHETIC_ROOM_SHA256 = '37e1fa1547330db197c8b23084c38859efabd8c7d785c4d47dc3693e36a00390'
-# Capture name -> pinned copy. room.bsp is the eighth fixture: the input to the room mode.
+# Inputs to the console trace, copied into the run directory.
+CONSOLE_STEPS = ENGINE_TESTS / 'QuakeHostTests/Fixtures/console-steps.txt'
+CONSOLE_SCRIPT = ENGINE_TESTS / 'QuakeHostTests/Fixtures/reftrace.cfg'
+# Capture name -> pinned copy. room.bsp is the last fixture: the input to the room mode.
 PINNED_OUTPUTS = {
     'commands.txt': ENGINE_TESTS / 'QuakeCommandsTests/Fixtures/commands.txt',
+    'console.txt': ENGINE_TESTS / 'QuakeHostTests/Fixtures/console.txt',
     'host-time.tsv': ENGINE_TESTS / 'QuakeHostTests/Fixtures/host-time.tsv',
     'room.idx': HERE / 'Fixtures/room.idx',
     'room.pal': HERE / 'Fixtures/room.pal',
@@ -56,6 +60,8 @@ def stage_run_directory(data, run):
     if sha256(SYNTHETIC_ROOM) != SYNTHETIC_ROOM_SHA256:
         raise SystemExit(f'{SYNTHETIC_ROOM} does not match its pinned digest')
     (run / 'id1/maps/qrefroom.bsp').write_bytes(SYNTHETIC_ROOM.read_bytes())
+    (run / 'console-steps.txt').write_bytes(CONSOLE_STEPS.read_bytes())
+    (run / 'id1/reftrace.cfg').write_bytes(CONSOLE_SCRIPT.read_bytes())
 
 
 def capture(binary, run):
@@ -74,6 +80,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=default_data_directory(),
                         help='retail id1 directory (default: $SWIFTQUAKE_DATA or Game Files/id1)')
+    parser.add_argument('--pin-new', action='store_true',
+                        help='write captures that have no pinned copy yet, instead of failing on them')
     arguments = parser.parse_args()
     if not (arguments.data / 'pak0.pak').exists():
         raise SystemExit(f'No retail data at {arguments.data}; set SWIFTQUAKE_DATA')
@@ -86,6 +94,9 @@ def main():
         capture(binary, run)
         for name, pinned in PINNED_OUTPUTS.items():
             captured = run / 'captures' / name
+            if arguments.pin_new and captured.exists() and not pinned.exists():
+                pinned.write_bytes(captured.read_bytes())
+                print(f'pinned\t{name}\t{pinned.relative_to(PROJECT)}')
             matches = captured.exists() and captured.read_bytes() == pinned.read_bytes()
             print(f'{"match" if matches else "DIFFERS"}\t{name}\t{pinned.relative_to(PROJECT)}')
             if not matches:

@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import QuakeCommands
 
-/// A key going down or up. `name` is the Quake key name used by `bind`; `code` identifies the physical key.
+/// A key going down or up.
 public struct KeyEvent: Sendable, Hashable {
-    public let name: String
-    public let code: Int
+    public let key: Key
     public let isPressed: Bool
 
-    public init(name: String, code: Int, isPressed: Bool) {
-        self.name = name
-        self.code = code
+    public init(key: Key, isPressed: Bool) {
+        self.key = key
         self.isPressed = isPressed
     }
 
-    public static func press(_ name: String, code: Int) -> KeyEvent {
-        KeyEvent(name: name, code: code, isPressed: true)
+    public static func press(_ key: Key) -> KeyEvent {
+        KeyEvent(key: key, isPressed: true)
     }
 
-    public static func release(_ name: String, code: Int) -> KeyEvent {
-        KeyEvent(name: name, code: code, isPressed: false)
+    public static func release(_ key: Key) -> KeyEvent {
+        KeyEvent(key: key, isPressed: false)
     }
 }
 

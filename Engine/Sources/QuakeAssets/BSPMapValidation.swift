@@ -12,7 +12,7 @@ extension BSPMap {
     func error(in lump: Lump, record index: Int, _ reason: String) -> MalformedDataError {
         MalformedDataError(
             file: file, section: lump.name,
-            offset: (lumpOffsets[lump] ?? 0) + index * lump.recordSize, reason: reason)
+            offset: lumpOffsets[lump.rawValue] + index * lump.recordSize, reason: reason)
     }
 
     func require(_ condition: Bool, in lump: Lump, record index: Int, _ reason: @autoclosure () -> String) throws {
@@ -44,7 +44,9 @@ extension BSPMap {
                     && face.surfaceEdgeRange.count >= 3
                     && face.surfaceEdgeRange.upperBound <= surfaceEdges.count,
                 in: .faces, record: index, "invalid face topology")
-            try require(face.lightStyles.allSatisfy { $0 < 64 }, in: .faces, record: index, "invalid light style")
+            try require(
+                (0..<face.lightStyleCount).allSatisfy { face.lightStyles[$0] < 64 }, in: .faces, record: index,
+                "invalid light style")
         }
         for (index, faceIndex) in markSurfaces.enumerated() {
             try require(faces.indices.contains(faceIndex), in: .markSurfaces, record: index, "invalid face index")
@@ -65,8 +67,8 @@ extension BSPMap {
                     && model.faceRange.upperBound <= faces.count,
                 in: .models, record: index, "invalid model ranges")
             try require(isValid(model.pointHullRoot), in: .models, record: index, "invalid point hull root")
-            for root in model.clipHullRoots.prefix(2) {
-                try require(isValid(root), in: .models, record: index, "invalid clip hull root")
+            for hull in 0..<2 {
+                try require(isValid(model.clipHullRoots[hull]), in: .models, record: index, "invalid clip hull root")
             }
         }
         for (index, node) in nodes.enumerated() {
@@ -115,7 +117,7 @@ extension BSPMap {
                 all(extents.size .<= Self.maximumSurfaceExtent), in: .faces, record: index, "bad surface extents")
         }
         if let lightmapOffset = face.lightmapOffset {
-            let sampleCount = extents.sampleCount.x * extents.sampleCount.y * face.lightStyles.count
+            let sampleCount = extents.sampleCount.x * extents.sampleCount.y * face.lightStyleCount
             try require(
                 lightmapOffset < lighting.count && sampleCount <= lighting.count - lightmapOffset,
                 in: .faces, record: index, "invalid light sample range")

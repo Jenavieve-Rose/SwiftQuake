@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Execution order follows id Software's WinQuake cmd.c, cvar.c and keys.c.
+// Execution order follows id Software's WinQuake cmd.c (Cbuf_Execute, Cmd_ExecuteString), cvar.c and keys.c.
 import QuakeFoundation
 
-/// Runs console text: built-in commands, aliases and variable assignments.
+/// Runs console text: built-in commands, registered commands, aliases and variable assignments.
 ///
-/// Commands the interpreter does not own, such as `map` or `+forward`, are forwarded to the caller.
+/// A line's first word is looked up as WinQuake does: commands first (built-in, then registered),
+/// then aliases, then variables. Registered commands, such as `+forward` or `map`, are handed to
+/// the caller. Output is the console text WinQuake would print, newlines included.
 public struct CommandInterpreter: Sendable {
-    /// Lines executed in one call before expansion is treated as runaway recursion.
-    public static let expansionLimit = 2048
-    /// `Cmd_Alias_f` rejects alias names of 32 bytes or more.
+    /// Alias and script expansions in one call before expansion is treated as runaway recursion.
+    /// WinQuake has no limit and hangs on `alias loop loop`.
+    public static let expansionLimit = 4096
+    /// `Cmd_Alias_f` rejects alias names of `MAX_ALIAS_NAME` (32) bytes or more.
     public static let maximumAliasNameLength = 31
+
+    /// An alias as `alias` stores it: the name as typed and the expansion with its newline.
+    struct Alias: Sendable {
+        let name: String
+        let expansion: String
+    }
 
     public private(set) var variables: ConsoleVariables
     public private(set) var bindings: KeyBindings
-    /// Text run by `stuffcmds`: the `+command` arguments from the command line.
-    public var launchCommands = ""
+    /// The launch command line without the program name. `stuffcmds` runs its `+command` parts.
+    public var launchArguments: [String] = []
     public var scripts: any ScriptSource
 
-    private var aliases: [String: String] = [:]
-    private var buffer = CommandBuffer()
+    /// Newest first, as WinQuake links each new alias at the head of its list.
+    var aliases: [Alias] = []
+    var buffer = CommandBuffer()
+    /// Lower-cased names of commands the caller handles.
+    private var registeredCommands: Set<String> = []
+    private var expansionCount = 0
 
     public init(
         variables: ConsoleVariables = ConsoleVariables(),
@@ -30,14 +43,31 @@ public struct CommandInterpreter: Sendable {
         self.scripts = scripts
     }
 
+    /// Adds console text after what is pending. Returns `false` when it does not fit in the buffer.
     @discardableResult
     public mutating func enqueue(_ text: String) -> Bool {
         buffer.append(text)
     }
 
+    /// Adds console text ahead of what is pending, as `exec` does.
     @discardableResult
     public mutating func enqueueFirst(_ text: String) -> Bool {
         buffer.prepend(text)
+    }
+
+    /// Makes a command name reach the caller. Like `Cmd_AddCommand`, it refuses a name that is
+    /// already a variable or a command.
+    @discardableResult
+    public mutating func registerCommand(_ name: String) -> Bool {
+        let key = name.lowercased()
+        guard !variables.isRegistered(name), !Self.builtInNames.contains(key), !registeredCommands.contains(key)
+        else { return false }
+        registeredCommands.insert(key)
+        return true
+    }
+
+    public func isCommandRegistered(_ name: String) -> Bool {
+        registeredCommands.contains(name.lowercased())
     }
 
     public mutating func setVariable(_ variable: ConsoleVariable, to value: String) {
@@ -46,89 +76,74 @@ public struct CommandInterpreter: Sendable {
 
     /// Runs pending lines until the buffer empties or a `wait` defers the rest to the next frame.
     ///
-    /// - Parameter forward: receives each command the interpreter does not handle itself.
-    /// - Returns: console output produced while executing, one entry per line.
-    public mutating func execute(forwarding forward: (ConsoleCommand) -> Void) -> [String] {
-        var output: [String] = []
-        for _ in 0..<Self.expansionLimit {
-            guard let line = buffer.removeNextLine() else { return output }
+    /// - Parameter handle: runs each registered command and returns the console text it prints.
+    /// - Returns: the console text printed while executing.
+    public mutating func execute(forwarding handle: (ConsoleCommand) -> String = { _ in "" }) -> String {
+        var output = ""
+        expansionCount = 0
+        while let line = buffer.removeNextLine() {
             guard let command = ConsoleCommand(words: CommandTokenizer.words(in: line)) else { continue }
-            switch run(command, output: &output) {
-            case .continue: continue
-            case .waitForNextFrame: return output
-            case .forward: forward(command)
+            if runBuiltIn(command, output: &output) == .waitForNextFrame { break }
+            if expansionCount > Self.expansionLimit {
+                buffer.removeAll()
+                output += "Stopped recursive command expansion\n"
+                break
             }
         }
-        buffer.removeAll()
-        output.append("Stopped recursive command expansion")
         return output
-    }
 
-    /// The contents written to `config.cfg`.
-    public var archivedConfiguration: String {
-        let lines = ["unbindall"] + bindings.archivedLines + variables.archivedAssignments
-        return lines.joined(separator: "\n") + "\n"
-    }
-
-    // MARK: Built-in commands
-
-    private enum Outcome {
-        case `continue`, waitForNextFrame, forward
-    }
-
-    private mutating func run(_ command: ConsoleCommand, output: inout [String]) -> Outcome {
-        let arguments = command.arguments
-        switch command.name.lowercased() {
-        case "wait":
-            return .waitForNextFrame
-        case "echo":
-            output.append(arguments.joined(separator: " "))
-        case "alias" where arguments.isEmpty:
-            output.append("Current alias commands:")
-            output += aliases.sorted { $0.key < $1.key }.map { "\($0.key) : \($0.value)" }
-        case "alias" where arguments[0].utf8.count > Self.maximumAliasNameLength:
-            output.append("Alias name is too long")
-        case "alias":
-            aliases[arguments[0].lowercased()] = arguments.dropFirst().joined(separator: " ") + "\n"
-        case "bind" where arguments.count >= 2:
-            bindings.bind(arguments[0], to: arguments.dropFirst().joined(separator: " "))
-        case "bind" where arguments.count == 1:
-            output.append(bindings[arguments[0]] ?? "\"\(arguments[0])\" is not bound")
-        case "unbind" where arguments.count == 1:
-            bindings.unbind(arguments[0])
-        case "unbindall":
-            bindings.unbindAll()
-        case "exec" where arguments.count == 1:
-            runScript(named: arguments[0], output: &output)
-        case "stuffcmds":
-            if !buffer.prepend(launchCommands) { output.append("Launch commands exceed the command buffer") }
-        default:
-            return runAliasOrVariable(command, output: &output)
-        }
-        return .continue
-    }
-
-    private mutating func runScript(named name: String, output: inout [String]) {
-        guard let script = scripts.script(named: name) else {
-            output.append("Cannot load \(name)")
-            return
-        }
-        if !buffer.prepend(script) { output.append("\(name) exceeds the command buffer") }
-    }
-
-    private mutating func runAliasOrVariable(_ command: ConsoleCommand, output: inout [String]) -> Outcome {
-        if let expansion = aliases[command.name.lowercased()] {
-            if !buffer.prepend(expansion) { output.append("Alias \(command.name) exceeds the command buffer") }
-            return .continue
-        }
-        if let current = variables.value(named: command.name) {
-            if let newValue = command.arguments.first {
-                variables.set(command.name, to: newValue)
-            } else {
-                output.append("\"\(command.name)\" is \"\(current)\"")
+        func runBuiltIn(_ command: ConsoleCommand, output: inout String) -> Outcome {
+            if let outcome = run(command, output: &output) { return outcome }
+            if registeredCommands.contains(command.name.lowercased()) {
+                output += handle(command)
+            } else if let alias = aliases.first(where: { $0.name.caseInsensitivelyEquals(command.name) }) {
+                insert(alias.expansion, output: &output)
+            } else if !runVariableCommand(command, output: &output) {
+                output += "Unknown command \"\(command.name)\"\n"
             }
             return .continue
         }
-        return .forward
+    }
+
+    /// The contents WinQuake writes to `config.cfg`: key bindings, then archived variables.
+    public var archivedConfiguration: String {
+        (bindings.archivedLines + variables.archivedAssignments).map { $0 + "\n" }.joined()
+    }
+
+    // MARK: Shared by the built-in commands
+
+    enum Outcome {
+        case `continue`, waitForNextFrame
+    }
+
+    /// Inserts text ahead of the pending lines, as `Cbuf_InsertText` does for aliases, `exec` and `stuffcmds`.
+    ///
+    /// WinQuake drops text that cannot fit with an overflow message, and stops with a fatal error when
+    /// the pending text no longer fits after it. Here both cases drop the inserted text with the message.
+    mutating func insert(_ text: String, output: inout String) {
+        expansionCount += 1
+        if !buffer.prepend(text) { output += "Cbuf_AddText: overflow\n" }
+    }
+
+    mutating func bind(_ key: Key, to command: String) { bindings.bind(key, to: command) }
+    mutating func unbind(_ key: Key) { bindings.unbind(key) }
+    mutating func unbindAll() { bindings.unbindAll() }
+
+    /// `Cvar_Command`: print a variable, or assign its first argument.
+    private mutating func runVariableCommand(_ command: ConsoleCommand, output: inout String) -> Bool {
+        guard let current = variables.value(named: command.name) else { return false }
+        if let newValue = command.arguments.first {
+            variables.set(command.name, to: newValue)
+        } else {
+            output += "\"\(command.name)\" is \"\(current)\"\n"
+        }
+        return true
+    }
+}
+
+extension String {
+    /// `Q_strcasecmp`: equal when only the case of ASCII letters differs.
+    func caseInsensitivelyEquals(_ other: String) -> Bool {
+        lowercased() == other.lowercased()
     }
 }

@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 // SPDX-License-Identifier: GPL-2.0-or-later
 import PackageDescription
 

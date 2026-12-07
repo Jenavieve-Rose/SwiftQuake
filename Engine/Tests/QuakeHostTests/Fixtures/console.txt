@@ -1,0 +1,159 @@
+plain words 
+
+caf au lait 
+quoted café { a : b } ' q ' 
+before 
+-- frame 1
+value host_framerate 0
+value sensitivity 3
+value volume 0.699999988
+value bgmvolume 1
+after 
+-- frame 2
+value host_framerate 0
+value sensitivity 3
+value volume 0.699999988
+value bgmvolume 1
+Current alias commands:
+A1 : echo upper 
+
+a1 : echo one two 
+
+upper 
+Alias name is too long
+thirty-one 
+-- frame 3
+value host_framerate 0
+value sensitivity 3
+value volume 0.699999988
+value bgmvolume 1
+"sensitivity" is "3"
+-- frame 4
+value host_framerate 0
+value sensitivity 31
+value volume -5.5
+value bgmvolume 0
+"sensitivity" is "+4"
+Unknown command "Sensitivity"
+-- frame 5
+value host_framerate 0
+value sensitivity 0
+value volume 12.5
+value bgmvolume -0
+-- frame 6
+value host_framerate 12.3000002
+value sensitivity 4089
+value volume -65
+value bgmvolume 55
+-- frame 7
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+"space" = "+jump"
+"nosuchkey" isn't a valid key
+"q" is not bound
+bind <key> [command] : attach a command to a key
+bind <key> [command] : attach a command to a key
+unbind <key> : remove commands from a key
+"nosuchkey" isn't a valid key
+"x" = ""
+-- frame 8
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+-- frame 9
+button forward 3 119 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+Three keys down for a button!
+-- frame 10
+button forward 3 119 128
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+-- frame 11
+button forward 3 0 128
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+-- frame 12
+button forward 4 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+MOUSE1 is unbound, hit F4 to set.
+bs 
+bs 
+entered 
+semi 
+-- frame 13
+button forward 4 0 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+Unknown command "+notabutton"
+Unknown command "nosuchcommand"
+-- frame 14
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+execing reftrace.cfg
+from reftrace 
+inner 
+-- frame 15
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+inner after 
+couldn't exec missing.cfg
+exec <filename> : execute a script file
+after exec 
+-- frame 16
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -16
+launched 
+"x" = ""
+Unknown command "jump"
+stuffcmds : execute command line parameters
+-- frame 17
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 16
+value volume 0
+value bgmvolume -16
+big 
+-- frame 18
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 16
+value volume 0
+value bgmvolume -16
+w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 
+-- frame 19
+button forward 7 -1 0
+button use 6 0 0
+value host_framerate 0
+value sensitivity 16
+value volume 0
+value bgmvolume -16

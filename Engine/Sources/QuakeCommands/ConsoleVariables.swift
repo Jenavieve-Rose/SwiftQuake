@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Variable behavior follows id Software's WinQuake cvar.c.
+import QuakeFoundation
 
 /// A named setting the console can read and assign, such as `sensitivity`.
 public struct ConsoleVariable: Sendable, Hashable {
@@ -23,12 +24,14 @@ public struct ConsoleVariable: Sendable, Hashable {
     public static let engineDefaults: [ConsoleVariable] = [hostFrameRate, sensitivity, soundVolume, musicVolume]
 }
 
-/// The registered console variables and their current values.
+/// The registered console variables and their current text.
 ///
-/// Names are case-sensitive, as in `Cvar_FindVar`.
+/// Names are case-sensitive, as in `Cvar_FindVar`, and a value's number is read with `Q_atof`.
 public struct ConsoleVariables: Sendable, Equatable {
     private var definitions: [String: ConsoleVariable] = [:]
     private var values: [String: String] = [:]
+    /// Names in registration order. WinQuake links each new variable at the head of its list.
+    private var registrationOrder: [String] = []
 
     public init(registering variables: [ConsoleVariable] = ConsoleVariable.engineDefaults) {
         for variable in variables {
@@ -36,9 +39,14 @@ public struct ConsoleVariables: Sendable, Equatable {
         }
     }
 
-    public mutating func register(_ variable: ConsoleVariable) {
+    /// Registers a variable at its default value. A name already registered is left alone.
+    @discardableResult
+    public mutating func register(_ variable: ConsoleVariable) -> Bool {
+        guard !isRegistered(variable.name) else { return false }
         definitions[variable.name] = variable
         values[variable.name] = variable.defaultValue
+        registrationOrder.append(variable.name)
+        return true
     }
 
     public func isRegistered(_ name: String) -> Bool {
@@ -62,43 +70,21 @@ public struct ConsoleVariables: Sendable, Equatable {
     }
 
     public mutating func set(_ variable: ConsoleVariable, to value: String) {
-        if !isRegistered(variable.name) { register(variable) }
+        register(variable)
         values[variable.name] = value
     }
 
-    /// The variable's value read the way C's `atof` reads it: a leading number, or zero.
+    /// The variable's numeric value, read the way `Cvar_Set` stores it.
     public func number(_ variable: ConsoleVariable) -> Float {
-        LeadingNumber.parse(self[variable])
+        QuakeNumber.value(of: self[variable])
     }
 
-    /// `name "value"` lines for every archived variable, sorted by name.
+    /// `name "value"` lines for every archived variable, newest registration first, as `Cvar_WriteVariables`
+    /// walks its list.
     public var archivedAssignments: [String] {
-        definitions.values
-            .filter(\.isArchived)
-            .map(\.name)
-            .sorted()
-            .map { name in "\(name) \"\(values[name] ?? "")\"" }
-    }
-}
-
-/// Reads the longest numeric prefix of a string, as C's `atof` does for console values.
-enum LeadingNumber {
-    static func parse(_ text: String) -> Float {
-        let trimmed = text.drop { $0 == " " || $0 == "\t" }
-        var prefix = ""
-        var hasSeenPoint = false
-        for (offset, character) in trimmed.enumerated() {
-            if offset == 0, character == "-" || character == "+" {
-                prefix.append(character)
-            } else if character.isASCII, character.isNumber {
-                prefix.append(character)
-            } else if character == ".", !hasSeenPoint {
-                hasSeenPoint = true
-                prefix.append(character)
-            } else {
-                break
-            }
+        registrationOrder.reversed().compactMap { name in
+            guard definitions[name]?.isArchived == true else { return nil }
+            return "\(name) \"\(values[name] ?? "")\""
         }
-        return Float(prefix) ?? Float(prefix + "0") ?? 0
     }
 }

@@ -26,7 +26,8 @@
 <text class="value" x="690" y="94">12/12</text>
 <text class="label" x="238" y="124" text-anchor="end">Phase 1 · Core runtime</text>
 <rect class="track" x="250" y="112" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="124">0/17</text>
+<path d="M250,112 H676.0 Q680.0,112 680.0,116 V124 Q680.0,128 676.0,128 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="124">17/17</text>
 <text class="label" x="238" y="154" text-anchor="end">Phase 2 · Game data</text>
 <rect class="track" x="250" y="142" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="154">0/19</text>

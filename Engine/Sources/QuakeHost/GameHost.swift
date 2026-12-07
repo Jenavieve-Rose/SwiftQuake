@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Frame flow follows id Software's WinQuake host.c (_Host_Frame) and keys.c (Key_Event).
+// Frame flow follows id Software's WinQuake host.c (_Host_Frame), keys.c (Key_Event) and cl_input.c.
 import QuakeCommands
 import QuakeFoundation
 
 /// Runs the host loop: filters wall time into game frames, turns key presses into bound
-/// commands, executes console text, and reports what each frame did.
+/// commands, executes console text, tracks held buttons, and reports what each frame did.
 ///
 /// The host has no knowledge of the server, client or renderer. The caller runs those from
 /// the stage handler passed to `advance`, which sees the stages in WinQuake's order.
@@ -12,28 +12,33 @@ public struct GameHost: Sendable {
     /// Game time when the first frame starts. WinQuake starts `host_time` at 1.
     public static let startTime = 1.0
 
-    public var interpreter: CommandInterpreter
+    /// The console. The host registers the `+button` and `-button` commands on it.
+    public var interpreter: CommandInterpreter {
+        // Changing the property inside its own observer does not call the observer again.
+        didSet { Self.registerButtonCommands(on: &interpreter) }
+    }
     public var role = HostRole()
     public var isTimedemo = false
 
     public private(set) var clock = HostClock()
     public private(set) var latestFrame: HostFrame?
+    public private(set) var buttons = ButtonStates()
 
     private var gameTime = Self.startTime
     private var lastWallTime: Double?
     private var pendingEvents: [InputEvent] = []
-    /// The binding each held key ran when it went down, so its release runs the matching `-button`.
-    private var bindingsOfPressedKeys: [Int: String] = [:]
-    private var buttons = ButtonStates()
+    private var keyboard = KeyboardState()
 
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
+        var interpreter = interpreter
+        Self.registerButtonCommands(on: &interpreter)
         self.interpreter = interpreter
     }
 
     /// Queues `exec quake.rc` ahead of everything else, the way WinQuake starts a game.
-    public mutating func start(scripts: any ScriptSource, launchCommands: String = "") {
+    public mutating func start(scripts: any ScriptSource, launchArguments: [String] = []) {
         interpreter.scripts = scripts
-        interpreter.launchCommands = launchCommands
+        interpreter.launchArguments = launchArguments
         interpreter.enqueueFirst("exec quake.rc\n")
     }
 
@@ -41,19 +46,15 @@ public struct GameHost: Sendable {
         pendingEvents.append(event)
     }
 
-    /// Releases every held key as the window loses focus, so no movement sticks on return.
+    /// Releases every key that is down as the window loses focus, so no movement sticks on return.
     ///
-    /// Queued input is dropped. A held `+button` key gets its `-button` command, and any
-    /// `+button` it already queued is ignored until that key is pressed again.
+    /// Queued input is dropped, and each key that is down sends the commands its release would.
+    /// WinQuake's `Key_ClearStates` forgot the keys without releasing their buttons.
     public mutating func loseFocus() {
         pendingEvents.removeAll()
-        for (keyCode, binding) in bindingsOfPressedKeys.sorted(by: { $0.key < $1.key }) {
-            guard let releaseCommand = Self.releaseCommand(for: binding, keyCode: keyCode) else { continue }
-            interpreter.enqueue(releaseCommand)
-            buttons.cancel(key: keyCode)
+        for command in keyboard.releaseAll(bindings: interpreter.bindings) {
+            interpreter.enqueue(command)
         }
-        buttons.releaseAll()
-        bindingsOfPressedKeys.removeAll()
     }
 
     /// Forgets the last wall time, so a long sleep does not count as elapsed game time.
@@ -87,16 +88,21 @@ public struct GameHost: Sendable {
 
         var pointerMotion = SIMD2<Double>.zero
         var forwardedCommands: [ConsoleCommand] = []
-        var consoleOutput: [String] = []
+        var consoleOutput = ""
         let stages = role.stages
 
         for stage in stages {
             switch stage {
             case .input:
-                pointerMotion = processPendingEvents()
+                pointerMotion = processPendingEvents(output: &consoleOutput)
             case .commands:
-                consoleOutput = interpreter.execute { forwardedCommands.append($0) }
-                for command in forwardedCommands { trackButton(command) }
+                var buttons = self.buttons
+                consoleOutput += interpreter.execute { command in
+                    if let output = Self.runButtonCommand(command, on: &buttons) { return output }
+                    forwardedCommands.append(command)
+                    return ""
+                }
+                self.buttons = buttons
             case .server:
                 gameTime += clock.frameDuration
             case .sendClientCommand where !role.runsLocalServer:
@@ -112,7 +118,7 @@ public struct GameHost: Sendable {
             time: gameTime,
             duration: clock.frameDuration,
             pointerMotion: pointerMotion,
-            heldButtons: buttons.heldButtons,
+            buttons: buttons,
             forwardedCommands: forwardedCommands,
             consoleOutput: consoleOutput,
             stages: stages
@@ -123,47 +129,43 @@ public struct GameHost: Sendable {
 
     // MARK: Input
 
-    private mutating func processPendingEvents() -> SIMD2<Double> {
+    private mutating func processPendingEvents(output: inout String) -> SIMD2<Double> {
         var motion = SIMD2<Double>.zero
         for event in pendingEvents {
             switch event {
-            case .key(let key): handle(key)
-            case .pointerMotion(let delta): motion += delta
+            case .key(let key):
+                let result = keyboard.handle(key, bindings: interpreter.bindings)
+                output += result.output
+                for command in result.commands { interpreter.enqueue(command) }
+            case .pointerMotion(let delta):
+                motion += delta
             }
         }
         pendingEvents.removeAll(keepingCapacity: true)
         return motion
     }
 
-    private mutating func handle(_ key: KeyEvent) {
-        if key.isPressed {
-            // Auto-repeat sends more presses while a key is held. Only the first one counts.
-            guard bindingsOfPressedKeys[key.code] == nil else { return }
-            let binding = interpreter.bindings[key.name] ?? ""
-            bindingsOfPressedKeys[key.code] = binding
-            buttons.keyWasPressedAgain(key.code)
-            guard !binding.isEmpty else { return }
-            // A `+button` binding carries the key code, so the release can be matched to this key.
-            interpreter.enqueue(binding.hasPrefix("+") ? "\(binding) \(key.code)\n" : "\(binding)\n")
-        } else if let binding = bindingsOfPressedKeys.removeValue(forKey: key.code),
-            let releaseCommand = Self.releaseCommand(for: binding, keyCode: key.code)
-        {
-            interpreter.enqueue(releaseCommand)
+    /// Registers `+button` and `-button` for every action, once per interpreter.
+    private static func registerButtonCommands(on interpreter: inout CommandInterpreter) {
+        guard !interpreter.isCommandRegistered("+" + ButtonAction.forward.commandName) else { return }
+        for action in ButtonAction.allCases {
+            interpreter.registerCommand("+" + action.commandName)
+            interpreter.registerCommand("-" + action.commandName)
         }
     }
 
-    private mutating func trackButton(_ command: ConsoleCommand) {
-        guard let button = command.buttonName else { return }
-        let keyCode = command.arguments.first.flatMap { Int($0) }
-        if command.isButtonPress {
-            buttons.press(button, byKey: keyCode)
-        } else {
-            buttons.release(button, byKey: keyCode)
+    /// Runs `+button` or `-button` and returns its console text, or `nil` for any other command.
+    /// The first argument is the key number; without one the console itself is the key.
+    private static func runButtonCommand(_ command: ConsoleCommand, on buttons: inout ButtonStates) -> String? {
+        guard let prefix = command.name.first, prefix == "+" || prefix == "-",
+            let action = ButtonAction(commandName: String(command.name.dropFirst()))
+        else { return nil }
+        let argument = command.arguments.first ?? ""
+        let key = argument.isEmpty ? nil : QuakeNumber.leadingInteger(of: argument)
+        if prefix == "+" {
+            return buttons[action].press(byKey: key ?? KeyboardState.consoleKey)
         }
-    }
-
-    private static func releaseCommand(for binding: String, keyCode: Int) -> String? {
-        guard binding.hasPrefix("+") else { return nil }
-        return "-\(binding.dropFirst()) \(keyCode)\n"
+        buttons[action].release(byKey: key)
+        return ""
     }
 }

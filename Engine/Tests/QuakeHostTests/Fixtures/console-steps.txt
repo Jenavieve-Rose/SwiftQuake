@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Console steps replayed by Reference/capture.c (host mode) and by the Swift console trace test.
+#   text <line>        queue console text, as Cbuf_AddText does
+#   key <number> up|down   a key event with a WinQuake key number
+#   args <words>       the launch command line that stuffcmds reads
+#   frame              run one host frame of commands
+# Within a frame, text steps come before key steps: the Swift host reads key events at the start
+# of a frame, after text that is already queued.
+text unbindall
+text echo plain words
+text echo
+text echo café au lait
+text echo "quoted café" {a:b} 'q' // ignored
+text echo before;wait;echo after
+frame
+frame
+text alias a1 echo one two
+text alias A1 echo upper
+text alias
+text a1
+text alias aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa echo long
+text alias aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa echo thirty-one
+text aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+frame
+text sensitivity
+text sensitivity 0x1F
+text volume -.5.5
+text bgmvolume '7
+frame
+text host_framerate "  1"
+text sensitivity +4
+text bgmvolume -'A
+text volume 12.5e3
+text sensitivity
+text Sensitivity 9
+frame
+text bgmvolume "'7"
+text volume "-'A"
+text sensitivity "0xfF9"
+text host_framerate "1.2.3"
+frame
+text volume "0x"
+text bgmvolume "-0x10g"
+text sensitivity ".25"
+text host_framerate 0
+frame
+text bind w +forward
+text bind W +back
+text bind SPACE +jump
+text bind space
+text bind nosuchkey +attack
+text bind q
+text bind a b c
+text bind
+text bind uparrow +forward
+text bind f +forward
+text bind 1 +use
+text bind ! +attack
+text bind SEMICOLON "echo semi"
+text bind BACKSPACE "echo bs"
+text bind enter "echo entered"
+text bind x +jump
+text unbind x
+text unbind
+text unbind nosuchkey
+text bind x
+frame
+key 119 down
+frame
+key 119 down
+key 128 down
+key 102 down
+frame
+key 119 up
+frame
+text -forward
+frame
+key 49 down
+key 49 up
+key 200 down
+key 200 up
+key 127 down
+key 127 down
+key 127 up
+key 13 down
+key 13 up
+key 59 down
+key 59 up
+frame
+text +forward
+text +jump abc
+text -jump 5
+text +notabutton
+text nosuchcommand with args
+frame
+text exec reftrace.cfg
+text exec missing.cfg
+text exec
+text echo after exec
+frame
+frame
+args -game test +echo launched +sensitivity 0x10 -dev +alias big echo big-ish +bind x +jump
+text stuffcmds
+text stuffcmds extra
+frame
+text big
+frame
+text echo w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90
+frame

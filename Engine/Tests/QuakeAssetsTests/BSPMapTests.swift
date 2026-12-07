@@ -34,6 +34,15 @@ struct BSPMapTests {
         #expect(try map.contents(at: [64, 0, 8]) == .solid)
         #expect(map.leafIndex(at: [0, 0, 48]) > 0)
         #expect(map.surfaceExtents.count == map.faces.count)
+        for face in map.faces {
+            let count = face.lightStyleCount
+            #expect((count..<4).allSatisfy { face.lightStyles[$0] == BSPMap.Face.unusedLightStyle })
+        }
+        #expect(map.leaves.allSatisfy { $0.ambientLevels.elements.count == 4 })
+        #expect(
+            map.textures.compactMap { $0 }.allSatisfy { texture in
+                (0..<4).allSatisfy { texture.mipLevels[$0].count == (texture.width >> $0) * (texture.height >> $0) }
+            })
 
         for faceIndex in map.faces.indices {
             let vertexIndices = map.vertexIndices(ofFace: faceIndex)

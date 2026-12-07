@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Disk structures from id Software's WinQuake bspfile.h.
+import QuakeFoundation
 
 /// What fills a leaf or a clip-hull region. Raw values are the negative codes stored on disk.
 public enum BSPContents: Int32, Sendable, CaseIterable {
@@ -118,7 +119,12 @@ extension BSPMap {
         public let bounds: BSPBounds
         public let markSurfaceRange: Range<Int>
         /// Ambient sound levels: water, sky, slime, lava.
-        public let ambientLevels: [UInt8]
+        public let ambientLevels: [4 of UInt8]
+
+        public static func == (lhs: Leaf, rhs: Leaf) -> Bool {
+            lhs.contents == rhs.contents && lhs.visibilityOffset == rhs.visibilityOffset && lhs.bounds == rhs.bounds
+                && lhs.markSurfaceRange == rhs.markSurfaceRange && lhs.ambientLevels.elementsEqual(rhs.ambientLevels)
+        }
     }
 
     public struct Face: Sendable, Equatable {
@@ -130,10 +136,21 @@ extension BSPMap {
         public let isOnBackSide: Bool
         public let surfaceEdgeRange: Range<Int>
         public let textureInfoIndex: Int
-        /// Up to four light styles. Unused slots are dropped.
-        public let lightStyles: [UInt8]
+        /// Four light style slots as stored. The used ones come first; the rest hold `unusedLightStyle`.
+        public let lightStyles: [4 of UInt8]
         /// The first light sample in `lighting`, or `nil` for a face with no lightmap.
         public let lightmapOffset: Int?
+
+        /// How many style slots are in use. WinQuake stops at the first unused slot.
+        public var lightStyleCount: Int {
+            lightStyles.firstIndex { $0 == Self.unusedLightStyle } ?? Self.maximumLightStyles
+        }
+
+        public static func == (lhs: Face, rhs: Face) -> Bool {
+            lhs.planeIndex == rhs.planeIndex && lhs.isOnBackSide == rhs.isOnBackSide
+                && lhs.surfaceEdgeRange == rhs.surfaceEdgeRange && lhs.textureInfoIndex == rhs.textureInfoIndex
+                && lhs.lightStyles.elementsEqual(rhs.lightStyles) && lhs.lightmapOffset == rhs.lightmapOffset
+        }
     }
 
     public struct TextureInfo: Sendable, Equatable {
@@ -164,10 +181,15 @@ extension BSPMap {
         public let width: Int
         public let height: Int
         /// Four palette-indexed images, each half the size of the one before.
-        public let mipLevels: [[UInt8]]
+        public let mipLevels: [4 of [UInt8]]
 
         public var isSky: Bool { name.hasPrefix("sky") }
         public var isLiquid: Bool { name.hasPrefix("*") }
+
+        public static func == (lhs: Texture, rhs: Texture) -> Bool {
+            lhs.name == rhs.name && lhs.width == rhs.width && lhs.height == rhs.height
+                && lhs.mipLevels.elementsEqual(rhs.mipLevels)
+        }
     }
 
     public struct Submodel: Sendable, Equatable {
@@ -175,12 +197,18 @@ extension BSPMap {
         public let bounds: BSPBounds
         public let origin: SIMD3<Float>
         public let pointHullRoot: BSPChild
-        /// Roots of the player and large hulls.
-        public let clipHullRoots: [ClipChild]
+        /// Roots of the player, large and unused fourth hulls, as stored in `headnode[1...3]`.
+        public let clipHullRoots: [3 of ClipChild]
         public let visibleLeafCount: Int
         public let faceRange: Range<Int>
 
         public var cullingBounds: BSPBounds { bounds.expanded(by: 1) }
+
+        public static func == (lhs: Submodel, rhs: Submodel) -> Bool {
+            lhs.bounds == rhs.bounds && lhs.origin == rhs.origin && lhs.pointHullRoot == rhs.pointHullRoot
+                && lhs.clipHullRoots.elementsEqual(rhs.clipHullRoots) && lhs.visibleLeafCount == rhs.visibleLeafCount
+                && lhs.faceRange == rhs.faceRange
+        }
     }
 
     public struct Entity: Sendable, Equatable {

@@ -17,18 +17,22 @@ struct CommandInterpreterTests {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    /// Runs one host frame's worth of commands and returns the forwarded ones.
+    /// Runs one host frame's worth of commands and returns the forwarded ones and the console text.
     private static func runFrame(_ interpreter: inout CommandInterpreter) -> (
-        forwarded: [ConsoleCommand], output: [String]
+        forwarded: [ConsoleCommand], output: String
     ) {
         var forwarded: [ConsoleCommand] = []
-        let output = interpreter.execute { forwarded.append($0) }
+        let output = interpreter.execute { command in
+            forwarded.append(command)
+            return ""
+        }
         return (forwarded, output)
     }
 
     @Test("Aliases, wait and quoting match the C engine's trace", .tags(.parity))
     func matchesCTrace() throws {
         var interpreter = CommandInterpreter()
+        interpreter.registerCommand("refmark")
         interpreter.enqueueFirst(
             "refmark first;alias qref \"refmark middle;wait;refmark resumed\"\nqref\nrefmark \"last;quoted\"\nwait\n"
         )
@@ -41,56 +45,116 @@ struct CommandInterpreterTests {
         #expect(trace.joined(separator: "\n") + "\n" == (try Self.fixture("commands.txt")))
     }
 
-    @Test("echo prints and unknown commands are forwarded")
+    @Test("echo prints each word with a space; only registered commands are forwarded")
     func echoAndForwarding() {
         var interpreter = CommandInterpreter()
-        interpreter.enqueue("echo hello  world\nmap e1m1\n")
+        interpreter.registerCommand("map")
+        interpreter.enqueue("echo hello  world\nMAP e1m1\nnosuch thing\n")
         let frame = Self.runFrame(&interpreter)
-        #expect(frame.output == ["hello world"])
-        #expect(frame.forwarded == [ConsoleCommand(name: "map", arguments: ["e1m1"])])
+        #expect(frame.output == "hello world \nUnknown command \"nosuch\"\n")
+        #expect(frame.forwarded == [ConsoleCommand(name: "MAP", arguments: ["e1m1"])])
     }
 
-    @Test("Variables can be queried and assigned")
+    @Test("A registered command hides an alias of the same name, and an alias hides a variable")
+    func lookupOrder() {
+        var interpreter = CommandInterpreter()
+        interpreter.registerCommand("map")
+        interpreter.enqueue("alias map echo alias\nmap\nalias sensitivity echo shadowed\nsensitivity\n")
+        let frame = Self.runFrame(&interpreter)
+        #expect(frame.forwarded.map(\.name) == ["map"])
+        #expect(frame.output == "shadowed \n")
+    }
+
+    @Test("Commands cannot be registered twice or over a variable or built-in")
+    func registration() {
+        var interpreter = CommandInterpreter()
+        let results = ["map", "MAP", "sensitivity", "echo"].map { interpreter.registerCommand($0) }
+        #expect(results == [true, false, false, false])
+    }
+
+    @Test("Variables are case-sensitive and can be queried and assigned")
     func variables() {
         var interpreter = CommandInterpreter()
-        interpreter.enqueue("sensitivity\nsensitivity 7.5\nsensitivity\n")
-        #expect(Self.runFrame(&interpreter).output == ["\"sensitivity\" is \"3\"", "\"sensitivity\" is \"7.5\""])
+        interpreter.enqueue("sensitivity\nsensitivity 7.5\nsensitivity\nSensitivity 1\n")
+        #expect(
+            Self.runFrame(&interpreter).output
+                == "\"sensitivity\" is \"3\"\n\"sensitivity\" is \"7.5\"\nUnknown command \"Sensitivity\"\n")
         #expect(interpreter.variables.number(.sensitivity) == 7.5)
     }
 
-    @Test("Bindings are case-insensitive and archived in sorted order")
-    func bindings() {
+    @Test("bind, unbind and their messages follow keys.c")
+    func bindings() throws {
         var interpreter = CommandInterpreter()
-        interpreter.enqueue("bind W +forward\nbind space +jump\nbind w\nunbind space\nvolume 0.5\n")
-        #expect(Self.runFrame(&interpreter).output == ["+forward"])
-        #expect(interpreter.bindings["w"] == "+forward")
-        #expect(interpreter.bindings["space"] == nil)
-        #expect(interpreter.archivedConfiguration.contains("bind \"w\" \"+forward\""))
-        #expect(interpreter.archivedConfiguration.contains("volume \"0.5\""))
-        #expect(interpreter.archivedConfiguration.hasPrefix("unbindall\n"))
+        interpreter.enqueue(
+            "bind W +back\nbind w +forward\nbind space +jump\nbind w\nbind q\nbind a b c\nbind nosuch x\n"
+                + "unbind space\nbind space\nunbind\nvolume 0.5\n")
+        #expect(
+            Self.runFrame(&interpreter).output
+                == "\"w\" = \"+forward\"\n\"q\" is not bound\nbind <key> [command] : attach a command to a key\n"
+                + "\"nosuch\" isn't a valid key\n\"space\" = \"\"\nunbind <key> : remove commands from a key\n")
+        #expect(interpreter.bindings[try #require(Key(name: "w"))] == "+forward")
+        #expect(interpreter.bindings[try #require(Key(name: "W"))] == "+back")
     }
 
-    @Test("exec reads scripts and reports missing ones")
+    @Test("config.cfg holds bindings then archived variables, and reloads to the same state")
+    func configurationRoundTrip() {
+        var interpreter = CommandInterpreter()
+        interpreter.enqueue("bind w +forward\nbind mouse1 +attack\nbind \";\" \"echo semi\"\nvolume 0.5\n")
+        interpreter.enqueue("sensitivity \"4 5\"\nhost_framerate 0.1\nbind q x\nunbind q\n")
+        _ = Self.runFrame(&interpreter)
+        let saved = interpreter.archivedConfiguration
+        #expect(
+            saved == """
+                bind ";" "echo semi"
+                bind "w" "+forward"
+                bind "MOUSE1" "+attack"
+                bgmvolume "1"
+                volume "0.5"
+                sensitivity "4 5"
+
+                """)
+
+        var reloaded = CommandInterpreter(scripts: Scripts(files: ["config.cfg": saved]))
+        reloaded.enqueue("exec config.cfg\n")
+        #expect(Self.runFrame(&reloaded).output == "execing config.cfg\n")
+        #expect(reloaded.bindings == interpreter.bindings.withoutEmptyBindings)
+        #expect(reloaded.archivedConfiguration == saved)
+        #expect(reloaded.variables[.hostFrameRate] == "0", "host_framerate is not archived")
+    }
+
+    @Test("exec prints execing, reports missing scripts, and runs the script ahead of later lines")
     func exec() {
         var interpreter = CommandInterpreter(scripts: Scripts(files: ["a.cfg": "echo from a\nexec b.cfg\n"]))
-        interpreter.enqueue("exec a.cfg\n")
-        #expect(Self.runFrame(&interpreter).output == ["from a", "Cannot load b.cfg"])
+        interpreter.enqueue("exec a.cfg\necho after\nexec\n")
+        #expect(
+            Self.runFrame(&interpreter).output
+                == "execing a.cfg\nfrom a \ncouldn't exec b.cfg\nafter \nexec <filename> : execute a script file\n")
     }
 
-    @Test("stuffcmds runs launch commands ahead of later lines")
+    @Test("stuffcmds runs the launch command line's +commands ahead of later lines")
     func stuffcmds() {
         var interpreter = CommandInterpreter()
-        interpreter.launchCommands = "echo launch\n"
-        interpreter.enqueue("stuffcmds\necho after\n")
-        #expect(Self.runFrame(&interpreter).output == ["launch", "after"])
+        interpreter.launchArguments = ["-game", "test", "+echo", "launch", "-dev"]
+        interpreter.enqueue("stuffcmds\necho after\nstuffcmds now\n")
+        #expect(
+            Self.runFrame(&interpreter).output
+                == "launch \nafter \nstuffcmds : execute command line parameters\n")
+    }
+
+    @Test("alias stores words with trailing spaces, lists newest first, and matches without case")
+    func aliases() {
+        var interpreter = CommandInterpreter()
+        interpreter.enqueue("alias a1 echo one two\nalias A1 echo upper\nalias\na1\n")
+        #expect(
+            Self.runFrame(&interpreter).output
+                == "Current alias commands:\nA1 : echo upper \n\na1 : echo one two \n\nupper \n")
     }
 
     @Test("A self-referencing alias stops instead of hanging")
     func runawayAlias() {
         var interpreter = CommandInterpreter()
         interpreter.enqueue("alias loop loop\nloop\necho never\n")
-        let output = Self.runFrame(&interpreter).output
-        #expect(output == ["Stopped recursive command expansion"])
+        #expect(Self.runFrame(&interpreter).output == "Stopped recursive command expansion\n")
         #expect(Self.runFrame(&interpreter).output.isEmpty, "The buffer is cleared after runaway expansion")
     }
 
@@ -99,8 +163,27 @@ struct CommandInterpreterTests {
         var interpreter = CommandInterpreter()
         let longName = String(repeating: "a", count: 32)
         interpreter.enqueue("alias \(longName) \"echo hi\"\n\(longName)\n")
-        let frame = Self.runFrame(&interpreter)
-        #expect(frame.output == ["Alias name is too long"])
-        #expect(frame.forwarded.map(\.name) == [longName], "The rejected alias is an unknown command")
+        #expect(Self.runFrame(&interpreter).output == "Alias name is too long\nUnknown command \"\(longName)\"\n")
+    }
+
+    @Test("Inserted text that cannot fit is dropped with WinQuake's overflow message")
+    func insertOverflow() {
+        let huge = String(repeating: "x", count: CommandBuffer.capacity)
+        var interpreter = CommandInterpreter(scripts: Scripts(files: ["huge.cfg": huge]))
+        interpreter.enqueue("exec huge.cfg\necho survived\n")
+        #expect(
+            Self.runFrame(&interpreter).output == "execing huge.cfg\nCbuf_AddText: overflow\nsurvived \n")
+    }
+}
+
+extension KeyBindings {
+    /// The bindings `config.cfg` records: an unbound key is not written, so it reloads as never bound.
+    fileprivate var withoutEmptyBindings: KeyBindings {
+        var copy = self
+        for number in 0..<Key.count {
+            let key = Key(number: UInt8(number))
+            if copy[key] == "" { copy[key] = nil }
+        }
+        return copy
     }
 }

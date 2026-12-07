@@ -1,0 +1,5 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/console.c
++++ b/console.c
+@@ -385,0 +386 @@
++	Ref_ConsolePrint(msg);

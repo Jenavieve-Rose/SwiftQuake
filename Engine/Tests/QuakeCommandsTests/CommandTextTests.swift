@@ -18,6 +18,9 @@ struct CommandTextTests {
             ("say \"unterminated", ["say", "unterminated"]),
             ("// only a comment", []),
             ("map(e1m1)", ["map", "(", "e1m1", ")"]),
+            ("echo café au lait", ["echo", "caf", "au", "lait"]),
+            ("echo \"quoted café\" 'q'", ["echo", "quoted café", "'", "q", "'"]),
+            ("bind \"\" x", ["bind", "", "x"]),
         ]
     )
     func tokenizer(line: String, expected: [String]) {
@@ -56,25 +59,82 @@ struct CommandTextTests {
         #expect(largestAccepted)
     }
 
-    @Test("Button commands carry their key code")
-    func buttonCommands() throws {
-        let press = try #require(ConsoleCommand(words: ["+forward", "119"]))
-        #expect(press.isButtonPress && !press.isButtonRelease)
-        #expect(press.buttonName == "forward")
-        #expect(ConsoleCommand(words: ["-attack"])?.isButtonRelease == true)
-        #expect(ConsoleCommand(words: ["+"])?.buttonName == nil)
+    @Test("Commands are parsed from words")
+    func commands() throws {
+        let command = try #require(ConsoleCommand(words: ["+forward", "119"]))
+        #expect(command.name == "+forward" && command.arguments == ["119"])
+        #expect(command.description == "+forward 119")
         #expect(ConsoleCommand(words: []) == nil)
     }
 
-    @Test("Leading numbers parse like atof")
-    func variableNumbers() {
+    @Test("Variables keep registration order and archive newest first, like cvar.c's list")
+    func variableOrder() {
         var variables = ConsoleVariables()
-        variables.set(.sensitivity, to: "4.5abc")
-        #expect(variables.number(.sensitivity) == 4.5)
-        variables.set(.sensitivity, to: "junk")
-        #expect(variables.number(.sensitivity) == 0)
+        let registered = variables.register(ConsoleVariable("crosshair", defaultValue: "0", isArchived: true))
+        let duplicate = variables.register(ConsoleVariable("crosshair", defaultValue: "1"))
+        #expect(registered && !duplicate)
+        variables.set(.sensitivity, to: "0x10")
+        #expect(variables.number(.sensitivity) == 16)
+        #expect(
+            variables.archivedAssignments == [
+                "crosshair \"0\"", "bgmvolume \"1\"", "volume \"0.7\"", "sensitivity \"0x10\"",
+            ])
         let assignedUnknown = variables.set("not_registered", to: "1")
         #expect(!assignedUnknown)
+    }
+
+    @Test(
+        "Key names read like Key_StringToKeynum",
+        arguments: [
+            ("w", 119), ("W", 87), ("space", 32), ("SPACE", 32), ("uparrow", 128), ("f12", 146), ("mouse1", 200),
+            ("JOY4", 206), ("aux32", 238), ("mwheeldown", 240), ("pause", 255), ("semicolon", 59), ("!", 33),
+        ]
+    )
+    func keyNames(name: String, number: Int) {
+        #expect(Key(name: name)?.number == UInt8(number))
+    }
+
+    @Test("Unknown key names are refused, and every key has a printed name")
+    func keyNameEdges() {
+        #expect(Key(name: "nosuchkey") == nil)
+        #expect(Key(name: "") == nil)
+        #expect(Key.space.name == "SPACE")
+        #expect(Key(number: 119).name == "w")
+        #expect(Key(number: 1).name == "<UNKNOWN KEYNUM>")
+        #expect(Key.function(1) == Key(name: "F1") && Key.function(13) == nil)
+        #expect(Key(number: UInt8(ascii: "1")).shifted == Key(number: UInt8(ascii: "!")))
+        #expect(Key(number: UInt8(ascii: "q")).shifted == Key(number: UInt8(ascii: "Q")))
+        #expect(Key.enter.shifted == .enter)
+    }
+
+    @Test("Bindings write in key-number order and skip unbound keys")
+    func bindingArchive() throws {
+        var bindings = KeyBindings()
+        bindings.bind(.space, to: "+jump")
+        bindings.bind(try #require(Key(name: "w")), to: "+forward")
+        bindings.bind(.mouse1, to: "+attack")
+        bindings.bind(.enter, to: "x")
+        bindings.unbind(.enter)
+        #expect(
+            bindings.archivedLines == [
+                "bind \"SPACE\" \"+jump\"", "bind \"w\" \"+forward\"", "bind \"MOUSE1\" \"+attack\"",
+            ])
+        bindings.unbindAll()
+        #expect(bindings[.space] == "" && bindings[.tab] == nil)
+    }
+
+    @Test(
+        "stuffcmds takes each +command up to the next + or -",
+        arguments: [
+            (["-game", "test", "+map", "e1m1", "-dev"], "map e1m1 \n"),
+            (["+echo", "big-ish", "+bind", "x", "+jump"], "echo big\nbind x \njump\n"),
+            (["+"], "\n"),
+            (["-nosound"], ""),
+            ([], ""),
+        ]
+    )
+    func launchCommands(arguments: [String], expected: String) {
+        #expect(CommandInterpreter.launchCommands(fromArguments: arguments) == expected)
     }
 }
 

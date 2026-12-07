@@ -85,18 +85,20 @@ enum HostReplay {
 
     static let tickRate = 240
 
+    static let w = Key(number: UInt8(ascii: "w"))
+
     static func run(displayRate: Int) -> Result {
         var host = GameHost()
         host.interpreter.enqueue("bind w +forward\nalias note \"echo first;wait;echo second\"\nnote\n")
         var result = Result()
         for tick in 1...tickRate {
             switch tick {
-            case 12, 16: host.enqueue(.key(.press("w", code: 119)))
+            case 12, 16: host.enqueue(.key(.press(w)))
             case 14: host.enqueue(.pointerMotion([3.5, -2]))
             case 15: host.enqueue(.pointerMotion([-1, 5]))
             case 67: host.loseFocus()
-            case 104: host.enqueue(.key(.press("w", code: 119)))
-            case 109: host.enqueue(.key(.release("w", code: 119)))
+            case 104: host.enqueue(.key(.press(w)))
+            case 109: host.enqueue(.key(.release(w)))
             default: break
             }
             if let frame = host.advance(by: 1 / Float(tickRate)) { result.frames.append(frame) }
@@ -137,9 +139,12 @@ struct GameHostTests {
         #expect(fast.presentedFrameNumbers.count == 119, "The first 120 Hz refresh comes before any frame")
         #expect(fast.presentedFrameNumbers.last == 60)
 
-        let commands = slow.frames.flatMap(\.forwardedCommands).map(\.description)
-        #expect(commands == ["+forward 119", "-forward 119", "+forward 119", "-forward 119"])
-        #expect(slow.frames.flatMap(\.consoleOutput) == ["first", "second"])
+        let held = slow.frames.map { $0.heldActions.contains(.forward) }
+        // A frame runs every fourth tick, so frame n (index n - 1) reads the input of ticks 4n - 3 to 4n.
+        #expect(held.firstIndex(of: true) == 2, "The press at tick 12 lands in frame 3")
+        #expect(held[15] && !held[16], "Focus loss at tick 67 releases forward in frame 17")
+        #expect(held[25] && held.lastIndex(of: true) == 26, "Pressed at tick 104, released at tick 109")
+        #expect(slow.frames.map(\.consoleOutput).joined() == "first \nsecond \n")
         #expect(slow.frames.map(\.pointerMotion).reduce(.zero, +) == [2.5, 3])
     }
 
@@ -192,9 +197,9 @@ struct GameHostTests {
         let first = host.advance(toWallTime: 10)
         #expect(first == nil, "The first wall time only starts the clock")
         _ = try host.requireFrame(atWallTime: 10.02)
-        host.enqueue(.key(.press("w", code: 119)))
+        host.enqueue(.key(.press(HostReplay.w)))
         let pressedFrame = try host.requireFrame(atWallTime: 10.04)
-        #expect(pressedFrame.heldButtons == ["forward"])
+        #expect(pressedFrame.heldActions == [.forward])
 
         host.enqueue(.pointerMotion([40, 40]))
         host.loseFocus()
@@ -203,10 +208,15 @@ struct GameHostTests {
         #expect(afterSleep == nil)
 
         let resumed = try host.requireFrame(atWallTime: 1000.02)
-        #expect(resumed.heldButtons.isEmpty)
+        #expect(resumed.heldActions.isEmpty)
+        #expect(resumed.buttons[.forward].phases == [.pressedSinceRead, .releasedSinceRead])
         #expect(abs(resumed.duration - 0.02) < 0.00001)
         #expect(resumed.pointerMotion == .zero)
-        #expect(resumed.forwardedCommands == [ConsoleCommand(name: "-forward", arguments: ["119"])])
+        #expect(resumed.forwardedCommands.isEmpty)
+
+        host.enqueue(.key(.release(HostReplay.w)))
+        let stale = try host.requireFrame(atWallTime: 1000.04)
+        #expect(stale.buttons[.forward] == resumed.buttons[.forward], "The late key-up finds nothing to release")
     }
 
     @Test("Key auto-repeat runs a binding once")
@@ -214,10 +224,10 @@ struct GameHostTests {
         var host = GameHost()
         host.interpreter.enqueue("bind space +jump\n")
         _ = try host.requireFrame(after: 0.02)
-        host.enqueue(.key(.press("space", code: 32)))
-        host.enqueue(.key(.press("space", code: 32)))
+        host.enqueue(.key(.press(.space)))
+        host.enqueue(.key(.press(.space)))
         let frame = try host.requireFrame(after: 0.02)
-        #expect(frame.forwardedCommands.map(\.description) == ["+jump 32"])
+        #expect(frame.buttons[.jump].keys[0] == 32 && frame.buttons[.jump].keys[1] == nil)
     }
 
     @Test("A button stays held until every key holding it is released")
@@ -225,13 +235,13 @@ struct GameHostTests {
         var host = GameHost()
         host.interpreter.enqueue("bind w +forward\nbind uparrow +forward\n")
         _ = try host.requireFrame(after: 0.02)
-        host.enqueue(.key(.press("w", code: 119)))
-        host.enqueue(.key(.press("uparrow", code: 128)))
-        host.enqueue(.key(.release("w", code: 119)))
+        host.enqueue(.key(.press(HostReplay.w)))
+        host.enqueue(.key(.press(.upArrow)))
+        host.enqueue(.key(.release(HostReplay.w)))
         let oneKeyHeldFrame = try host.requireFrame(after: 0.02)
-        #expect(oneKeyHeldFrame.heldButtons == ["forward"])
-        host.enqueue(.key(.release("uparrow", code: 128)))
+        #expect(oneKeyHeldFrame.heldActions == [.forward])
+        host.enqueue(.key(.release(.upArrow)))
         let releasedFrame = try host.requireFrame(after: 0.02)
-        #expect(releasedFrame.heldButtons.isEmpty)
+        #expect(releasedFrame.heldActions.isEmpty)
     }
 }

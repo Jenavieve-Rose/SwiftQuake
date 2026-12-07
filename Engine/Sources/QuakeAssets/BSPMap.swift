@@ -70,21 +70,22 @@ public struct BSPMap: Sendable {
     public let submodels: [Submodel]
     /// The lightmap position of each face, indexed like `faces`.
     public private(set) var surfaceExtents: [SurfaceExtents] = []
-    /// File offset of each lump, used to locate validation errors.
-    let lumpOffsets: [Lump: Int]
+    /// File offset of each lump, indexed by `Lump.rawValue`, used to locate validation errors.
+    let lumpOffsets: [15 of Int]
 
     public var world: Submodel { submodels[0] }
 
     public init(data: Data, file: String, source: String = "memory") throws {
         var header = BinaryReader(data, file: file)
         try header.require(try header.read(Int32.self) == Self.version, "expected BSP version 29")
-        let lumps = try Lump.allCases.map { lump in
+        let lumps = try [15 of BinaryReader] { index in
+            let lump = Lump.allCases[index]
             let offset = try header.readInt(as: Int32.self)
             let length = try header.readInt(as: Int32.self)
             try header.require(length == 0 || offset >= Lump.headerSize, "\(lump.name) starts inside the header")
             return try BinaryReader(data, file: file).subreader(at: offset, length: length, section: lump.name)
         }
-        try Self.requireDisjoint(lumps)
+        try Self.requireDisjoint(lumps.elements)
         func reader(for lump: Lump) -> BinaryReader { lumps[lump.rawValue] }
 
         func records<Record>(_ lump: Lump, _ decode: (inout BinaryReader) throws -> Record) throws -> [Record] {
@@ -95,7 +96,7 @@ public struct BSPMap: Sendable {
 
         self.file = file
         self.source = source
-        lumpOffsets = Dictionary(uniqueKeysWithValues: zip(Lump.allCases, lumps.map(\.fileOffset)))
+        lumpOffsets = [15 of Int] { lumps[$0].fileOffset }
         entities = try EntityParser.parse(reader(for: .entities))
         planes = try records(.planes) { reader in
             let normal = try reader.readVector3()
@@ -130,8 +131,7 @@ public struct BSPMap: Sendable {
                 isOnBackSide: try reader.read(Int16.self) != 0,
                 surfaceEdgeRange: try reader.readRange(startAs: Int32.self, countAs: Int16.self),
                 textureInfoIndex: try reader.readInt(as: Int16.self),
-                lightStyles: Array(
-                    try reader.readByteArray(Face.maximumLightStyles).prefix { $0 != Face.unusedLightStyle }),
+                lightStyles: try [4 of UInt8] { _ in try reader.readByte() },
                 lightmapOffset: try reader.readOptionalOffset())
         }
         lighting = Array(reader(for: .lighting).bytes)
@@ -151,7 +151,7 @@ public struct BSPMap: Sendable {
                 visibilityOffset: try reader.readOptionalOffset(),
                 bounds: try reader.readShortBounds(),
                 markSurfaceRange: try reader.readRange(startAs: UInt16.self, countAs: UInt16.self),
-                ambientLevels: try reader.readByteArray(Leaf.ambientChannelCount))
+                ambientLevels: try [4 of UInt8] { _ in try reader.readByte() })
         }
         markSurfaces = try records(.markSurfaces) { try $0.readInt(as: UInt16.self) }
         edges = try records(.edges) { SIMD2(try $0.readInt(as: UInt16.self), try $0.readInt(as: UInt16.self)) }
@@ -160,7 +160,7 @@ public struct BSPMap: Sendable {
             let bounds = BSPBounds(minimum: try reader.readVector3(), maximum: try reader.readVector3())
             let origin = try reader.readVector3()
             let pointHullRoot = BSPChild(rawValue: try reader.readInt(as: Int32.self))
-            let clipHullRoots = try (1..<4).map { _ in try reader.readClipChild(as: Int32.self) }
+            let clipHullRoots = try [3 of ClipChild] { _ in try reader.readClipChild(as: Int32.self) }
             return Submodel(
                 bounds: bounds,
                 origin: origin,
@@ -210,9 +210,10 @@ public struct BSPMap: Sendable {
         try reader.require(
             width > 0 && height > 0 && width.isMultiple(of: 16) && height.isMultiple(of: 16),
             "invalid dimensions for \(name)")
-        let levelOffsets = try (0..<Texture.mipLevelCount).map { _ in try reader.readInt(as: UInt32.self) }
+        let levelOffsets = try [4 of Int] { _ in try reader.readInt(as: UInt32.self) }
         let headerSize = 40
-        let mipLevels = try levelOffsets.enumerated().map { level, offset in
+        let mipLevels = try [4 of [UInt8]] { level in
+            let offset = levelOffsets[level]
             let levelWidth = width >> level
             let levelHeight = height >> level
             try reader.require(

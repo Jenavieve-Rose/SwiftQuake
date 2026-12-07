@@ -20,15 +20,4 @@ public struct ConsoleCommand: Sendable, Hashable, CustomStringConvertible {
     public var words: [String] { [name] + arguments }
 
     public var description: String { words.joined(separator: " ") }
-
-    /// A `+action` command starts a held button such as `+forward`.
-    public var isButtonPress: Bool { name.hasPrefix("+") && name.count > 1 }
-
-    /// A `-action` command ends a held button.
-    public var isButtonRelease: Bool { name.hasPrefix("-") && name.count > 1 }
-
-    /// The button name without its `+` or `-` prefix.
-    public var buttonName: String? {
-        isButtonPress || isButtonRelease ? String(name.dropFirst()) : nil
-    }
 }
