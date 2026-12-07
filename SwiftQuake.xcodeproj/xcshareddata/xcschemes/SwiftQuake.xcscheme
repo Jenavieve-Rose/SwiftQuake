@@ -117,6 +117,17 @@
                ReferencedContainer = "container:Engine">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "QuakeClientTests"
+               BuildableName = "QuakeClientTests"
+               BlueprintName = "QuakeClientTests"
+               ReferencedContainer = "container:Engine">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

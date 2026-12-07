@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Foundation
 import QuakeAssets
+import QuakeClient
 import QuakeVM
 
 /// One parsed `quaketool` invocation.
@@ -9,10 +10,14 @@ enum ToolCommand {
     case program(data: URL)
     /// `spawn --data <id1> --map <name> [--fields]`: the C reference's spawn trace for a map.
     case spawn(data: URL, map: String, includesFields: Bool)
+    /// `replay --data <id1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
+    /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
+    case replay(data: URL, options: ReplayCapture.Options)
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
                quaketool spawn --data <id1 folder> --map <name> [--fields]
+               quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
 
         """
 
@@ -26,7 +31,7 @@ enum ToolCommand {
         var flags: Set<String> = []
         var remaining = arguments.dropFirst()[...]
         while let option = remaining.popFirst() {
-            if option == "--fields" {
+            if option == "--fields" || option == "--timedemo" {
                 flags.insert(option)
             } else if let value = remaining.popFirst(), option.hasPrefix("--") {
                 options[option] = value
@@ -42,6 +47,8 @@ enum ToolCommand {
         case "spawn":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
             self = .spawn(data: directory, map: map, includesFields: flags.contains("--fields"))
+        case "replay":
+            self = .replay(data: directory, options: try Self.replayOptions(options, flags: flags))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -59,7 +66,22 @@ enum ToolCommand {
             spawner.recordsTrace = includesFields
             let level = try spawner.spawn(try assets.map(named: map), named: map)
             return SpawnTrace(level, includesFields: includesFields).bytes
+        case .replay(let data, let options):
+            return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         }
+    }
+
+    private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {
+        guard let demo = options["--demo"], let output = options["--out"] else {
+            throw UsageError(description: "--demo and --out are required")
+        }
+        let frames = try (options["--frames"] ?? "32,128,256").split(separator: ",").map { text in
+            guard let frame = Int(text), frame > 0 else { throw UsageError(description: "bad frame number \(text)") }
+            return frame
+        }
+        return ReplayCapture.Options(
+            demo: demo, isTimedemo: flags.contains("--timedemo"), checkpoints: Set(frames),
+            output: URL(filePath: output, directoryHint: .isDirectory))
     }
 
     private static func loadProgram(_ assets: GameAssets) throws -> QuakeProgram {

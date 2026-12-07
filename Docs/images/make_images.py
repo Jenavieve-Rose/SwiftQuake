@@ -96,7 +96,7 @@ def module_chart():
     rows.sort(key=lambda row: -row[1])
     horizontal_bars('chart-modules', 'Engine code by module',
                     'Lines of Swift, excluding blank and comment-only lines', rows,
-                    note='Modules for the VM, client, server, networking and both renderers arrive in Phases 3–9.')
+                    note='Modules for the server, networking and both renderers arrive in Phases 5–9.')
 
 
 def module_is_built(name):

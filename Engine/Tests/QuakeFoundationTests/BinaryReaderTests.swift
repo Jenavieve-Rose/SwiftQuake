@@ -60,11 +60,14 @@ struct BinaryReaderTests {
     }
 
     @Test("Nonfinite floats mark corrupt data")
-    func nonfiniteFloat() {
+    func nonfiniteFloat() throws {
         var builder = ByteBuilder()
+        builder.append(Float(1))
         builder.append(Float.nan)
         var reader = BinaryReader(builder.data, file: "nan")
-        #expect(throws: MalformedDataError.self) { try reader.readFloat() }
+        #expect(try reader.readFloat() == 1)
+        let error = #expect(throws: MalformedDataError.self) { try reader.readFloat() }
+        #expect(error?.offset == 4)
     }
 
     @Test("Counts must fit the remaining bytes")

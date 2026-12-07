@@ -80,5 +80,6 @@ schemes:
         - package: SwiftQuakeEngine/QuakeHostTests
         - package: SwiftQuakeEngine/QuakeAssetsTests
         - package: SwiftQuakeEngine/QuakeVMTests
+        - package: SwiftQuakeEngine/QuakeClientTests
     archive:
       config: Release

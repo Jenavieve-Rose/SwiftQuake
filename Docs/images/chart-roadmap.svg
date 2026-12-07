@@ -38,7 +38,8 @@
 <text class="value" x="690" y="184">14/14</text>
 <text class="label" x="238" y="214" text-anchor="end">Phase 4 · Client and demos</text>
 <rect class="track" x="250" y="202" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="214">0/17</text>
+<path d="M250,202 H676.0 Q680.0,202 680.0,206 V214 Q680.0,218 676.0,218 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="214">17/17</text>
 <text class="label" x="238" y="244" text-anchor="end">Phase 5 · Software renderer</text>
 <rect class="track" x="250" y="232" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="244">0/15</text>

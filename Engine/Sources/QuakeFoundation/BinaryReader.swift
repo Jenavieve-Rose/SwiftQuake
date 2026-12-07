@@ -93,10 +93,12 @@ public struct BinaryReader: Sendable {
         Int(try read(type))
     }
 
-    /// Reads an IEEE 754 single. Quake files never store NaN or infinity, so either one marks corrupt data.
+    /// Reads an IEEE 754 single. Quake files never store NaN or infinity, so either one marks corrupt data;
+    /// the error points at the float's first byte.
     public mutating func readFloat() throws -> Float {
+        let start = self
         let value = Float(bitPattern: try read(UInt32.self))
-        try require(value.isFinite, "nonfinite float")
+        guard value.isFinite else { throw start.error("nonfinite float") }
         return value
     }
 
