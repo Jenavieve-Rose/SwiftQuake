@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 2 closed](https://img.shields.io/badge/roadmap-Phase%202%20closed-2ea043)](#roadmap)
+[![Phase 3 closed](https://img.shields.io/badge/roadmap-Phase%203%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17 and Phase 2 has 19 of 19; Phases 3 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19 and Phase 3 has 14 of 14; Phases 4 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2 done
+    class P0,P1,P2,P3 done
 ```
 
 | Phase | Its exit gate |
@@ -98,7 +98,7 @@ flowchart LR
 | 0 · Project foundation | A clean checkout runs `Scripts/verify.sh` green ✅ |
 | 1 · Core runtime | The console, commands and host clock match the C traces with no game data ✅ |
 | 2 · Game data | 51 BSPs, 79 MDLs, 3 SPRs and 225 WAVs decode with no errors ✅ |
-| 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace |
+| 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace ✅ |
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C |
 | 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly |
 | 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 |
@@ -163,10 +163,20 @@ Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if y
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture:
+Build the scalar C reference and check that it reproduces every pinned fixture, then that `quaketool`'s level spawn traces match it byte for byte:
 
 ```bash
 Scripts/parity.sh
+```
+
+Inspect the retail program, or spawn a map and print the trace the C reference also writes (`--fields` adds every global and field):
+
+```bash
+swift run --package-path Engine quaketool program --data "../Game Files/id1"
+```
+
+```bash
+swift run --package-path Engine quaketool spawn --data "../Game Files/id1" --map start
 ```
 
 Or open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**. Until the game view lands, the app window reports whether it found usable game data.
@@ -279,7 +289,9 @@ The parity harness captures this pipeline stage by stage. Below is a frame rende
 
 ### QuakeC
 
-Game logic isn't in the engine at all. Monsters, weapons, doors and triggers are written in **QuakeC**, compiled to bytecode in `progs.dat` and run on a small virtual machine. The retail program is version 6 with CRC 5927, 20,940 statements, 2,091 functions and 11,471 globals, and each entity ("edict") takes 195 words. SwiftQuake's `QuakeVM` gives the 66 opcodes an `Opcode` enum and replaces raw word offsets with typed field access. Faults throw a `VirtualMachineError` that names the function and statement.
+Game logic isn't in the engine at all. Monsters, weapons, doors and triggers are written in **QuakeC**, compiled to bytecode in `progs.dat` and run on a small virtual machine. The retail program is version 6 with CRC 5927, 20,940 statements, 2,091 functions and 11,471 globals, and each entity ("edict") takes 195 words. SwiftQuake's `QuakeVM` gives the 66 opcodes an `Opcode` enum and replaces raw word offsets with typed field access: `EntityField<Float>` and `GlobalVariable<SIMD3<Float>>` are looked up once by name, so an edict field can't be read as the wrong type. Faults throw a `VirtualMachineError` that names the function and statement, and a runaway loop stops after 100,000 statements, as in C.
+
+Builtins (`precache_model`, `setmodel`, `spawn`, `vectoangles`…) are the `Builtin` enum's 79 slots, dispatched through a `BuiltinProvider` protocol rather than a table of function pointers. Phase 3 runs level initialisation: `LevelSpawner` parses a map's entity lump with QuakeC's own rules (`angle` becomes `angles`, `light` becomes `light_lev`, `\n` escapes, skill filters) and calls each classname's spawn function. For the retail `start` map that spawns 345 entities and precaches 85 models and 85 sounds, and `Reference/verify_spawn.py` checks the whole trace, more than 20,000 lines of entity fields, globals and sign-on bytes, against the C engine byte for byte.
 
 ### The Metal renderer
 
@@ -320,7 +332,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 to 2 closed
+    2026 : SwiftQuake, Phases 0 to 3 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -384,6 +396,7 @@ SwiftQuake/
 ├── App/                     the SwiftUI app
 ├── AppTests/                Swift Testing suites for the app
 ├── Engine/                  the Swift package: Sources/<Module>, Tests/<Module>Tests
+│   └── Sources/quaketool/   the headless command-line tool
 ├── Reference/               the scalar C reference build, capture harness and pinned fixtures
 ├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
 └── Docs/                    design-doc snapshot, per-phase audit records, README images

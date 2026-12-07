@@ -19,6 +19,8 @@ let package = Package(
         .library(name: "QuakeCommands", targets: ["QuakeCommands"]),
         .library(name: "QuakeHost", targets: ["QuakeHost"]),
         .library(name: "QuakeAssets", targets: ["QuakeAssets"]),
+        .library(name: "QuakeVM", targets: ["QuakeVM"]),
+        .executable(name: "quaketool", targets: ["quaketool"]),
         // Test-only: lets the app test target share retail-data discovery and tags.
         .library(name: "QuakeTestSupport", targets: ["QuakeTestSupport"]),
     ],
@@ -37,6 +39,16 @@ let package = Package(
         .target(
             name: "QuakeAssets",
             dependencies: ["QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeVM",
+            dependencies: ["QuakeAssets", "QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .executableTarget(
+            name: "quaketool",
+            dependencies: ["QuakeVM", "QuakeAssets", "QuakeFoundation"],
             swiftSettings: strictSwiftSettings
         ),
 
@@ -72,6 +84,11 @@ let package = Package(
             name: "QuakeAssetsTests",
             dependencies: ["QuakeAssets", "QuakeFoundation", "QuakeTestSupport"],
             resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeVMTests",
+            dependencies: ["QuakeVM", "QuakeAssets", "QuakeFoundation", "QuakeTestSupport"],
             swiftSettings: strictSwiftSettings
         ),
     ],

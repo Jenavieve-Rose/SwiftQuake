@@ -216,10 +216,19 @@ extension BSPMap {
         public struct Field: Sendable, Equatable {
             public let key: String
             public let value: String
+
+            public init(key: String, value: String) {
+                self.key = key
+                self.value = value
+            }
         }
 
         /// Fields in file order. A key may repeat. The last value wins, as in WinQuake.
         public let fields: [Field]
+
+        public init(fields: [Field]) {
+            self.fields = fields
+        }
 
         public subscript(key: String) -> String? {
             fields.last { $0.key == key }?.value

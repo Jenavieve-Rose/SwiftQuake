@@ -34,7 +34,8 @@
 <text class="value" x="690" y="154">19/19</text>
 <text class="label" x="238" y="184" text-anchor="end">Phase 3 · QuakeC VM</text>
 <rect class="track" x="250" y="172" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="184">0/14</text>
+<path d="M250,172 H676.0 Q680.0,172 680.0,176 V184 Q680.0,188 676.0,188 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="184">14/14</text>
 <text class="label" x="238" y="214" text-anchor="end">Phase 4 · Client and demos</text>
 <rect class="track" x="250" y="202" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="214">0/17</text>
