@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 456" width="760" height="456" role="img" aria-label="Roadmap progress by phase">
+
+<style>
+  svg { --surface:#ffffff; --text:#191919; --muted:#666666; --grid:#e4e4e4; --track:#ececec;
+        --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#6a4ce2; }
+  @media (prefers-color-scheme: dark) {
+    svg { --surface:#0d1117; --text:#efefef; --muted:#9c9c9c; --grid:#30363d; --track:#21262d;
+          --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#9887ef; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+  .title { font-size: 17px; font-weight: 600; }
+  .subtitle { font-size: 12.5px; fill: var(--muted); }
+  .label { font-size: 13px; }
+  .value { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .note { font-size: 11.5px; fill: var(--muted); }
+  .bg { fill: var(--surface); }
+  .track { fill: var(--track); }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+</style>
+<rect class="bg" width="760" height="456" rx="12"/>
+<text class="title" x="24" y="34">Roadmap: eleven gated phases</text>
+<text class="subtitle" x="24" y="54">Checklist rows ticked in the design doc (chunks, tests and audit items)</text>
+<text class="label" x="238" y="94" text-anchor="end">Phase 0 · Project foundation</text>
+<rect class="track" x="250" y="82" width="430" height="16" rx="4"/>
+<path d="M250,82 H676.0 Q680.0,82 680.0,86 V94 Q680.0,98 676.0,98 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="94">12/12</text>
+<text class="label" x="238" y="124" text-anchor="end">Phase 1 · Core runtime</text>
+<rect class="track" x="250" y="112" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="124">0/17</text>
+<text class="label" x="238" y="154" text-anchor="end">Phase 2 · Game data</text>
+<rect class="track" x="250" y="142" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="154">0/19</text>
+<text class="label" x="238" y="184" text-anchor="end">Phase 3 · QuakeC VM</text>
+<rect class="track" x="250" y="172" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="184">0/14</text>
+<text class="label" x="238" y="214" text-anchor="end">Phase 4 · Client and demos</text>
+<rect class="track" x="250" y="202" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="214">0/17</text>
+<text class="label" x="238" y="244" text-anchor="end">Phase 5 · Software renderer</text>
+<rect class="track" x="250" y="232" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="244">0/15</text>
+<text class="label" x="238" y="274" text-anchor="end">Phase 6 · Server and playable map</text>
+<rect class="track" x="250" y="262" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="274">0/16</text>
+<text class="label" x="238" y="304" text-anchor="end">Phase 7 · Metal renderer</text>
+<rect class="track" x="250" y="292" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="304">0/15</text>
+<text class="label" x="238" y="334" text-anchor="end">Phase 8 · Player experience</text>
+<rect class="track" x="250" y="322" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="334">0/14</text>
+<text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking</text>
+<rect class="track" x="250" y="352" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="364">0/14</text>
+<text class="label" x="238" y="394" text-anchor="end">Phase 10 · Mission packs and release</text>
+<rect class="track" x="250" y="382" width="430" height="16" rx="4"/>
+<text class="value" x="690" y="394">0/12</text>
+<text class="note" x="24" y="438">A phase closes only when every row is ticked and Scripts/verify.sh is green.</text>
+</svg>
