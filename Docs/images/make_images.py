@@ -90,13 +90,13 @@ def module_chart():
     for folder in sorted((ROOT / 'Engine/Sources').iterdir()):
         files = sorted(folder.glob('*.swift'))
         if files and module_is_built(folder.name):
-            rows.append((folder.name, code_lines(files), f'· {len(files)} files'))
+            rows.append((folder.name, code_lines(files), f'· {len(files)} file' + ('' if len(files) == 1 else 's')))
     app = sorted((ROOT / 'App').glob('*.swift'))
-    rows.append(('SwiftQuake app', code_lines(app), f'· {len(app)} files'))
+    rows.append(('SwiftQuake app', code_lines(app), f'· {len(app)} file' + ('' if len(app) == 1 else 's')))
     rows.sort(key=lambda row: -row[1])
     horizontal_bars('chart-modules', 'Engine code by module',
                     'Lines of Swift, excluding blank and comment-only lines', rows,
-                    note='Modules for the server, networking and both renderers arrive in Phases 5–9.')
+                    note='The Metal renderer arrives in Phase 7, and UDP joins the loopback channel in Phase 9.')
 
 
 def module_is_built(name):

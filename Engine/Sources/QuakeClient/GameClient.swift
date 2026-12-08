@@ -47,7 +47,12 @@ public struct GameClient: Sendable {
     public internal(set) var isDisconnected = false
     /// Host frames run so far (`host_framecount`).
     public internal(set) var frameNumber = 0
-    public internal(set) var random = QuakeRandomGenerator()
+    /// WinQuake's one `rand()`. A host running a local server shares it with the server.
+    public var random = QuakeRandomGenerator()
+    /// The name and color the client signs on with.
+    public var identity = PlayerIdentity()
+    /// The reliable message being built for the server (`cls.message`).
+    var outgoing = NetworkMessageWriter()
     /// How far down the console reaches, in 200-line screen units; it slides up once the game starts.
     public internal(set) var consoleHeight: Float = 200
 
@@ -72,8 +77,7 @@ public struct GameClient: Sendable {
 
     /// Starts a host frame: draws the per-frame random number, runs queued console commands and advances time.
     public mutating func beginFrame(delta: Double) {
-        frameNumber += 1
-        _ = random.next()  // `_Host_Frame` calls rand() every frame "to keep the random time dependent".
+        startFrame()
         runCommands()
         state.oldTime = state.time
         state.time += delta
@@ -115,16 +119,30 @@ public struct GameClient: Sendable {
         return ServerCommand(rawValue: commandByte)?.protocolName ?? "command \(commandByte)"
     }
 
+    /// Counts a host frame and draws its random number: `_Host_Frame` calls rand() every frame
+    /// "to keep the random time dependent".
+    public mutating func startFrame() {
+        frameNumber += 1
+        _ = random.next()
+    }
+
     private mutating func runCommands() {
         while let line = commands.removeNextLine() {
-            let words = CommandTokenizer.words(in: line)
-            guard let name = words.first?.lowercased() else { continue }
-            switch name {
-            case "bf": state[shift: .bonus] = PaletteBlender.bonusFlash
-            case "reconnect": signOn = 0
-            case "v_cshift": view.setEmptyShift(words: words.dropFirst())
-            default: break  // Other console commands belong to the host, not the client.
-            }
+            // Other console commands belong to the host, not the client.
+            runConsoleCommand(CommandTokenizer.words(in: line))
         }
+    }
+
+    /// Runs a console command the client owns: `bf`, `reconnect` or `v_cshift`. Returns `false`
+    /// for any other command.
+    @discardableResult
+    public mutating func runConsoleCommand(_ words: [String]) -> Bool {
+        switch words.first?.lowercased() {
+        case "bf": state[shift: .bonus] = PaletteBlender.bonusFlash
+        case "reconnect": signOn = 0
+        case "v_cshift": view.setEmptyShift(words: words.dropFirst())
+        default: return false
+        }
+        return true
     }
 }

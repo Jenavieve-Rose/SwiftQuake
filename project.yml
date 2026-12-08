@@ -81,5 +81,8 @@ schemes:
         - package: SwiftQuakeEngine/QuakeAssetsTests
         - package: SwiftQuakeEngine/QuakeVMTests
         - package: SwiftQuakeEngine/QuakeClientTests
+        - package: SwiftQuakeEngine/QuakeSoftwareRendererTests
+        - package: SwiftQuakeEngine/QuakeServerTests
+        - package: SwiftQuakeEngine/QuakeNetworkingTests
     archive:
       config: Release

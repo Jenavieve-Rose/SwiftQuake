@@ -1,0 +1,5 @@
+name	fraction	x	y	z	nx	ny	nz	startsolid	allsolid
+floor	0.666341126	0	0	0.03125	0	0	1	0	0
+step-front	0.499511719	31.96875	0	8	-1	0	0	0	0
+above-step	1	64	0	24	0	0	0	0	0
+step-top	0.499023438	64	0	16.03125	0	0	1	0	0

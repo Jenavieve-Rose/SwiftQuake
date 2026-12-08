@@ -3,6 +3,7 @@
 // (R_DrawSolidClippedSubmodelPolygons, R_RecursiveClipBPoly; bedge_t in r_local.h).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// An edge of a brush-entity face being split into world leaves (`bedge_t`).
 struct BrushEdge: Sendable {

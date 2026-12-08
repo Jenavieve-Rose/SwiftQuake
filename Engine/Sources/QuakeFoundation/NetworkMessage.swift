@@ -122,4 +122,34 @@ public struct NetworkMessageWriter: Sendable {
         bytes.append(contentsOf: encoded)
         bytes.append(0)
     }
+
+    public var count: Int { bytes.count }
+    public var isEmpty: Bool { bytes.isEmpty }
+
+    /// `SZ_Clear`.
+    public mutating func clear() {
+        bytes.removeAll(keepingCapacity: true)
+    }
+
+    /// `SZ_Write`: raw bytes, such as another message or 8-bit text with its terminator.
+    public mutating func writeBytes(_ newBytes: some Sequence<UInt8>) {
+        bytes.append(contentsOf: newBytes)
+    }
+
+    /// `MSG_WriteString` of 8-bit text that may hold any byte: the bytes and a terminator.
+    public mutating func writeString(bytes text: some Sequence<UInt8>) {
+        bytes.append(contentsOf: text)
+        bytes.append(0)
+    }
+
+    /// `MSG_WriteCoord` as the C engine runs it on Apple silicon: the conversion to `int`
+    /// saturates and NaN becomes 0, so every value can be written.
+    public mutating func writeCoordinate(converting value: Float) {
+        write(Int16(truncatingIfNeeded: Int32(saturating: value * 8)))
+    }
+
+    /// `MSG_WriteAngle` as the C engine runs it: `((int)f * 256 / 360) & 255`, wrapping on overflow.
+    public mutating func writeAngle(converting degrees: Float) {
+        write(UInt8(truncatingIfNeeded: (Int32(saturating: degrees) &* 256) / 360))
+    }
 }

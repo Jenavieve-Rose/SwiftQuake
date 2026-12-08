@@ -8,9 +8,9 @@ import QuakeFoundation
 /// The builtins a level needs while its entities spawn: precaching, models and sizes, light
 /// styles, console variables and the static entities and sounds of the sign-on message.
 ///
-/// Collision queries and messages to clients arrive with the server in Phase 6; until then they
-/// are reported as `builtinUnavailable`.
-public struct LevelBuiltins: BuiltinProvider {
+/// Collision queries and messages to clients belong to the server, which wraps these builtins as a
+/// `LevelBuiltinHost`; without one they are reported as `builtinUnavailable`.
+public struct LevelBuiltins: LevelBuiltinHost, Sendable {
     public static let maximumModels = 256
     public static let maximumSounds = 256
     public static let maximumLightStyles = 64
@@ -22,10 +22,15 @@ public struct LevelBuiltins: BuiltinProvider {
     /// `sv.lightstyles`: the QuakeC strings set for each style.
     public private(set) var lightStyles: [Int: StringReference] = [:]
     /// `sv.signon`: static entities and ambient sounds for clients joining the level.
-    public internal(set) var signon = NetworkMessageWriter()
+    public var signon = NetworkMessageWriter()
     public var consoleVariables: [String: String]
     /// Builtin calls and pointer stores in the reference trace format, when recording.
     public private(set) var trace: [String]?
+
+    public var levelBuiltins: LevelBuiltins {
+        get { self }
+        set { self = newValue }
+    }
 
     /// `sv.models`: each precached model's bounds, `nil` for index 0.
     var modelBounds: [BSPBounds?]

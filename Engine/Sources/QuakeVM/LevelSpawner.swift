@@ -43,6 +43,9 @@ public struct LevelSpawner: Sendable {
     public var settings: Settings
     /// Record builtin calls and pointer stores, for the reference trace.
     public var recordsTrace = false
+    /// The random number generator the level's QuakeC starts with. WinQuake has one `rand()`
+    /// for the whole program, so a host that also runs a client passes the shared one in.
+    public var random = QuakeRandomGenerator()
 
     public init(program: QuakeProgram, resources: (any LevelResourceProvider)?, settings: Settings = Settings()) {
         self.program = program
@@ -60,11 +63,23 @@ public struct LevelSpawner: Sendable {
     public func spawn(
         entities mapEntities: [BSPMap.Entity], submodelBounds: [BSPBounds], named name: String
     ) throws(VirtualMachineError) -> SpawnedLevel {
+        try spawn(entities: mapEntities, submodelBounds: submodelBounds, named: name) { $0 }.level
+    }
+
+    /// Spawns a level with spawn functions running through a host that wraps the level builtins,
+    /// as a server does so that every `setorigin` and `setmodel` also links the entity into its
+    /// world in WinQuake's order. `makeHost` receives the builtins before the first entity spawns.
+    public func spawn<Host: LevelBuiltinHost>(
+        entities mapEntities: [BSPMap.Entity], submodelBounds: [BSPBounds], named name: String,
+        makeHost: (LevelBuiltins) throws(VirtualMachineError) -> Host
+    ) throws(VirtualMachineError) -> (level: SpawnedLevel, host: Host) {
         var machine = VirtualMachine(program: program, clientSlots: settings.clientSlots)
+        machine.random = random
         let mapPath = "maps/\(name).bsp"
-        var builtins = LevelBuiltins(
-            mapPath: mapPath, submodelBounds: submodelBounds, program: program, resources: resources,
-            consoleVariables: consoleVariables(), recordsTrace: recordsTrace)
+        var host = try makeHost(
+            LevelBuiltins(
+                mapPath: mapPath, submodelBounds: submodelBounds, program: program, resources: resources,
+                consoleVariables: consoleVariables(), recordsTrace: recordsTrace))
         let fields = LevelFields(program)
         var spawned: [SpawnedLevel.Entity] = []
         try Self.lift { () throws(VirtualMachineError.Fault) in
@@ -80,10 +95,10 @@ public struct LevelSpawner: Sendable {
             try Self.lift { () throws(VirtualMachineError.Fault) in
                 machine.globals[try require(machine.systemGlobals.selfEntity, "self")] = id
             }
-            try machine.execute(function.function, builtins: &builtins)
+            try machine.execute(function.function, builtins: &host)
         }
         machine.isLevelActive = true
-        return SpawnedLevel(machine: machine, entities: spawned, builtins: builtins)
+        return (SpawnedLevel(machine: machine, entities: spawned, builtins: host.levelBuiltins), host)
     }
 
     /// Runs engine-side work whose faults happen outside any QuakeC function.

@@ -3,6 +3,7 @@
 // SCR_CheckDrawCenterString, SCR_DrawCenterString, SCR_DrawConsole) in the same order.
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// The 2D layer's state carried between frames: console text and the centre-print countdown.
 struct OverlayState {

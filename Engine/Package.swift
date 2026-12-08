@@ -21,6 +21,8 @@ let package = Package(
         .library(name: "QuakeAssets", targets: ["QuakeAssets"]),
         .library(name: "QuakeVM", targets: ["QuakeVM"]),
         .library(name: "QuakeClient", targets: ["QuakeClient"]),
+        .library(name: "QuakeServer", targets: ["QuakeServer"]),
+        .library(name: "QuakeNetworking", targets: ["QuakeNetworking"]),
         .library(name: "QuakeSoftwareRenderer", targets: ["QuakeSoftwareRenderer"]),
         .executable(name: "quaketool", targets: ["quaketool"]),
         // Test-only: lets the app test target share retail-data discovery and tags.
@@ -35,7 +37,10 @@ let package = Package(
         ),
         .target(
             name: "QuakeHost",
-            dependencies: ["QuakeCommands", "QuakeFoundation"],
+            dependencies: [
+                "QuakeClient", "QuakeServer", "QuakeNetworking", "QuakeVM", "QuakeAssets", "QuakeCommands",
+                "QuakeFoundation",
+            ],
             swiftSettings: strictSwiftSettings
         ),
         .target(
@@ -51,6 +56,16 @@ let package = Package(
         .target(
             name: "QuakeClient",
             dependencies: ["QuakeAssets", "QuakeCommands", "QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeServer",
+            dependencies: ["QuakeVM", "QuakeAssets", "QuakeCommands", "QuakeNetworking", "QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeNetworking",
+            dependencies: ["QuakeFoundation"],
             swiftSettings: strictSwiftSettings
         ),
         .target(
@@ -90,7 +105,10 @@ let package = Package(
         ),
         .testTarget(
             name: "QuakeHostTests",
-            dependencies: ["QuakeHost", "QuakeCommands", "QuakeFoundation", "QuakeTestSupport"],
+            dependencies: [
+                "QuakeHost", "QuakeServer", "QuakeClient", "QuakeVM", "QuakeAssets", "QuakeCommands",
+                "QuakeFoundation", "QuakeTestSupport",
+            ],
             resources: [.copy("Fixtures")],
             swiftSettings: strictSwiftSettings
         ),
@@ -109,6 +127,19 @@ let package = Package(
             name: "QuakeClientTests",
             dependencies: ["QuakeClient", "QuakeAssets", "QuakeFoundation", "QuakeHost", "QuakeTestSupport"],
             resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeServerTests",
+            dependencies: [
+                "QuakeServer", "QuakeNetworking", "QuakeVM", "QuakeAssets", "QuakeFoundation", "QuakeTestSupport",
+            ],
+            resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeNetworkingTests",
+            dependencies: ["QuakeNetworking", "QuakeFoundation", "QuakeTestSupport"],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

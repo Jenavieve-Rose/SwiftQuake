@@ -61,6 +61,9 @@ public struct ConsoleVariables: Sendable, Equatable {
         values[name]
     }
 
+    /// Every variable's current value, by name.
+    public var assignments: [String: String] { values }
+
     /// Assigns a registered variable. Unregistered names are ignored and return `false`.
     @discardableResult
     public mutating func set(_ name: String, to value: String) -> Bool {

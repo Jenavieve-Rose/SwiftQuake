@@ -128,6 +128,39 @@
                ReferencedContainer = "container:Engine">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "QuakeSoftwareRendererTests"
+               BuildableName = "QuakeSoftwareRendererTests"
+               BlueprintName = "QuakeSoftwareRendererTests"
+               ReferencedContainer = "container:Engine">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "QuakeServerTests"
+               BuildableName = "QuakeServerTests"
+               BlueprintName = "QuakeServerTests"
+               ReferencedContainer = "container:Engine">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "QuakeNetworkingTests"
+               BuildableName = "QuakeNetworkingTests"
+               BlueprintName = "QuakeNetworkingTests"
+               ReferencedContainer = "container:Engine">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

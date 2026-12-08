@@ -2,6 +2,7 @@
 // Liquid surfaces and the underwater view follow id Software's WinQuake r_main.c (R_InitTurb) and d_scan.c
 // (Turbulent8, D_DrawTurbulent8Span, D_WarpScreen); the constants are r_local.h's AMP, AMP2 and SPEED.
 import Foundation
+import QuakeFoundation
 
 /// The sine tables liquids and the underwater warp ripple by (`sintable`, `intsintable`).
 struct TurbulenceTables: Sendable {

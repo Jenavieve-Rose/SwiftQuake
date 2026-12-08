@@ -5,6 +5,7 @@
 import Foundation
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// The inventory bits the status bar reads (`IT_*` in quakedef.h).
 enum InventoryBit {

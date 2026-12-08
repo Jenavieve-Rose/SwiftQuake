@@ -2,6 +2,7 @@
 // The world walk follows id Software's WinQuake r_main.c (R_MarkLeaves), r_bsp.c (R_RenderWorld,
 // R_RecursiveWorldNode) and r_efrag.c (R_StoreEfrags).
 import QuakeAssets
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// Faces this close to edge-on are treated as facing away (`BACKFACE_EPSILON`).

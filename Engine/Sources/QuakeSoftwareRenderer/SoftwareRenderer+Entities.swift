@@ -3,6 +3,7 @@
 // cl_parse.c (CL_NewTranslation, the player colour ranges).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// `MAX_SCOREBOARD` player colour slots an entity's colormap number can name.

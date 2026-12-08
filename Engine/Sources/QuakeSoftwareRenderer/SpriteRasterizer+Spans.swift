@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The span loop follows id Software's WinQuake d_sprite.c (D_SpriteDrawSpans, the portable C version).
 import QuakeAssets
+import QuakeFoundation
 
 extension SpriteRasterizer {
     /// `TRANSPARENT_COLOR`.

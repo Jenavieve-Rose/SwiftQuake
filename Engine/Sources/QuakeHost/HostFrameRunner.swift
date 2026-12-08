@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Follows id Software's WinQuake host.c (_Host_Frame): the work a frame does outside the host.
+import QuakeCommands
+
+/// Runs the parts of a host frame the host itself does not: game commands such as `map`, the
+/// client's move, the server frame and the screen.
+public protocol HostFrameRunner {
+    /// Runs a registered command the host does not handle, when the console reaches it.
+    /// Returns the console text it prints.
+    mutating func run(_ command: ConsoleCommand, context: inout CommandContext) -> String
+
+    /// Runs one stage of the frame.
+    mutating func perform(_ stage: HostStage, controls: inout HostControls)
+}
+
+/// What a stage may use of the host: the buttons, which reading clears, the console variables,
+/// and the console text to queue for the next pass of the command buffer.
+public struct HostControls: Sendable {
+    public var buttons: ButtonStates
+    /// The console variables; a stage may assign registered ones, as QuakeC's `cvar_set` does.
+    public var variables: ConsoleVariables
+    /// `host_frametime` as the clock gave it.
+    public let frameDuration: Double
+    /// `Cbuf_AddText`: text such as the server's `localcmd` or the client's stuffed commands.
+    public var queuedText = ""
+
+    public init(buttons: ButtonStates, variables: ConsoleVariables, frameDuration: Double) {
+        self.buttons = buttons
+        self.variables = variables
+        self.frameDuration = frameDuration
+    }
+}
+
+/// Adapts a stage callback to `HostFrameRunner` for hosts that only watch the stages.
+struct StageCallback: HostFrameRunner {
+    let handleStage: (HostStage) -> Void
+
+    mutating func run(_ command: ConsoleCommand, context: inout CommandContext) -> String { "" }
+
+    mutating func perform(_ stage: HostStage, controls: inout HostControls) {
+        handleStage(stage)
+    }
+}

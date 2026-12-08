@@ -4,6 +4,7 @@
 // index 255 transparent, depth tested but not drawn behind nearer pixels.
 import Foundation
 import QuakeAssets
+import QuakeFoundation
 
 /// How texture coordinates and inverse depth vary across the screen for one sprite.
 struct SpriteGradients {

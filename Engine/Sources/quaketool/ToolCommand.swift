@@ -2,6 +2,7 @@
 import Foundation
 import QuakeAssets
 import QuakeClient
+import QuakeHost
 import QuakeVM
 
 /// One parsed `quaketool` invocation.
@@ -16,12 +17,19 @@ enum ToolCommand {
     /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
     /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
     case render(data: URL, options: ReplayCapture.Options)
+    /// `encounter --data <id1>`: the C reference's local-play encounter on `e1m1`, as a table.
+    case encounter(data: URL)
+    /// `route --data <id1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
+    /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
+    case route(data: URL, route: URL, output: URL)
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
                quaketool spawn --data <id1 folder> --map <name> [--fields]
                quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
+               quaketool encounter --data <id1 folder>
+               quaketool route --data <id1 folder> --route <route table> --out <folder>
 
         """
 
@@ -55,6 +63,15 @@ enum ToolCommand {
             self = .replay(data: directory, options: try Self.replayOptions(options, flags: flags))
         case "render":
             self = .render(data: directory, options: try Self.replayOptions(options, flags: flags))
+        case "encounter":
+            self = .encounter(data: directory)
+        case "route":
+            guard let route = options["--route"], let output = options["--out"] else {
+                throw UsageError(description: "--route and --out are required")
+            }
+            self = .route(
+                data: directory, route: URL(filePath: route),
+                output: URL(filePath: output, directoryHint: .isDirectory))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -76,6 +93,15 @@ enum ToolCommand {
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .render(let data, let options):
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
+        case .encounter(let data):
+            return Array(try ScriptedPlay.encounter(assets: GameAssets(directory: data)).utf8)
+        case .route(let data, let route, let output):
+            let legs = try ScriptedPlay.Waypoint.parse(String(contentsOf: route, encoding: .utf8))
+            let record = try ScriptedPlay.route(legs, assets: GameAssets(directory: data))
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try Data(record.table.utf8).write(to: output.appending(path: "route.tsv"))
+            try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))
+            return []
         }
     }
 

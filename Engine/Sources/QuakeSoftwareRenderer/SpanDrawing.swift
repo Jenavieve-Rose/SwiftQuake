@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Span filling follows id Software's WinQuake d_scan.c (D_DrawSpans8, D_DrawZSpans) and d_edge.c
 // (D_DrawSolidSurface).
+import QuakeFoundation
 
 /// Fills the spans of one surface into the screen: textured with perspective correction every 8 pixels,
 /// solid, or into the depth buffer.

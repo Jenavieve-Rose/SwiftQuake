@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 5 closed](https://img.shields.io/badge/roadmap-Phase%205%20closed-2ea043)](#roadmap)
+[![Phase 6 closed](https://img.shields.io/badge/roadmap-Phase%206%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17 and Phase 5 has 15 of 15; Phases 6 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15 and Phase 6 has 16 of 16; Phases 7 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5 done
+    class P0,P1,P2,P3,P4,P5,P6 done
 ```
 
 | Phase | Its exit gate |
@@ -101,7 +101,7 @@ flowchart LR
 | 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace ✅ |
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C ✅ |
 | 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly ✅ |
-| 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 |
+| 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 ✅ |
 | 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode |
 | 8 · Player experience | The full save-and-resume loop works in both renderers |
 | 9 · Networking | Mixed Swift and C peers sign on and survive a map change |
@@ -163,7 +163,7 @@ Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if y
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, and that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage:
+Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, and that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame:
 
 ```bash
 Scripts/parity.sh
@@ -189,6 +189,16 @@ Play a demo through the software renderer and write, at each chosen frame, the 3
 
 ```bash
 swift run --package-path Engine quaketool render --data "../Game Files/id1" --demo demo1 --frames 32,128,256 --out /tmp/demo1-render
+```
+
+Start a local game on `e1m1` and play it headlessly: 120 frames running and firing as a table, or a waypoint route walked to the exit, writing every frame's position, health, shells and items and every button touched:
+
+```bash
+swift run --package-path Engine quaketool encounter --data "../Game Files/id1"
+```
+
+```bash
+swift run --package-path Engine quaketool route --data "../Game Files/id1" --route Engine/Tests/QuakeHostTests/Fixtures/e1m1-route.tsv --out /tmp/e1m1-route
 ```
 
 Or open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**. Until the game view lands, the app window reports whether it found usable game data.
@@ -313,6 +323,14 @@ A demo is just the server's side of a game written to disk: a CD track line, the
 
 Each host frame ends in a `RenderFrame`: an immutable `Sendable` snapshot of the camera, potentially visible set, entity poses, lights, particles, the tinted palette and the HUD. Renderers and audio read only this value. `DemoPlayer` paces records as `CL_GetMessage` does, by the server clock at normal speed or one record a frame in `timedemo`, follows level changes inside a recording, and reports a bad record with its file, record number, command and byte offset. `Reference/verify_replay.py` plays `demo1`, `demo2` and `demo3` in both engines and compares all 80,232 message boundaries in each mode and the client state at 18 checkpoints; the largest camera difference is 0.00005 units.
 
+### The server and a playable map
+
+Phase 6 brings the other half of the loopback. `GameServer` in `QuakeServer` loads a map, spawns its entities through QuakeC and runs `sv_phys.c`'s physics: players walk, climb 18-unit steps and slide along walls; monsters step and chase; grenades toss and bounce; doors, plats and trains push whatever rides them and undo the push when something blocks. Collision runs through `CollisionWorld`, which links every entity into an area tree and traces boxes through the map's three clipping hulls and through every other solid entity. It reads only server state, so the client can't change what the server sees. The physics returns `MoveContacts`, an option set of floor, wall and dead end, where C returned the codes 1, 2 and 4. An entity removed by its own touch, or by a trigger it touched, leaves the area tree safely in the middle of the walk.
+
+`GameSession` in `QuakeHost` runs a whole game: the command buffer, the client's move, the server frame, the client reading the server's messages and the view, in `_Host_Frame`'s exact order, with one random sequence lent from client to server as WinQuake shares `rand()`. `map`, `changelevel`, `restart`, `kill`, `god` and the rest are real console commands, so `+map e1m1` in the launch arguments starts a game as it does in *WinQuake*. `QuakeNetworking`'s `LoopbackChannel` carries the messages between them, reliable and unreliable, as WinQuake's loopback driver does; UDP follows in Phase 9. No client module imports the server.
+
+`Reference/verify_encounter.py` drives both engines through the same input. The C reference plays 120 frames of running and firing, then walks a 92-waypoint route through `e1m1`, pressing five buttons on the way, into the exit on frame 2,452. The Swift session reproduces every frame's position, health and ammunition exactly, presses the same five buttons in the same order, and arrives on `e1m2` with the same 50 health, 25 shells and item bits 4097.
+
 ### The Metal renderer
 
 The second renderer draws the same `RenderFrame` on the GPU. It triangulates BSP faces once at map load into shared buffers on unified memory, keeps the palette and indexed mip textures in MSL, and animates light styles on the GPU. You can switch between the two renderers at any moment, because switching swaps one value and leaves the game untouched.
@@ -352,7 +370,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 to 5 closed
+    2026 : SwiftQuake, Phases 0 to 6 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -386,7 +404,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 14,600" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 19,500" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -408,6 +426,9 @@ All four charts are generated from the repository by [`Docs/images/make_images.p
 | Demos | `demo1` 975 records on `e1m3`, `demo2` 991 on `e1m4`, `demo3` 1,096 on `e1m6` | T4.7 |
 | Software renderer | the synthetic room matches the C reference in all 64,000 indices | T5.4 |
 | Retail frames | 9 screens and 45 raster stages identical to *WinQuake*, index for index | T5.5, T5.6 |
+| `e1m1` encounter | 120 frames of running and firing, identical to *WinQuake* | T6.4 |
+| `e1m1` route | 92 waypoints, 2,452 frames, buttons 13, 25, 63, 61, 62, exit on entity 144 | T6.5 |
+| `e1m2` arrival | 50 health, 25 shells, item bits 4097 | T6.6 |
 
 ## Repository layout
 

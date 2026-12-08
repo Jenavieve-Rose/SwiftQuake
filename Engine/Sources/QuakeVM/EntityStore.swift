@@ -107,7 +107,7 @@ public struct EntityStore: Sendable {
     }
 
     /// WinQuake's `ED_ClearEdict`: zero every field and mark the edict in use.
-    mutating func clear(_ entity: EntityID) {
+    public mutating func clear(_ entity: EntityID) {
         let start = wordIndex(entity, 0)
         words.replaceSubrange(start..<start + wordsPerEntity, with: repeatElement(0, count: wordsPerEntity))
         freeFlags[entity.index] = false

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Message payloads from id Software's WinQuake cl_parse.c.
+import QuakeFoundation
 
 /// The fields an entity can carry: a baseline, a static entity, or a baseline with an update applied.
 public struct EntityState: Sendable, Equatable {

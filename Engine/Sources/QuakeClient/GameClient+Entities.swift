@@ -73,7 +73,10 @@ extension GameClient {
     }
 
     mutating func applyUpdate(_ update: EntityUpdate) throws {
-        if signOn == Self.signedOn - 1 { signOn = Self.signedOn }  // The first update completes sign-on.
+        if signOn == Self.signedOn - 1 {  // The first update completes sign-on.
+            signOn = Self.signedOn
+            replyToSignOn()
+        }
         try ensureEntity(update.entity)
         var entity = state.entities[update.entity]
         let next = update.applied(to: entity.baseline)

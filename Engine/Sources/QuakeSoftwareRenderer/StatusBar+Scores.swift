@@ -5,6 +5,7 @@
 import Foundation
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension StatusBar {
     /// Sbar_SortFrags: players with names, most frags first; a bubble sort, so ties keep slot order.

@@ -27,9 +27,9 @@ public struct UpdateFlags: OptionSet, Sendable, Hashable {
     public static let longEntity = UpdateFlags(rawValue: 1 << 14)
 
     /// The origin flag of each axis, x, y, z.
-    static let originAxes: [UpdateFlags] = [.originX, .originY, .originZ]
+    public static let originAxes: [UpdateFlags] = [.originX, .originY, .originZ]
     /// The angle flag of each axis: pitch, yaw, roll.
-    static let angleAxes: [UpdateFlags] = [.pitch, .yaw, .roll]
+    public static let angleAxes: [UpdateFlags] = [.pitch, .yaw, .roll]
 }
 
 /// Which fields an `svc_clientdata` message carries.
@@ -53,8 +53,8 @@ public struct ClientDataFlags: OptionSet, Sendable, Hashable {
     public static let armor = ClientDataFlags(rawValue: 1 << 13)
     public static let weapon = ClientDataFlags(rawValue: 1 << 14)
 
-    static let punchAxes: [ClientDataFlags] = [.punchPitch, .punchYaw, .punchRoll]
-    static let velocityAxes: [ClientDataFlags] = [.velocityX, .velocityY, .velocityZ]
+    public static let punchAxes: [ClientDataFlags] = [.punchPitch, .punchYaw, .punchRoll]
+    public static let velocityAxes: [ClientDataFlags] = [.velocityX, .velocityY, .velocityZ]
 }
 
 /// Which optional fields an `svc_sound` message carries.

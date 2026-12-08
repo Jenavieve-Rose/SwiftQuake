@@ -2,6 +2,7 @@
 // The scrolling sky follows id Software's WinQuake r_sky.c (R_InitSky, R_MakeSky, R_SetSkyFrame) and
 // d_sky.c (D_Sky_uv_To_st, D_DrawSkyScans8).
 import QuakeAssets
+import QuakeFoundation
 
 /// Two cloud layers combined into one 128 by 128 tile (`newsky`), and the screen spans that show it.
 struct SkyLayer: Sendable {

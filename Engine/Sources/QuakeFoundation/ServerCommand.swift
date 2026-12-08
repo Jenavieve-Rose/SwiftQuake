@@ -74,3 +74,30 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
         }
     }
 }
+
+/// What a client sends its server (`clc_*` in protocol.h).
+public enum ClientCommand: UInt8, Sendable, CaseIterable {
+    case bad = 0
+    case nop = 1
+    case disconnect = 2
+    case move = 3
+    case stringCommand = 4
+}
+
+/// Constants of protocol 15 that both ends share (protocol.h, quakedef.h).
+public enum QuakeProtocol {
+    /// `PROTOCOL_VERSION`.
+    public static let version: Int32 = 15
+    /// `MAX_DATAGRAM`: the largest unreliable message.
+    public static let maximumDatagram = 1024
+    /// `NET_MAXMESSAGE`: the largest reliable message.
+    public static let maximumMessage = 8192
+    /// `DEFAULT_VIEWHEIGHT`.
+    public static let defaultViewHeight: Float = 22
+    /// `DEFAULT_SOUND_PACKET_VOLUME` and `DEFAULT_SOUND_PACKET_ATTENUATION`.
+    public static let defaultSoundVolume = 255
+    public static let defaultSoundAttenuation: Float = 1
+    /// `GAME_COOP` and `GAME_DEATHMATCH` in `svc_serverinfo`.
+    public static let cooperativeGame: UInt8 = 0
+    public static let deathmatchGame: UInt8 = 1
+}

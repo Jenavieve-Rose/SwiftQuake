@@ -4,6 +4,7 @@
 // and mathlib.c (R_ConcatRotations).
 import Foundation
 import QuakeClient
+import QuakeFoundation
 
 /// A plane of the view frustum in world space (`clipplane_t`).
 struct ClipPlane: Sendable {

@@ -3,6 +3,7 @@
 // RecursiveLightPoint, R_LightPoint).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// R_PushDlights: marks the world faces each of the frame's lights can reach.

@@ -2,6 +2,7 @@
 // Triangle clipping follows id Software's WinQuake r_aclip.c (R_Alias_clip_z, R_Alias_clip_left and its
 // siblings, R_AliasClip, R_AliasClipTriangle).
 import QuakeAssets
+import QuakeFoundation
 
 /// The planes a triangle is clipped against, in the order R_AliasClipTriangle applies them.
 enum AliasClipSide: CaseIterable {

@@ -4,6 +4,7 @@
 // (R_DrawSubmodelPolygons, R_DrawSolidClippedSubmodelPolygons).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// A brush entity's model as the edge renderer sees it.
 struct BrushEntityModel {

@@ -74,11 +74,33 @@ public struct CommandInterpreter: Sendable {
         variables.set(variable, to: value)
     }
 
+    /// `Cvar_RegisterVariable`. Returns `false` when the name is taken.
+    @discardableResult
+    public mutating func registerVariable(_ variable: ConsoleVariable) -> Bool {
+        guard !registeredCommands.contains(variable.name.lowercased()) else { return false }
+        return variables.register(variable)
+    }
+
+    /// `Cvar_Set` on a registered variable. Returns `false` for an unknown name.
+    @discardableResult
+    public mutating func setVariable(named name: String, to value: String) -> Bool {
+        variables.set(name, to: value)
+    }
+
     /// Runs pending lines until the buffer empties or a `wait` defers the rest to the next frame.
     ///
     /// - Parameter handle: runs each registered command and returns the console text it prints.
     /// - Returns: the console text printed while executing.
     public mutating func execute(forwarding handle: (ConsoleCommand) -> String = { _ in "" }) -> String {
+        executeWithContext { command, _ in handle(command) }
+    }
+
+    /// Runs pending lines like `execute(forwarding:)`, giving each registered command the
+    /// variables to read or change and a place to append console text, which runs later in the
+    /// same pass as `Cbuf_AddText` text does.
+    public mutating func executeWithContext(
+        running handle: (ConsoleCommand, inout CommandContext) -> String
+    ) -> String {
         var output = ""
         expansionCount = 0
         while let line = buffer.removeNextLine() {
@@ -95,7 +117,10 @@ public struct CommandInterpreter: Sendable {
         func runBuiltIn(_ command: ConsoleCommand, output: inout String) -> Outcome {
             if let outcome = run(command, output: &output) { return outcome }
             if registeredCommands.contains(command.name.lowercased()) {
-                output += handle(command)
+                var context = CommandContext(variables: variables)
+                output += handle(command, &context)
+                variables = context.variables
+                if !context.appendedText.isEmpty { insertAtEnd(context.appendedText, output: &output) }
             } else if let alias = aliases.first(where: { $0.name.caseInsensitivelyEquals(command.name) }) {
                 insert(alias.expansion, output: &output)
             } else if !runVariableCommand(command, output: &output) {
@@ -125,6 +150,11 @@ public struct CommandInterpreter: Sendable {
         if !buffer.prepend(text) { output += "Cbuf_AddText: overflow\n" }
     }
 
+    /// `Cbuf_AddText` from inside a command.
+    private mutating func insertAtEnd(_ text: String, output: inout String) {
+        if !buffer.append(text) { output += "Cbuf_AddText: overflow\n" }
+    }
+
     mutating func bind(_ key: Key, to command: String) { bindings.bind(key, to: command) }
     mutating func unbind(_ key: Key) { bindings.unbind(key) }
     mutating func unbindAll() { bindings.unbindAll() }
@@ -145,5 +175,16 @@ extension String {
     /// `Q_strcasecmp`: equal when only the case of ASCII letters differs.
     func caseInsensitivelyEquals(_ other: String) -> Bool {
         lowercased() == other.lowercased()
+    }
+}
+
+/// What a registered command may change while the interpreter runs it.
+public struct CommandContext: Sendable {
+    public var variables: ConsoleVariables
+    /// Console text to add after everything pending (`Cbuf_AddText`).
+    public var appendedText = ""
+
+    public init(variables: ConsoleVariables) {
+        self.variables = variables
     }
 }

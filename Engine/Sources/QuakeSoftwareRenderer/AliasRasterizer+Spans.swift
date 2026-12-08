@@ -2,6 +2,7 @@
 // Gradients, edge tables and the span loops follow id Software's WinQuake d_polyse.c (edgetables,
 // D_PolysetSetEdgeTable, D_PolysetCalcGradients, D_PolysetScanLeftEdge, D_PolysetDrawSpans8), the portable
 // C versions rather than the x86 ones.
+import QuakeFoundation
 
 /// Which corners start, bend and end the left and right edges of a triangle (`edgetable`).
 struct AliasEdgeTable {

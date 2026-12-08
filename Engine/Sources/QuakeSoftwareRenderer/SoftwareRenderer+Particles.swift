@@ -2,6 +2,7 @@
 // Particle drawing follows id Software's WinQuake r_part.c (R_DrawParticles: the shrunk projection axes) and
 // d_part.c (D_DrawParticle, the portable C version): a square whose size grows with nearness, depth tested.
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// `PARTICLE_Z_CLIP`: particles nearer than this are skipped.

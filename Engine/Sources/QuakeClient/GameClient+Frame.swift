@@ -10,7 +10,10 @@ extension GameClient {
 
     /// Finishes the host frame: places entities, effects and the camera and returns the snapshot.
     /// Returns `nil` before the server has described a level.
-    public mutating func makeFrame(delta: Double) throws -> RenderFrame? {
+    ///
+    /// - Parameter pitchDrift: the settings `V_DriftPitch` reads, for a client that recenters the
+    ///   view pitch itself; it drifts after the entities are placed, as `V_CalcRefdef` does.
+    public mutating func makeFrame(delta: Double, pitchDrift: MoveSettings? = nil) throws -> RenderFrame? {
         guard let world = state.world else { return nil }
         let fraction = interpolationFraction()
         if usesRecordedAngles {
@@ -25,6 +28,7 @@ extension GameClient {
         visible += effects.beamSegments(
             time: state.time, viewer: player, room: Self.maximumVisibleEntities - visible.count,
             modelIndex: { world.modelIndex(of: $0.modelPath) ?? 0 }, random: &random)
+        if let pitchDrift, showsPlayerView { driftPitch(settings: pitchDrift, frameTime: delta) }
         view.update(viewInput(delta: delta), player: &player)
         if state.entities.indices.contains(player.id) { state.entities[player.id].pose = player }
         slideConsole(delta: delta)

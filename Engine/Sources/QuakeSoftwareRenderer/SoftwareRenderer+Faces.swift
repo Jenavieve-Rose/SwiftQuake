@@ -2,6 +2,7 @@
 // Turning faces into edges and surfaces follows id Software's WinQuake r_draw.c (R_RenderFace,
 // R_RenderBmodelFace).
 import QuakeAssets
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// The highest surface slot a face may take (`surf_max`): the pool's size plus the slot before it.

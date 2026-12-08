@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import QuakeFoundation
 
 /// Where an entity is and how it looks in one frame: what a renderer needs to draw it.
 public struct EntityPose: Sendable, Equatable, Codable {

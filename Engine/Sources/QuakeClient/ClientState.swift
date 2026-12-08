@@ -98,6 +98,15 @@ struct ClientState: Sendable {
     var punchAngles = SIMD3<Float>.zero
     var viewHeight: Float = 0
     var idealPitch: Float = 0
+    /// Pitch drift toward `idealPitch` (`cl.pitchvel`, `cl.driftmove`, `cl.nodrift`, `cl.laststop`).
+    var pitchVelocity: Float = 0
+    var driftMove: Float = 0
+    var isDriftStopped = false
+    var lastDriftStop: Double = 0
+    /// The forward speed of the last move sent (`cl.cmd.forwardmove`).
+    var lastForwardMove: Float = 0
+    /// Moves built this level; the first two are not sent (`cl.movemessages`).
+    var moveMessageCount = 0
     var isOnGround = false
     var isInWater = false
     var isPaused = false

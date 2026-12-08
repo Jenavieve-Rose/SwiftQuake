@@ -3,6 +3,7 @@
 // R_ViewChanged), screen.c (SCR_CalcRefdef), d_init.c (D_ViewChanged) and vid_null.c (vid.aspect).
 // Every literal keeps the precision of its C counterpart: a `0.5` there is a double.
 import Foundation
+import QuakeFoundation
 
 /// A rectangle of whole pixels (`vrect_t`).
 public struct PixelRect: Sendable, Equatable {

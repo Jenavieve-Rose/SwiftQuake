@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Texture animation follows id Software's WinQuake model.c (Mod_LoadTextures) and r_surf.c
 // (R_TextureAnimation).
+import QuakeFoundation
 
 extension BrushSurfaces {
     /// Frames of one animation, by the digit or letter after the `+`.

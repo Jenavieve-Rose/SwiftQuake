@@ -28,3 +28,8 @@ public struct StandardBuiltins: BuiltinProvider {
         try machine.performOwnBuiltin(builtin)
     }
 }
+
+/// A provider that runs a level's spawn functions by wrapping `LevelBuiltins`, as a server does.
+public protocol LevelBuiltinHost: BuiltinProvider {
+    var levelBuiltins: LevelBuiltins { get set }
+}

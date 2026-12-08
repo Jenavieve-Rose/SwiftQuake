@@ -2,6 +2,7 @@
 // The walk along a span that id Software's WinQuake shares between d_scan.c (D_DrawSpans8, Turbulent8) and
 // d_sprite.c (D_SpriteDrawSpans): texture coordinates found by a true divide every few pixels and stepped
 // linearly between, clamped into the texture.
+import QuakeFoundation
 
 /// How s/z, t/z and 1/z vary across the screen, with the texture's offset and extent in 16.16.
 protocol PerspectiveGradients {

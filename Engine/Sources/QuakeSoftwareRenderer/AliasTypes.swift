@@ -2,6 +2,7 @@
 // Vertex records and clip flags follow id Software's WinQuake r_shared.h (finalvert_t, auxvert_t, ALIAS_*_CLIP)
 // and r_alias.c (aliastransform, the per-model lighting globals).
 import QuakeAssets
+import QuakeFoundation
 
 /// Which sides of the view a projected alias vertex lies beyond, plus the skin-seam marker (`ALIAS_*`).
 struct AliasClipFlags: OptionSet, Sendable {

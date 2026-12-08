@@ -4,6 +4,7 @@
 // (R_ConcatTransforms). Float expressions keep C's promotions: a `1.0` literal makes the expression double.
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// How R_AliasCheckBBox let a model through: clipped, unclipped, or unclipped and far enough to subdivide.
 struct AliasAcceptance: OptionSet {

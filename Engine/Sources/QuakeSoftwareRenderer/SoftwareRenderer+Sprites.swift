@@ -4,6 +4,7 @@
 import Foundation
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 /// A corner of the sprite's poster: world position and texel position (`vec5_t`).
 struct SpriteCorner {

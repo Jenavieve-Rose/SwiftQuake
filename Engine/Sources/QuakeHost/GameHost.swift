@@ -81,6 +81,17 @@ public struct GameHost: Sendable {
         by delta: Float,
         performing handleStage: (HostStage) -> Void = { _ in }
     ) -> HostFrame? {
+        withoutActuallyEscaping(handleStage) { handleStage in
+            var runner = StageCallback(handleStage: handleStage)
+            return advance(by: delta, running: &runner)
+        }
+    }
+
+    /// Adds elapsed wall time and runs a host frame if the clock accepts it, with `runner`
+    /// running the commands the host does not know as the console reaches them and each stage
+    /// in turn.
+    @discardableResult
+    public mutating func advance(by delta: Float, running runner: inout some HostFrameRunner) -> HostFrame? {
         let durationOverride = interpreter.variables.number(.hostFrameRate)
         guard clock.advance(by: delta, isTimedemo: isTimedemo, frameDurationOverride: durationOverride) else {
             return nil
@@ -96,13 +107,7 @@ public struct GameHost: Sendable {
             case .input:
                 pointerMotion = processPendingEvents(output: &consoleOutput)
             case .commands:
-                var buttons = self.buttons
-                consoleOutput += interpreter.execute { command in
-                    if let output = Self.runButtonCommand(command, on: &buttons) { return output }
-                    forwardedCommands.append(command)
-                    return ""
-                }
-                self.buttons = buttons
+                consoleOutput += runCommands(forwardingTo: &runner, forwarded: &forwardedCommands)
             case .server:
                 gameTime += clock.frameDuration
             case .sendClientCommand where !role.runsLocalServer:
@@ -110,7 +115,12 @@ public struct GameHost: Sendable {
             default:
                 break
             }
-            handleStage(stage)
+            var controls = HostControls(
+                buttons: buttons, variables: interpreter.variables, frameDuration: clock.frameDuration)
+            runner.perform(stage, controls: &controls)
+            buttons = controls.buttons
+            if controls.variables != interpreter.variables { takeAssignments(from: controls.variables) }
+            if !controls.queuedText.isEmpty { interpreter.enqueue(controls.queuedText) }
         }
 
         let frame = HostFrame(
@@ -125,6 +135,27 @@ public struct GameHost: Sendable {
         )
         latestFrame = frame
         return frame
+    }
+
+    /// `Cbuf_Execute`: the host runs `+button` and `-button`; every other registered command
+    /// goes to the runner when the console reaches it.
+    private mutating func runCommands(
+        forwardingTo runner: inout some HostFrameRunner, forwarded: inout [ConsoleCommand]
+    ) -> String {
+        var buttons = self.buttons
+        defer { self.buttons = buttons }
+        return interpreter.executeWithContext { command, context in
+            if let output = Self.runButtonCommand(command, on: &buttons) { return output }
+            forwarded.append(command)
+            return runner.run(command, context: &context)
+        }
+    }
+
+    /// Copies the values a stage assigned into the console's variables.
+    private mutating func takeAssignments(from variables: ConsoleVariables) {
+        for (name, value) in variables.assignments where interpreter.variables.value(named: name) != value {
+            interpreter.setVariable(named: name, to: value)
+        }
     }
 
     // MARK: Input

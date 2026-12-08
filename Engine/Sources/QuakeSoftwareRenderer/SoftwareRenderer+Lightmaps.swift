@@ -3,6 +3,7 @@
 // (D_CacheSurface).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// Light styles a face can blend (`MAXLIGHTMAPS`), and the style number that marks an unused slot.

@@ -4,6 +4,7 @@
 // R_AliasPreparePoints).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// The unclipped path: the transform already scales x and y to the screen and z to 31 bits of inverse depth.

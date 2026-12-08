@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Field order follows id Software's WinQuake cl_parse.c (CL_ParseUpdate, CL_ParseBaseline,
 // CL_ParseClientdata, CL_ParseServerInfo, CL_ParseStartSoundPacket) and cl_tent.c (CL_ParseTEnt).
+import QuakeFoundation
 
 extension ServerMessageParser {
     /// The most precache entries a server may send, slot 0 included (`MAX_MODELS`, `MAX_SOUNDS`).

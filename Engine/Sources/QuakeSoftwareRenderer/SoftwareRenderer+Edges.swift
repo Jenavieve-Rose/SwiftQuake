@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Edge emission and clipping follow id Software's WinQuake r_draw.c (R_EmitEdge, R_ClipEdge,
 // R_EmitCachedEdge). Constants come from r_local.h (NEAR_CLIP).
+import QuakeFoundation
 
 /// The globals R_EmitEdge and R_ClipEdge share between the edges of one face.
 struct EdgeEmitterState: Sendable {

@@ -4,7 +4,8 @@
 # Builds the scalar C reference from Quake/WinQuake, checks that it reproduces every pinned
 # fixture, then compares its level-spawn traces with `quaketool spawn` (the Phase 3 gate), its
 # demo playback with `quaketool replay` (the Phase 4 gate) and its software-rendered
-# images with `quaketool render` (the Phase 5 gate).
+# images with `quaketool render` (the Phase 5 gate) and its local play on e1m1 with
+# `quaketool encounter` and `quaketool route` (the Phase 6 gate).
 # Needs the retail packs (SWIFTQUAKE_DATA or "Game Files/id1"), because the original
 # Host_Init reads gfx.wad and default.cfg from them.
 set -euo pipefail
@@ -13,3 +14,4 @@ python3 "$root/Reference/reproduce.py" "$@"
 python3 "$root/Reference/verify_spawn.py" "$@"
 python3 "$root/Reference/verify_replay.py" "$@"
 python3 "$root/Reference/verify_software.py" "$@"
+python3 "$root/Reference/verify_encounter.py" "$@"

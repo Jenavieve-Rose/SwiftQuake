@@ -74,6 +74,7 @@ extension GameClient {
             throw ProtocolViolation("received sign-on \(stage) when at \(signOn)")
         }
         signOn = stage
+        replyToSignOn()
     }
 
     mutating func appendPrinted(_ text: String) {

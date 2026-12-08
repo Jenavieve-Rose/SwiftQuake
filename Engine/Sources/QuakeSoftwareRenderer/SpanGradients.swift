@@ -2,6 +2,7 @@
 // Texture gradients across the screen follow id Software's WinQuake d_edge.c (D_CalcGradients) and the
 // d_local.h globals (d_sdivzstepu, sadjust, bbextents…).
 import QuakeAssets
+import QuakeFoundation
 
 /// How texture coordinates over depth, and inverse depth, change across the screen for one surface.
 struct SpanGradients: Sendable {
