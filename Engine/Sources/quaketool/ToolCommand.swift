@@ -13,11 +13,15 @@ enum ToolCommand {
     /// `replay --data <id1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
     /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
     case replay(data: URL, options: ReplayCapture.Options)
+    /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
+    /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
+    case render(data: URL, options: ReplayCapture.Options)
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
                quaketool spawn --data <id1 folder> --map <name> [--fields]
                quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
+               quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
 
         """
 
@@ -49,6 +53,8 @@ enum ToolCommand {
             self = .spawn(data: directory, map: map, includesFields: flags.contains("--fields"))
         case "replay":
             self = .replay(data: directory, options: try Self.replayOptions(options, flags: flags))
+        case "render":
+            self = .render(data: directory, options: try Self.replayOptions(options, flags: flags))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -68,6 +74,8 @@ enum ToolCommand {
             return SpawnTrace(level, includesFields: includesFields).bytes
         case .replay(let data, let options):
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
+        case .render(let data, let options):
+            return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         }
     }
 

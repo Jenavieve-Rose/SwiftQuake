@@ -47,6 +47,7 @@ extension GameClient {
             levelName: state.world?.levelName ?? "", intermission: state.intermission,
             completedTime: state.completedTime, centerText: state.centerText,
             centerPrintTime: state.centerPrintTime, isPaused: state.isPaused, showsSellScreen: state.showsSellScreen,
-            consoleHeight: consoleHeight, printedText: state.printedText)
+            consoleHeight: consoleHeight, printedText: state.printedText,
+            printedCount: state.printedCount, viewEntity: state.viewEntity)
     }
 }

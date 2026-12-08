@@ -117,6 +117,7 @@ struct ClientState: Sendable {
     var staticSounds: [StaticSound] = []
     /// Console output received this level, newest last.
     var printedText: [String] = []
+    var printedCount = 0
 
     subscript(shift channel: ColorShiftChannel) -> ColorShift {
         get { colorShifts[channel.rawValue] }

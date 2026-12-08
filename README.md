@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 4 closed](https://img.shields.io/badge/roadmap-Phase%204%20closed-2ea043)](#roadmap)
+[![Phase 5 closed](https://img.shields.io/badge/roadmap-Phase%205%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14 and Phase 4 has 17 of 17; Phases 5 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17 and Phase 5 has 15 of 15; Phases 6 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4 done
+    class P0,P1,P2,P3,P4,P5 done
 ```
 
 | Phase | Its exit gate |
@@ -100,7 +100,7 @@ flowchart LR
 | 2 · Game data | 51 BSPs, 79 MDLs, 3 SPRs and 225 WAVs decode with no errors ✅ |
 | 3 · QuakeC VM | `quaketool spawn --map start` matches the C trace ✅ |
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C ✅ |
-| 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly |
+| 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly ✅ |
 | 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 |
 | 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode |
 | 8 · Player experience | The full save-and-resume loop works in both renderers |
@@ -163,7 +163,7 @@ Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if y
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, and that the three retail demos replay identically in both engines, at normal pace and in `timedemo`:
+Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, and that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage:
 
 ```bash
 Scripts/parity.sh
@@ -183,6 +183,12 @@ Play a retail demo headlessly to its disconnect, writing its message trace and t
 
 ```bash
 swift run --package-path Engine quaketool replay --data "../Game Files/id1" --demo demo1 --frames 32,128,256 --out /tmp/demo1
+```
+
+Play a demo through the software renderer and write, at each chosen frame, the 3D view after every raster stage (world, models, weapon, particles), its depth buffer, and the finished 320 × 200 screen with status bar and console, in the C reference's `.idx`, `.z16` and `.pal` formats:
+
+```bash
+swift run --package-path Engine quaketool render --data "../Game Files/id1" --demo demo1 --frames 32,128,256 --out /tmp/demo1-render
 ```
 
 Or open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**. Until the game view lands, the app window reports whether it found usable game data.
@@ -284,7 +290,9 @@ In SwiftQuake the C encoding "a negative child index means a leaf" becomes `BSPC
 4. **Draws entities afterwards** (monsters, items, the view weapon and particles) against a z-buffer that the world spans filled.
 5. Shades everything through a **256-colour palette and a 64-level colormap**, so lighting is just a table lookup.
 
-The parity harness captures this pipeline stage by stage. Below is a frame rendered by the original C code, built for arm64 by `Reference/build.py`, of a synthetic test room with generated textures and a 16-unit step. It is one of the nine pinned fixtures that every SwiftQuake renderer will have to match index for index.
+Phase 5 ports all of it to `QuakeSoftwareRenderer`, with C's arithmetic kept exactly: the same `Float` and `Double` promotions, saturating conversions, wrapping integers and depth-test directions. Alias models draw opaque with ties winning (`>=`); sprites skip index 255 and particles draw over equal depth (`<=`); sky scrolls in two layers, water ripples through `Turbulent8`'s sine table, and the whole view warps under water. The status bar, console and pictures draw from `gfx.wad` and `conchars`. A Metal presenter expands the 320 × 200 indices through the palette into a shared-memory texture and shows it at the largest 4:3 size the window allows, at any Retina scale.
+
+The parity harness captures this pipeline stage by stage. `Reference/verify_software.py` plays each retail demo in both engines and compares, at frames 32, 128 and 256, the view after the world, models, weapon and particles and the finished screen: 54 images, 0 differing palette indices. Below is a frame rendered by the original C code, built for arm64 by `Reference/build.py`, of a synthetic test room with generated textures and a 16-unit step. SwiftQuake's renderer draws the same room and matches all 64,000 indices.
 
 <p align="center">
 <img src="Docs/images/reference-room.png" alt="The synthetic reference room rendered by the original WinQuake C code" width="640">
@@ -303,7 +311,7 @@ Builtins (`precache_model`, `setmodel`, `spawn`, `vectoangles`…) are the `Buil
 
 A demo is just the server's side of a game written to disk: a CD track line, then records of the player's view angles and one datagram of protocol 15 messages each. Playing one exercises the whole client without a server. `ServerMessageParser` turns each datagram into `ServerMessage` values (one case per `svc_*` command, with `UpdateFlags` and `EntityEffects` option sets instead of C's bit masks) and never reads past the datagram. `GameClient` applies them: precaches, baselines, entity updates, stats, light styles and sign-on. `ViewCalculator` places the camera with C's bob, roll, punch and damage kick, and `EffectsSystem` runs the temporary entities, beams, trails, particles and dynamic lights from the same seeded random sequence as the C reference.
 
-Each host frame ends in a `RenderFrame`: an immutable `Sendable` snapshot of the camera, potentially visible set, entity poses, lights, particles, the tinted palette and the HUD. Renderers and audio will read only this value. `DemoPlayer` paces records as `CL_GetMessage` does, by the server clock at normal speed or one record a frame in `timedemo`, follows level changes inside a recording, and reports a bad record with its file, record number, command and byte offset. `Reference/verify_replay.py` plays `demo1`, `demo2` and `demo3` in both engines and compares all 80,232 message boundaries in each mode and the client state at 18 checkpoints; the largest camera difference is 0.00005 units.
+Each host frame ends in a `RenderFrame`: an immutable `Sendable` snapshot of the camera, potentially visible set, entity poses, lights, particles, the tinted palette and the HUD. Renderers and audio read only this value. `DemoPlayer` paces records as `CL_GetMessage` does, by the server clock at normal speed or one record a frame in `timedemo`, follows level changes inside a recording, and reports a bad record with its file, record number, command and byte offset. `Reference/verify_replay.py` plays `demo1`, `demo2` and `demo3` in both engines and compares all 80,232 message boundaries in each mode and the client state at 18 checkpoints; the largest camera difference is 0.00005 units.
 
 ### The Metal renderer
 
@@ -344,7 +352,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 to 4 closed
+    2026 : SwiftQuake, Phases 0 to 5 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -378,7 +386,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 9,100" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 14,600" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -398,6 +406,8 @@ All four charts are generated from the repository by [`Docs/images/make_images.p
 | `progs.dat` | v6, CRC 5927, 20,940 statements, 2,091 functions | T3.4 |
 | `start` map spawn | 345 entities, 85 model and 85 sound precaches | T3.5 |
 | Demos | `demo1` 975 records on `e1m3`, `demo2` 991 on `e1m4`, `demo3` 1,096 on `e1m6` | T4.7 |
+| Software renderer | the synthetic room matches the C reference in all 64,000 indices | T5.4 |
+| Retail frames | 9 screens and 45 raster stages identical to *WinQuake*, index for index | T5.5, T5.6 |
 
 ## Repository layout
 

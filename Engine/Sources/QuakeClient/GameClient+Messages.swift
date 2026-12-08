@@ -78,6 +78,7 @@ extension GameClient {
 
     mutating func appendPrinted(_ text: String) {
         state.printedText.append(text)
+        state.printedCount += 1
         if state.printedText.count > 64 { state.printedText.removeFirst() }
     }
 

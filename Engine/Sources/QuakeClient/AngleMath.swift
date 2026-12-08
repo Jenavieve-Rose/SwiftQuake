@@ -3,15 +3,15 @@
 import Foundation
 
 /// Pitch, yaw and roll in degrees, and the view axes they describe.
-enum AngleMath {
-    struct Axes {
-        var forward: SIMD3<Float>
-        var right: SIMD3<Float>
-        var up: SIMD3<Float>
+public enum AngleMath {
+    public struct Axes: Sendable, Equatable {
+        public var forward: SIMD3<Float>
+        public var right: SIMD3<Float>
+        public var up: SIMD3<Float>
     }
 
     /// The forward, right and up vectors of a pitch, yaw, roll orientation (`AngleVectors`).
-    static func axes(of angles: SIMD3<Float>) -> Axes {
+    public static func axes(of angles: SIMD3<Float>) -> Axes {
         let (sinPitch, cosPitch) = sineAndCosine(degrees: angles.x)
         let (sinYaw, cosYaw) = sineAndCosine(degrees: angles.y)
         let (sinRoll, cosRoll) = sineAndCosine(degrees: angles.z)
@@ -29,7 +29,7 @@ enum AngleMath {
 
     /// The sine and cosine of an angle in degrees, rounded as C rounds them: the angle is converted to
     /// single-precision radians, then the double-precision results are stored as floats.
-    static func sineAndCosine(degrees: Float) -> (Float, Float) {
+    public static func sineAndCosine(degrees: Float) -> (Float, Float) {
         let radians = Float(Double(degrees) * (Double.pi * 2 / 360))
         return (Float(sin(Double(radians))), Float(cos(Double(radians))))
     }

@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// One frame of the 3D view follows id Software's WinQuake view.c (V_RenderView), r_main.c (R_RenderView_,
+// R_SetupFrame, R_EdgeDrawing) and r_sky.c (R_InitSky, called as each map's textures load).
+import QuakeAssets
+import QuakeClient
+
+extension SoftwareRenderer {
+    /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
+    public func render(_ frame: RenderFrame) {
+        renderView(frame)
+        drawOverlay(frame.hud, lineAdjust: projection.statusBarLineCount)
+    }
+
+    /// V_RenderView and R_RenderView: the 3D view only, reporting each stage to `stageObserver`.
+    public func renderView(_ frame: RenderFrame) {
+        prepareLevel(frame.world)
+        world?.fileStaticEntities(frame.staticEntities)
+        if staticPoses.count != frame.staticEntities.count { staticPoses = frame.staticEntities.map(\.pose) }
+        time = frame.hud.time
+        lightStyleValues = frame.lightStyleValues
+        lights = frame.lights
+        scores = frame.hud.scores
+        models = frame.world.models
+        setUpFrame(frame)
+        pushDynamicLights()
+        markLeaves(viewLeaf: frame.viewLeaf, visible: frame.potentiallyVisibleSet)
+        beginEdgeFrame()
+        renderWorld()
+        drawBrushEntities()
+        scanEdges()
+        stageObserver?(.world, framebuffer)
+        drawEntities()
+        stageObserver?(.models, framebuffer)
+        if frame.drawsViewWeapon, let weapon = frame.viewWeapon {
+            drawViewModel(weapon, fieldOfView: frame.camera.fieldOfView.x)
+        }
+        stageObserver?(.weapon, framebuffer)
+        drawParticles(frame.particles)
+        stageObserver?(.particles, framebuffer)
+        if warpsView { warpScreen() }
+        stageObserver?(.screen, framebuffer)
+    }
+
+    /// A new level: fresh per-map state, an empty surface cache, and the sky of its last sky texture.
+    private func prepareLevel(_ level: ClientWorld) {
+        guard world?.identity != level.identity else { return }
+        let prepared = PreparedWorld(world: level)
+        world = prepared
+        surfaceCache.removeAll()
+        oldViewLeaf = nil
+        staticPoses = []
+        for brush in prepared.brushes {
+            for texture in brush.tables.textures where texture.isSky { sky.load(texture) }
+        }
+    }
+
+    /// R_SetupFrame: the frame count, view rectangle, camera axes, frustum and sky time.
+    private func setUpFrame(_ frame: RenderFrame) {
+        frameCount += 1
+        projection = ViewProjection(
+            viewSize: settings.viewSize, fieldOfView: frame.camera.fieldOfView.x,
+            intermission: frame.hud.intermission != nil)
+        view = ViewOrientation(camera: frame.camera, screenEdges: projection.screenEdges)
+        let contents = world?.map.leaves[frame.viewLeaf].contents.rawValue ?? BSPContents.empty.rawValue
+        warpsView = settings.warpsUnderwater && contents <= BSPContents.water.rawValue
+        sky.setFrame(clientTime: time)
+        entities.removeAll(keepingCapacity: true)
+        entities.append(EntityPose(id: 0))
+        entities.append(contentsOf: frame.visibleEntities.prefix(ScanLimits.visibleEntityCapacity))
+    }
+}

@@ -29,7 +29,11 @@ public enum ClientModel: Sendable {
 
 /// The level the server described in `svc_serverinfo`: its map and every precached model and sound.
 public struct ClientWorld: Sendable {
+    /// Which level this client has loaded: 1 for its first, counting up.
     public let generation: Int
+    /// Unique to this load of the level, across every client: a renderer that sees a new identity starts the
+    /// level afresh, even when another client loaded the same map with the same generation.
+    public let identity = UUID()
     public let levelName: String
     public let map: BSPMap
     /// Indexed like `modelNames`; slot 0 is `nil`.

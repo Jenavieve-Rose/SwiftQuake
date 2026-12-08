@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Builds the scalar C reference from Quake/WinQuake, checks that it reproduces every pinned
-# fixture, then compares its level-spawn traces with `quaketool spawn` (the Phase 3 gate) and its
-# demo playback with `quaketool replay` (the Phase 4 gate).
+# fixture, then compares its level-spawn traces with `quaketool spawn` (the Phase 3 gate), its
+# demo playback with `quaketool replay` (the Phase 4 gate) and its software-rendered
+# images with `quaketool render` (the Phase 5 gate).
 # Needs the retail packs (SWIFTQUAKE_DATA or "Game Files/id1"), because the original
 # Host_Init reads gfx.wad and default.cfg from them.
 set -euo pipefail
@@ -11,3 +12,4 @@ root=${0:A:h:h}
 python3 "$root/Reference/reproduce.py" "$@"
 python3 "$root/Reference/verify_spawn.py" "$@"
 python3 "$root/Reference/verify_replay.py" "$@"
+python3 "$root/Reference/verify_software.py" "$@"

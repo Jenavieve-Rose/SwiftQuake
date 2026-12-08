@@ -22,6 +22,10 @@ public struct HUDState: Sendable, Equatable {
     public var consoleHeight: Float
     /// Recent console output, oldest first.
     public var printedText: [String]
+    /// How many texts have been printed since the client started, so a reader can tell which are new.
+    public var printedCount: Int
+    /// The entity the camera follows: the local player's edict number.
+    public var viewEntity: Int
 }
 
 /// One finished client frame: an immutable snapshot that renderers and audio read without touching game state.
@@ -58,5 +62,19 @@ public struct RenderFrame: Sendable {
     /// Static entities in a leaf the camera can potentially see.
     public var visibleStaticEntities: [StaticEntity] {
         staticEntities.filter { $0.leaves.contains(where: potentiallyVisibleSet.contains(leaf:)) }
+    }
+}
+
+extension RenderFrame {
+    /// The level alone seen from `camera`: no entities, weapon, lights or particles. For still pictures of a
+    /// map, such as the renderer's fixture room, where the camera is placed by hand rather than by the view.
+    public func level(seenFrom camera: Camera) throws -> RenderFrame {
+        let leaf = world.map.leafIndex(containing: camera.origin)
+        return RenderFrame(
+            number: number, world: world, camera: camera, viewLeaf: leaf,
+            potentiallyVisibleSet: try world.map.potentiallyVisibleSet(fromLeaf: leaf), entities: [],
+            visibleEntities: [], staticEntities: [], viewWeapon: nil, drawsViewWeapon: false, lights: [],
+            particles: [], lightStyleValues: lightStyleValues, palette: palette, interpolationFraction: 1, hud: hud,
+            sounds: [], staticSounds: [], cdTrack: cdTrack, loopTrack: loopTrack)
     }
 }
