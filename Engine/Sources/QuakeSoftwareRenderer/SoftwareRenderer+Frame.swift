@@ -8,13 +8,13 @@ extension SoftwareRenderer {
     /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
     public func render(_ frame: RenderFrame) {
         renderView(frame)
-        drawOverlay(frame.hud, lineAdjust: projection.statusBarLineCount)
+        drawOverlay(frame.hud, lineAdjust: projection.statusBarLineCount, viewRect: projection.rect)
     }
 
     /// The 2D layer alone over black: the console and menus while no level is shown.
     public func renderScreen(_ hud: HUDState) {
         framebuffer.fill(x: 0, y: 0, width: framebuffer.width, height: framebuffer.height, color: 0)
-        drawOverlay(hud, lineAdjust: 0)
+        drawOverlay(hud, lineAdjust: 0, viewRect: nil)
     }
 
     /// V_RenderView and R_RenderView: the 3D view only, reporting each stage to `stageObserver`.
@@ -65,7 +65,7 @@ extension SoftwareRenderer {
         frameCount += 1
         projection = ViewProjection(
             viewSize: settings.viewSize, fieldOfView: frame.camera.fieldOfView.x,
-            intermission: frame.hud.intermission != nil)
+            intermission: frame.hud.intermission != nil, screen: screen)
         view = ViewOrientation(camera: frame.camera, screenEdges: projection.screenEdges)
         let contents = world?.map.leaves[frame.viewLeaf].contents.rawValue ?? BSPContents.empty.rawValue
         warpsView = settings.warpsUnderwater && contents <= BSPContents.water.rawValue

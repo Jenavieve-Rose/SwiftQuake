@@ -40,6 +40,9 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
     case cdTrack = 32
     case sellScreen = 33
     case cutscene = 34
+    /// The 2021 re-release's `svc_achievement`, which its mission-pack progs send on finding a secret. WinQuake 1.09
+    /// never had it; the string is read and ignored, as Quakespasm does.
+    case achievement = 52
 
     /// The byte that marks a compact entity update rather than a command.
     public static let entityUpdateMarker: UInt8 = 0x80

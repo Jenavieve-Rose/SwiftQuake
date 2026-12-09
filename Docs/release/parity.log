@@ -1,0 +1,189 @@
+match	commands.txt	Engine/Tests/QuakeCommandsTests/Fixtures/commands.txt
+match	console.txt	Engine/Tests/QuakeHostTests/Fixtures/console.txt
+match	host-time.tsv	Engine/Tests/QuakeHostTests/Fixtures/host-time.tsv
+match	room.idx	Reference/Fixtures/room.idx
+match	room.pal	Reference/Fixtures/room.pal
+match	room.traces.tsv	Reference/Fixtures/room.traces.tsv
+match	ramp.idx	Reference/Fixtures/ramp.idx
+match	ramp.pal	Reference/Fixtures/ramp.pal
+match	wire.tsv	Engine/Tests/QuakeNetworkingTests/Fixtures/wire.tsv
+match	room.bsp	Engine/Tests/QuakeAssetsTests/Fixtures/room.bsp (input, digest checked)
+All 10 pinned fixtures reproduced.
+match	id1/start	515 lines (entities and precaches)
+match	id1/start	20367 lines (full)
+match	id1/qrefroom	1850 lines (full)
+match	id1/dm1	11961 lines (full)
+match	id1/dm2	22515 lines (full)
+match	id1/dm3	26734 lines (full)
+match	id1/dm4	14429 lines (full)
+match	id1/dm5	13255 lines (full)
+match	id1/dm6	13852 lines (full)
+match	id1/e1m1	38025 lines (full)
+match	id1/e1m2	52695 lines (full)
+match	id1/e1m3	66479 lines (full)
+match	id1/e1m4	64106 lines (full)
+match	id1/e1m5	60952 lines (full)
+match	id1/e1m6	58816 lines (full)
+match	id1/e1m7	20129 lines (full)
+match	id1/e1m8	40238 lines (full)
+match	id1/e2m1	57265 lines (full)
+match	id1/e2m2	44244 lines (full)
+match	id1/e2m3	49033 lines (full)
+match	id1/e2m4	65120 lines (full)
+match	id1/e2m5	55182 lines (full)
+match	id1/e2m6	70747 lines (full)
+match	id1/e2m7	79203 lines (full)
+match	id1/e3m1	58914 lines (full)
+match	id1/e3m2	46661 lines (full)
+match	id1/e3m3	50322 lines (full)
+match	id1/e3m4	69454 lines (full)
+match	id1/e3m5	64349 lines (full)
+match	id1/e3m6	69389 lines (full)
+match	id1/e3m7	48506 lines (full)
+match	id1/e4m1	62574 lines (full)
+match	id1/e4m2	50363 lines (full)
+match	id1/e4m3	76101 lines (full)
+match	id1/e4m4	72584 lines (full)
+match	id1/e4m5	75435 lines (full)
+match	id1/e4m6	69530 lines (full)
+match	id1/e4m7	78735 lines (full)
+match	id1/e4m8	67833 lines (full)
+match	id1/end	40042 lines (full)
+match	hipnotic/hip1m1	99671 lines (full)
+match	hipnotic/hip1m2	117896 lines (full)
+match	hipnotic/hip1m3	141109 lines (full)
+match	hipnotic/hip1m4	154983 lines (full)
+match	hipnotic/hip1m5	99970 lines (full)
+match	hipnotic/hip2m1	93162 lines (full)
+match	hipnotic/hip2m2	128627 lines (full)
+match	hipnotic/hip2m3	122973 lines (full)
+match	hipnotic/hip2m4	132143 lines (full)
+match	hipnotic/hip2m5	133579 lines (full)
+match	hipnotic/hip2m6	94663 lines (full)
+match	hipnotic/hip3m1	107882 lines (full)
+match	hipnotic/hip3m2	79807 lines (full)
+match	hipnotic/hip3m3	71877 lines (full)
+match	hipnotic/hip3m4	109126 lines (full)
+match	hipnotic/hipdm1	79322 lines (full)
+match	hipnotic/hipend	59026 lines (full)
+match	hipnotic/start	39836 lines (full)
+match	rogue/ctf1	60920 lines (full)
+match	rogue/r1m1	85044 lines (full)
+match	rogue/r1m2	72316 lines (full)
+match	rogue/r1m3	98710 lines (full)
+match	rogue/r1m4	114168 lines (full)
+match	rogue/r1m5	130460 lines (full)
+match	rogue/r1m6	81194 lines (full)
+match	rogue/r1m7	122213 lines (full)
+match	rogue/r2m1	120625 lines (full)
+match	rogue/r2m2	76669 lines (full)
+match	rogue/r2m3	83103 lines (full)
+match	rogue/r2m4	144837 lines (full)
+match	rogue/r2m5	105044 lines (full)
+match	rogue/r2m6	160577 lines (full)
+match	rogue/r2m7	133187 lines (full)
+match	rogue/r2m8	43361 lines (full)
+match	rogue/start	20055 lines (full)
+All 75 spawn traces match the C reference.
+match	playdemo demo1	975 records, 26135 opcode boundaries; largest camera error 0.000050 units, 0.000002 degrees
+match	playdemo demo2	991 records, 18186 opcode boundaries; largest camera error 0.000050 units, 0.000012 degrees
+match	playdemo demo3	1096 records, 35911 opcode boundaries; largest camera error 0.000004 units, 0.000011 degrees
+playdemo: 80232 opcode boundaries matched
+match	timedemo demo1	975 records, 26135 opcode boundaries; largest camera error 0.000050 units, 0.000005 degrees
+match	timedemo demo2	991 records, 18186 opcode boundaries; largest camera error 0.000050 units, 0.000013 degrees
+match	timedemo demo3	1096 records, 35911 opcode boundaries; largest camera error 0.000050 units, 0.000004 degrees
+timedemo: 80232 opcode boundaries matched
+All 6 replays and 18 checkpoints match the C reference.
+match	demo1	18 images, 0 differing indices; 1 depth values differ
+match	demo2	18 images, 0 differing indices; 0 depth values differ
+match	demo3	18 images, 0 differing indices; 0 depth values differ
+All 54 software-rendered images match the C reference index for index.
+C reproduces the 3 pinned e1m1 captures.
+match	encounter	120 frames, largest difference 0 units
+match	route	2452 frames, largest difference 0 units
+match	contacts	buttons 13, 25, 63, 61, 62 and exit 144
+Local play on e1m1 matches the C reference.
+match	id1/dm1	3 steps, ends on dm2 (intermission 0)
+match	id1/dm2	3 steps, ends on dm3 (intermission 0)
+match	id1/dm3	3 steps, ends on dm4 (intermission 0)
+match	id1/dm4	3 steps, ends on dm5 (intermission 0)
+match	id1/dm5	3 steps, ends on dm6 (intermission 0)
+match	id1/dm6	3 steps, ends on dm1 (intermission 0)
+match	id1/e1m1	9 steps, ends on e1m2 (intermission 0)
+match	id1/e1m2	6 steps, ends on e1m3 (intermission 0)
+match	id1/e1m3	6 steps, ends on e1m4 (intermission 0)
+match	id1/e1m4	6 steps, ends on e1m5 (intermission 0)
+match	id1/e1m5	8 steps, ends on e1m6 (intermission 0)
+match	id1/e1m6	7 steps, ends on e1m7 (intermission 0)
+match	id1/e1m7	5 steps, ends on start (intermission 0)
+match	id1/e1m8	5 steps, ends on e1m5 (intermission 0)
+match	id1/e2m1	10 steps, ends on e2m2 (intermission 0)
+match	id1/e2m2	6 steps, ends on e2m3 (intermission 0)
+match	id1/e2m3	7 steps, ends on e2m4 (intermission 0)
+match	id1/e2m4	7 steps, ends on e2m5 (intermission 0)
+match	id1/e2m5	5 steps, ends on e2m6 (intermission 0)
+match	id1/e2m6	7 steps, ends on start (intermission 0)
+match	id1/e2m7	5 steps, ends on e2m4 (intermission 0)
+match	id1/e3m1	8 steps, ends on e3m2 (intermission 0)
+match	id1/e3m2	6 steps, ends on e3m3 (intermission 0)
+match	id1/e3m3	5 steps, ends on e3m4 (intermission 0)
+match	id1/e3m4	7 steps, ends on e3m7 (intermission 0)
+match	id1/e3m5	7 steps, ends on e3m6 (intermission 0)
+match	id1/e3m6	7 steps, ends on start (intermission 0)
+match	id1/e3m7	7 steps, ends on e3m5 (intermission 0)
+match	id1/e4m1	7 steps, ends on e4m2 (intermission 0)
+match	id1/e4m2	8 steps, ends on e4m3 (intermission 0)
+match	id1/e4m3	6 steps, ends on e4m4 (intermission 0)
+match	id1/e4m4	8 steps, ends on e4m5 (intermission 0)
+match	id1/e4m5	7 steps, ends on e4m8 (intermission 0)
+match	id1/e4m6	7 steps, ends on e4m7 (intermission 0)
+match	id1/e4m7	14 steps, ends on start (intermission 0)
+match	id1/e4m8	7 steps, ends on e4m6 (intermission 0)
+match	id1/end	4 steps, ends on start (intermission 0)
+match	id1/start	2 steps, ends on e2m1 (intermission 0)
+match	hipnotic/hip1m1	8 steps, ends on hip1m2 (intermission 0)
+match	hipnotic/hip1m2	6 steps, ends on hip1m5 (intermission 0)
+match	hipnotic/hip1m3	6 steps, ends on hip1m4 (intermission 0)
+match	hipnotic/hip1m4	7 steps, ends on hip1m4 (intermission 2)
+match	hipnotic/hip1m5	10 steps, ends on hip1m3 (intermission 0)
+match	hipnotic/hip2m1	11 steps, ends on hip2m2 (intermission 0)
+match	hipnotic/hip2m2	8 steps, ends on hip2m3 (intermission 0)
+match	hipnotic/hip2m3	7 steps, ends on hip2m4 (intermission 0)
+match	hipnotic/hip2m4	9 steps, ends on hip2m5 (intermission 0)
+match	hipnotic/hip2m5	10 steps, ends on hip2m5 (intermission 2)
+match	hipnotic/hip2m6	9 steps, ends on hip2m2 (intermission 0)
+match	hipnotic/hip3m1	9 steps, ends on hip3m2 (intermission 0)
+match	hipnotic/hip3m2	8 steps, ends on hip3m3 (intermission 0)
+match	hipnotic/hip3m3	7 steps, ends on hip3m4 (intermission 0)
+match	hipnotic/hip3m4	9 steps, ends on hipend (intermission 0)
+match	hipnotic/hipdm1	3 steps, ends on hip3m4 (intermission 0)
+match	hipnotic/hipend	1 steps, ends on hipend (intermission 0)
+match	hipnotic/start	2 steps, ends on hip1m1 (intermission 0)
+match	rogue/ctf1	3 steps, ends on r1m1 (intermission 0)
+match	rogue/r1m1	7 steps, ends on r1m2 (intermission 0)
+match	rogue/r1m2	7 steps, ends on r1m3 (intermission 0)
+match	rogue/r1m3	9 steps, ends on r1m4 (intermission 0)
+match	rogue/r1m4	7 steps, ends on r1m5 (intermission 0)
+match	rogue/r1m5	10 steps, ends on r1m6 (intermission 0)
+match	rogue/r1m6	8 steps, ends on r1m7 (intermission 0)
+match	rogue/r1m7	8 steps, ends on r2m1 (intermission 0)
+match	rogue/r2m1	6 steps, ends on r2m2 (intermission 0)
+match	rogue/r2m2	5 steps, ends on r2m3 (intermission 0)
+match	rogue/r2m3	4 steps, ends on r2m4 (intermission 0)
+match	rogue/r2m4	8 steps, ends on r2m5 (intermission 0)
+match	rogue/r2m5	7 steps, ends on r2m6 (intermission 0)
+match	rogue/r2m6	8 steps, ends on r2m7 (intermission 0)
+match	rogue/r2m7	8 steps, ends on r2m8 (intermission 0)
+match	rogue/r2m8	1 steps, ends on r2m8 (intermission 0)
+match	rogue/start	2 steps, ends on r2m1 (intermission 0)
+All 73 campaign checkpoints match the C reference.
+T8.1: 94998 stereo sample frames over 512 host frames match byte for byte
+match	C save loaded and saved by Swift	3300 lines
+match	Swift save loaded and saved by C	byte for byte
+T8.2: saves pass between the engines unchanged.
+match	Swift client to C server	loopback 127.0.0.1:41897: signed on, chatted, changed level, left
+match	Swift client to C server	LAN 192.168.0.118:44913: signed on, chatted, changed level, left
+match	C client to Swift server	loopback 127.0.0.1:47654: signed on, chatted, changed level, left
+match	C client to Swift server	LAN 192.168.0.118:45963: signed on, chatted, changed level, left
+Swift and C peers play together over UDP in both directions.
+exit 0

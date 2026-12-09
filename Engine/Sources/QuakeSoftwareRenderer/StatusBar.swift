@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The status bar follows id Software's WinQuake sbar.c (Sbar_Init, Sbar_DrawPic, Sbar_DrawCharacter,
-// Sbar_DrawNum, Sbar_DrawInventory, Sbar_DrawFace, Sbar_Draw, Sbar_SoloScoreboard). WinQuake redraws it only
-// when something changed; the pixels it leaves are the same as drawing it every frame.
+// Sbar_DrawNum, Sbar_DrawInventory, Sbar_DrawFace, Sbar_Draw, Sbar_SoloScoreboard), with the mission packs'
+// changes (MED for *Hipnotic*, PGM for *Rogue*). WinQuake redraws it only when something changed; the pixels it
+// leaves are the same as drawing it every frame.
 import Foundation
 import QuakeAssets
 import QuakeClient
@@ -25,17 +26,30 @@ struct StatusBar {
     static let height = 24
     /// `GAME_DEATHMATCH`.
     static let deathmatch = 1
+    /// The pictures behind the numbers and icons, which a translucent bar shows see-through.
+    static let backgrounds: Set<String> = ["sbar", "ibar", "scorebar", "r_invbar1", "r_invbar2"]
 
     let pictures: PictureLibrary
     let hud: HUDState
     let lines: Int
+    /// The screen's size (`vid.width`, `vid.height`).
+    var screenWidth = ViewProjection.screenWidth
+    var screenHeight = ViewProjection.screenHeight
+    /// Draw `sbar`, `ibar` and `scorebar`; see `OverlayLayout.drawsBarBackgrounds`.
+    var drawsBackgrounds = true
 
-    private var top: Int { ViewProjection.screenHeight - Self.height }
+    var top: Int { screenHeight - Self.height }
+    /// Sbar_DrawPic's `(vid.width - 320) >> 1`: the bar is centred on a wide screen, except in deathmatch,
+    /// where it keeps to the left to leave room for the frag list.
+    var left: Int { hud.gameType == Self.deathmatch ? 0 : (screenWidth - 320) >> 1 }
 
     private func picture(_ name: String) -> IndexedImage? { pictures.wadPicture(name) }
 
     /// Sbar_Draw.
     func draw(into screen: inout IndexedFramebuffer) {
+        if lines > 0, screenWidth > 320, drawsBackgrounds, let backTile = pictures.wadPicture("backtile") {
+            screen.tile(backTile, x: 0, y: screenHeight - lines, width: screenWidth, height: lines)
+        }
         if lines > 24 {
             drawInventory(into: &screen)
             if hud.scores.count != 1 { drawFrags(into: &screen) }
@@ -47,39 +61,40 @@ struct StatusBar {
         } else if lines > 0 {
             drawMainBar(into: &screen)
         }
+        if screenWidth > 320, hud.gameType == Self.deathmatch { drawMiniDeathmatchOverlay(into: &screen) }
     }
 
     private func drawMainBar(into screen: inout IndexedFramebuffer) {
         drawPicture("sbar", x: 0, y: 0, into: &screen)
         let items = hud.items.rawValue
+        if hud.missionPack == .hipnotic {
+            // MED: the keys sit on the bar, so the inventory's items do not cover them.
+            if items & (1 << UInt32(InventoryBit.firstItem)) != 0 {
+                drawPicture("sb_key1", x: 209, y: 3, into: &screen)
+            }
+            if items & (1 << UInt32(InventoryBit.firstItem + 1)) != 0 {
+                drawPicture("sb_key2", x: 209, y: 12, into: &screen)
+            }
+        }
         if hud.items.contains(.invulnerability) {
             drawNumber(666, x: 24, digits: 3, alternate: true, into: &screen)
             drawPicture("disc", x: 0, y: 0, into: &screen)
         } else {
             let armor = hud.stats[.armor]
             drawNumber(armor, x: 24, digits: 3, alternate: armor <= 25, into: &screen)
-            for (level, name) in [(2, "sb_armor3"), (1, "sb_armor2"), (0, "sb_armor1")]
-            where items & InventoryBit.armor[level] != 0 {
-                drawPicture(name, x: 0, y: 0, into: &screen)
-                break
-            }
+            if let name = armorPicture { drawPicture(name, x: 0, y: 0, into: &screen) }
         }
         drawFace(into: &screen)
         let health = hud.stats[.health]
         drawNumber(health, x: 136, digits: 3, alternate: health <= 25, into: &screen)
-        let ammoPictures = [
-            (InventoryBit.shells, "sb_shells"), (InventoryBit.nails, "sb_nails"), (InventoryBit.rockets, "sb_rocket"),
-            (InventoryBit.cells, "sb_cells"),
-        ]
-        if let ammo = ammoPictures.first(where: { items & $0.0 != 0 }) {
-            drawPicture(ammo.1, x: 224, y: 0, into: &screen)
-        }
+        if let name = ammoPicture { drawPicture(name, x: 224, y: 0, into: &screen) }
         let ammo = hud.stats[.ammo]
         drawNumber(ammo, x: 248, digits: 3, alternate: ammo <= 10, into: &screen)
     }
 
     // Sbar_DrawFace: powerup faces first, then one of five pain levels, flinching after damage.
     private func drawFace(into screen: inout IndexedFramebuffer) {
+        if showsTeamBorder { return drawTeamBorder(into: &screen) }
         let items = hud.items
         if items.contains([.invisibility, .invulnerability]) {
             return drawPicture("face_inv2", x: 112, y: 0, into: &screen)
@@ -95,7 +110,7 @@ struct StatusBar {
 
     // Sbar_DrawInventory: weapons (flashing after pickup), ammo counts, items and sigils.
     private func drawInventory(into screen: inout IndexedFramebuffer) {
-        drawPicture("ibar", x: 0, y: -24, into: &screen)
+        drawPicture(inventoryBarPicture, x: 0, y: -24, into: &screen)
         let items = hud.items.rawValue
         let weaponNames = ["shotgun", "sshotgun", "nailgun", "snailgun", "rlaunch", "srlaunch", "lightng"]
         for (index, name) in weaponNames.enumerated() where items & (InventoryBit.shotgun << index) != 0 {
@@ -105,8 +120,12 @@ struct StatusBar {
             } else {
                 flash = flash % 5 + 2
             }
-            let prefix = flash == 0 ? "inv_" : flash == 1 ? "inv2_" : "inva\(flash - 1)_"
-            drawPicture(prefix + name, x: index * 24, y: -16, into: &screen)
+            drawPicture(Self.weaponPrefix(flash) + name, x: index * 24, y: -16, into: &screen)
+        }
+        switch hud.missionPack {
+        case .hipnotic: drawHipnoticWeapons(into: &screen)
+        case .rogue: drawRoguePoweredWeapon(into: &screen)
+        case nil: break
         }
         for index in 0..<4 {
             let count = String(
@@ -118,8 +137,17 @@ struct StatusBar {
         }
         let itemNames = ["sb_key1", "sb_key2", "sb_invis", "sb_invuln", "sb_suit", "sb_quad"]
         for (index, name) in itemNames.enumerated() where items & (1 << UInt32(InventoryBit.firstItem + index)) != 0 {
-            drawPicture(name, x: 192 + index * 16, y: -16, into: &screen)
+            // MED: *Hipnotic* draws its keys on the bar instead.
+            if hud.missionPack != .hipnotic || index > 1 {
+                drawPicture(name, x: 192 + index * 16, y: -16, into: &screen)
+            }
         }
+        if let (firstBit, names) = Self.packItems[hud.missionPack] {
+            for (index, name) in names.enumerated() where items & (1 << UInt32(firstBit + index)) != 0 {
+                drawPicture(name, x: 288 + index * 16, y: -16, into: &screen)
+            }
+        }
+        guard hud.missionPack != .rogue else { return }  // PGM: *Rogue*'s items take the sigils' place.
         for index in 0..<4 where items & (1 << UInt32(InventoryBit.firstSigil + index)) != 0 {
             drawPicture("sb_sigil\(index + 1)", x: 320 - 32 + index * 8, y: -16, into: &screen)
         }
@@ -130,7 +158,7 @@ struct StatusBar {
     }
 
     // Sbar_SoloScoreboard: kills, secrets, time and the level's name over the score bar.
-    private func drawSoloScoreboard(into screen: inout IndexedFramebuffer) {
+    func drawSoloScoreboard(into screen: inout IndexedFramebuffer) {
         let stats = hud.stats
         let monsters = String(
             format: "Monsters:%3i /%3i", Int32(truncatingIfNeeded: stats[.monsters]),
@@ -162,16 +190,16 @@ struct StatusBar {
     }
 
     func drawPicture(_ name: String, x: Int, y: Int, masked: Bool = false, into screen: inout IndexedFramebuffer) {
-        guard let image = picture(name) else { return }
+        guard drawsBackgrounds || !Self.backgrounds.contains(name), let image = picture(name) else { return }
         if masked {
-            screen.drawMaskedPicture(image, x: x, y: y + top)
+            screen.drawMaskedPicture(image, x: x + left, y: y + top)
         } else {
-            screen.drawPicture(image, x: x, y: y + top)
+            screen.drawPicture(image, x: x + left, y: y + top)
         }
     }
 
     func drawCharacter(_ character: UInt8, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
-        screen.drawCharacter(character, x: x + 4, y: y + top, sheet: pictures.characters)
+        screen.drawCharacter(character, x: x + left + 4, y: y + top, sheet: pictures.characters)
     }
 
     func drawString(_ text: String, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
@@ -179,6 +207,6 @@ struct StatusBar {
     }
 
     func drawString(_ text: [UInt8], x: Int, y: Int, into screen: inout IndexedFramebuffer) {
-        screen.drawString(text, x: x, y: y + top, sheet: pictures.characters)
+        screen.drawString(text, x: x + left, y: y + top, sheet: pictures.characters)
     }
 }

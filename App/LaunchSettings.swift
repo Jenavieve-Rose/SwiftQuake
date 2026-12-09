@@ -32,7 +32,10 @@ final class LaunchSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        folder = defaults.string(forKey: Keys.folder).map { URL(filePath: $0, directoryHint: .isDirectory) }
+        // An empty path is no choice at all, so the launcher asks for the folder.
+        folder = defaults.string(forKey: Keys.folder).flatMap {
+            $0.isEmpty ? nil : URL(filePath: $0, directoryHint: .isDirectory)
+        }
         game = defaults.string(forKey: Keys.game) ?? "id1"
         renderer = defaults.string(forKey: Keys.renderer).flatMap(GameDisplay.Backend.init(rawValue:)) ?? .software
         startsFullScreen = defaults.bool(forKey: Keys.fullScreen)

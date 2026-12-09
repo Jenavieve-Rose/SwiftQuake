@@ -53,7 +53,7 @@ struct EdgeStepper {
 /// The span rasterizer's per-triangle state: gradients, steps and the span packages it fills.
 struct AliasRasterizer {
     /// Spans for the tallest triangle, plus the end marker (`DPS_MAXSPANS`).
-    static let packageCapacity = ViewProjection.screenHeight + 2
+    static let packageCapacity = ScreenGeometry.maximumHeight + 2
     static let endMarker: Int32 = -999_999
 
     var packages = [AliasSpanPackage](repeating: AliasSpanPackage(), count: packageCapacity)
@@ -62,6 +62,8 @@ struct AliasRasterizer {
     var stepper = EdgeStepper()
     var spanCount: Int32 = 0
     var countExtraStep: Int32 = 0
+    /// `screenwidth`: bytes from one row of the framebuffer to the next.
+    var rowWidth = ViewProjection.screenWidth
 
     /// D_DrawNonSubdiv for one triangle: cull back faces by winding, fix the seam, then rasterize.
     mutating func drawSpans(
@@ -72,6 +74,7 @@ struct AliasRasterizer {
         let across: Int32 = (first.x &- second.x) &* (first.y &- third.y)
         let denominator = downward &- across
         guard denominator < 0 else { return }
+        rowWidth = framebuffer.width
         points = [first, second, third]
         if !facesFront {
             for index in 0..<3 where points[index].flags.contains(.onSeam) {

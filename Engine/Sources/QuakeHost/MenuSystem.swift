@@ -16,11 +16,14 @@ public struct MenuContext: Sendable {
     public var saves: SaveDirectory?
     /// `con_forcedup`: no level is shown, so the console fills the screen and takes typing.
     public var isConsoleForcedUp = false
+    /// Which video menu Options opens: the software renderer's modes or the Metal renderer's settings.
+    public var videoMenu = VideoMenuKind.software
 
     public init(
         isConnected: Bool = false, isServerActive: Bool = false, canSave: Bool = false, saves: SaveDirectory? = nil,
-        isConsoleForcedUp: Bool = false
+        isConsoleForcedUp: Bool = false, videoMenu: VideoMenuKind = .software
     ) {
+        self.videoMenu = videoMenu
         self.isConnected = isConnected
         self.isConsoleForcedUp = isConsoleForcedUp
         self.isServerActive = isServerActive
@@ -32,7 +35,7 @@ public struct MenuContext: Sendable {
 /// The menu state (`m_state` and each menu's cursor) and what a key does to it.
 struct MenuSystem: Sendable {
     enum Page: Sendable, Equatable {
-        case main, singlePlayer, load, save, multiplayer, options, keys, help, quit
+        case main, singlePlayer, load, save, multiplayer, options, keys, help, quit, video
         /// "Are you sure you want to start a new game?", WinQuake's `SCR_ModalMessage`.
         case confirmNewGame
     }
@@ -49,6 +52,10 @@ struct MenuSystem: Sendable {
     var optionsCursor = 0
     var keysCursor = 0
     var helpPage = 0
+    /// `vid_line`, or the Metal page's line.
+    var videoCursor = 0
+    var videoTest: VideoTest?
+    var videoMenuKind = VideoMenuKind.software
     /// Waiting for the key to bind to the keys menu's line.
     var isGrabbingKey = false
     var slotTitles: [String?] = []
@@ -73,6 +80,10 @@ struct MenuSystem: Sendable {
         playsEnterSound = true
         if page == .load || page == .save { scanSaves(context) }
         if page == .help { helpPage = 0 }
+        if page == .video {
+            if context.videoMenu != videoMenuKind { videoCursor = 0 }
+            videoMenuKind = context.videoMenu
+        }
     }
 
     /// M_Keydown.
@@ -86,6 +97,7 @@ struct MenuSystem: Sendable {
         case .options: pressOptions(key, context: context, interpreter: &interpreter, effects: &effects)
         case .keys: pressKeys(key, context: context, interpreter: &interpreter, effects: &effects)
         case .help: pressHelp(key, context: context)
+        case .video: pressVideo(key, context: context, interpreter: &interpreter, effects: &effects)
         case .quit: pressQuit(key, effects: &effects)
         case .confirmNewGame:
             if key.number == UInt8(ascii: "y") || key.number == UInt8(ascii: "Y") {

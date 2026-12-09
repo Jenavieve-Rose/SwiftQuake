@@ -1,0 +1,20 @@
+SwiftQuake
+==========
+
+SwiftQuake is a Swift port of id Software's WinQuake 1.09 for Apple Silicon Macs.
+
+Quake's engine source code is copyright (C) 1996-1997 id Software, Inc., released under the GNU General
+Public License, version 2. SwiftQuake is a derived work and is distributed under the GNU General Public
+License, version 2 or (at your option) any later version. The licence text is in the file COPYING, which
+comes with the source and with the app.
+
+The complete source code, including the build scripts, is at:
+
+    https://github.com/Jenavieve-Rose/SwiftQuake
+
+SwiftQuake includes none of Quake's game data (the pak files, maps, models, sounds or music). To play, you
+need your own copy of Quake; the app reads its id1 folder (and the mission pack folders, if you have them)
+and never changes them.
+
+Quake is a registered trademark of id Software LLC. SwiftQuake is not affiliated with or endorsed by
+id Software, Bethesda or ZeniMax.

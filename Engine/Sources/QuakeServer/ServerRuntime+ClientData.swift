@@ -101,7 +101,14 @@ extension ServerRuntime {
         for ammunition in [fields.currentAmmo, fields.shells, fields.nails, fields.rockets, fields.cells] {
             byte(entities[entity, ammunition])
         }
-        byte(entities[entity, fields.weapon])  // `standard_quake`: the weapon's item bit.
+        let weapon = entities[entity, fields.weapon]
+        if missionPack == nil {
+            byte(weapon)  // `standard_quake`: the weapon's item bit.
+        } else if let bit = (0..<32).first(where: { weapon.truncatedToInt32 & (1 << $0) != 0 }) {
+            // The packs' weapons sit above bit 7, so the bit's number is sent instead. With no weapon bit set,
+            // WinQuake writes nothing here at all.
+            message.write(UInt8(bit))
+        }
     }
 
     /// The items word: the item bits, with the episode runes from `serverflags` in the top

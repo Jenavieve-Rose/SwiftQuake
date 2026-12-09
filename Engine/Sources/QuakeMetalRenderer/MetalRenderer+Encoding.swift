@@ -110,18 +110,15 @@ extension MetalRenderer {
     }
 
     /// SCR_UpdateScreen's 2D layer, drawn by the software overlay over two backgrounds: where both drawings
-    /// agree the layer drew that pixel, elsewhere it left the view showing (256).
+    /// agree the layer drew that pixel, elsewhere it left the view showing (256). A translucent bar is drawn
+    /// twice more without its backgrounds; pixels only the backgrounds drew are marked see-through (512 + index).
+    /// The modern HUD's ammunition strips are see-through the same way, as vkQuake draws them at scr_sbaralpha.
     func composeLayer(_ frame: RenderFrame, view: FrameView, arena: UploadArena) throws(MetalRendererError)
         -> ScreenLayer
     {
-        let lines = view.projection.statusBarLineCount
-        var dark = IndexedFramebuffer(width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
-        var light = dark
-        light.pixels = [UInt8](repeating: 255, count: light.pixels.count)
-        var second = overlay
-        overlay.draw(frame.hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &dark)
-        second.draw(frame.hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &light)
-        let layer = zip(dark.pixels, light.pixels).map { $0 == $1 ? UInt16($0) : 256 }
+        let lines = ViewProjection.statusBarLines(
+            viewSize: settings.viewSize, intermission: frame.hud.intermission != nil)
+        let layer = drawLayer(frame.hud, lines: lines, viewRect: view.projection.rect)
         let rect = view.projection.rect
         let scale = view.renderScale
         let contents =
@@ -132,13 +129,80 @@ extension MetalRenderer {
             viewRect: SIMD4(
                 Int32((Float(rect.x) * scale.x).rounded()), Int32((Float(rect.y) * scale.y).rounded()),
                 Int32((Float(rect.width) * scale.x).rounded()), Int32((Float(rect.height) * scale.y).rounded())),
-            renderSize: SIMD4(
-                Int32(Float(ViewProjection.screenWidth) * scale.x), Int32(Float(ViewProjection.screenHeight) * scale.y),
-                Int32(ViewProjection.screenWidth), Int32(ViewProjection.screenHeight)),
+            renderSize: canvasSize(scale: scale),
             warp: SIMD4(
                 warps ? 1 : 0, Int32(TurbulenceTables.phase(time: frame.hud.time)), Int32(rect.width),
                 Int32(rect.height)))
         return ScreenLayer(overlayOffset: try arena.append(layer), uniformsOffset: try arena.append(uniforms))
+    }
+
+    /// Render width and height, then the 2D layer's width and height.
+    func canvasSize(scale: SIMD2<Float>) -> SIMD4<Int32> {
+        SIMD4(
+            Int32(Float(canvas.width) * scale.x), Int32(Float(canvas.height) * scale.y), Int32(canvas.width),
+            Int32(canvas.height))
+    }
+
+    /// The 2D layer in compose values: an index the layer drew, 256 for none, 512 plus an index for a
+    /// see-through background.
+    func drawLayer(_ hud: HUDState, lines: Int, viewRect: PixelRect?) -> [UInt16] {
+        var layout = OverlayLayout()
+        layout.hudStyle = display.hudStyle
+        layout.centresMenusVertically = display.fillsWindow
+        layout.viewRect = viewRect
+        layout.crosshair = settings.crosshair
+        overlay.layout = layout
+        var dark = IndexedFramebuffer(width: canvas.width, height: canvas.height)
+        var light = dark
+        light.pixels = [UInt8](repeating: 255, count: light.pixels.count)
+        var second = overlay
+        var bare = overlay
+        bare.layout.drawsBarBackgrounds = false
+        overlay.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &dark)
+        second.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &light)
+        guard display.hudStyle != .classic, hud.intermission == nil else {
+            return Self.composeValues(dark: dark.pixels, light: light.pixels)
+        }
+        var bareDark = IndexedFramebuffer(width: canvas.width, height: canvas.height)
+        var bareLight = bareDark
+        bareLight.pixels = light.pixels
+        var bareSecond = bare
+        bare.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &bareDark)
+        bareSecond.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &bareLight)
+        return Self.composeValues(
+            dark: dark.pixels, light: light.pixels, bareDark: bareDark.pixels, bareLight: bareLight.pixels)
+    }
+
+    /// The layer drawn over black and over white: where the two agree the layer drew that index, elsewhere
+    /// nothing (256). With the bare pair (drawn without bar backgrounds), an index only the full pair has is a
+    /// see-through background (512 plus the index). Nonisolated and closure-free: a closure made in this
+    /// main-actor class checks its executor on every call, which cost more than the software span drawer
+    /// once per pixel (Phase 10's Instruments run).
+    nonisolated static func composeValues(
+        dark: [UInt8], light: [UInt8], bareDark: [UInt8]? = nil, bareLight: [UInt8]? = nil
+    ) -> [UInt16] {
+        var values = [UInt16](repeating: 256, count: dark.count)
+        values.withUnsafeMutableBufferPointer { values in
+            dark.withUnsafeBufferPointer { dark in
+                light.withUnsafeBufferPointer { light in
+                    guard let bareDark, let bareLight else {
+                        for index in 0..<dark.count where dark[index] == light[index] {
+                            values[index] = UInt16(dark[index])
+                        }
+                        return
+                    }
+                    bareDark.withUnsafeBufferPointer { bareDark in
+                        bareLight.withUnsafeBufferPointer { bareLight in
+                            for index in 0..<dark.count where dark[index] == light[index] {
+                                let see = bareDark[index] == bareLight[index] ? 0 : 512
+                                values[index] = UInt16(see) + UInt16(dark[index])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return values
     }
 
     /// The compose pass: the 2D layer over the (warped) view, into the screen of indices.
@@ -181,9 +245,12 @@ extension MetalRenderer {
                 height: min(image.height, texture.height - max(image.y, 0))))
         encoder.setRenderPipelineState(pipelines.present)
         encoder.setFragmentTexture(targets.screen, index: 0)
+        encoder.setFragmentTexture(targets.veil, index: 1)
         encoder.setFragmentBuffer(arena.buffer, offset: paletteOffset, index: 0)
         var rect = SIMD4(Float(image.x), Float(image.y), Float(image.width), Float(image.height))
         encoder.setFragmentBytes(&rect, length: MemoryLayout<SIMD4<Float>>.size, index: 1)
+        var alpha = min(max(display.statusBarAlpha, 0), 1)
+        encoder.setFragmentBytes(&alpha, length: MemoryLayout<Float>.size, index: 2)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         target.present(with: commandBuffer)

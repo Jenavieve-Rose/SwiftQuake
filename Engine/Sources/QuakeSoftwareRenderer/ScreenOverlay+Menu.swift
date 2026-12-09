@@ -6,7 +6,10 @@ import QuakeClient
 
 extension ScreenOverlay {
     /// M_Draw: the menu goes over everything else, last.
+    /// Menus are laid out on 320 by 200 and centred across a wider screen (`(vid.width - 320) >> 1`).
     mutating func drawMenu(_ menu: [MenuDrawing], into framebuffer: inout IndexedFramebuffer) {
+        let dx = (framebuffer.width - 320) >> 1
+        let dy = layout.centresMenusVertically ? (framebuffer.height - 200) >> 1 : 0
         for step in menu {
             switch step {
             case .fadeScreen:
@@ -16,15 +19,17 @@ extension ScreenOverlay {
                     framebuffer.drawConsoleBackground(background, lines: framebuffer.height)
                 }
             case .picture(let path, let x, let y):
-                if let picture = pictures.picture(at: path) { framebuffer.drawPicture(picture, x: x, y: y) }
+                if let picture = pictures.picture(at: path) { framebuffer.drawPicture(picture, x: x + dx, y: y + dy) }
             case .centredPicture(let path, let y):
                 if let picture = pictures.picture(at: path) {
-                    framebuffer.drawPicture(picture, x: (320 - picture.width) / 2, y: y)
+                    framebuffer.drawPicture(picture, x: (320 - picture.width) / 2 + dx, y: y + dy)
                 }
             case .maskedPicture(let path, let x, let y):
-                if let picture = pictures.picture(at: path) { framebuffer.drawMaskedPicture(picture, x: x, y: y) }
+                if let picture = pictures.picture(at: path) {
+                    framebuffer.drawMaskedPicture(picture, x: x + dx, y: y + dy)
+                }
             case .character(let character, let x, let y):
-                framebuffer.drawCharacter(character, x: x, y: y, sheet: pictures.characters)
+                framebuffer.drawCharacter(character, x: x + dx, y: y + dy, sheet: pictures.characters)
             }
         }
     }

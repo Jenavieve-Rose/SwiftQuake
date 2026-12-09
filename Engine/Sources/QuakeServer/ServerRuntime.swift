@@ -60,6 +60,8 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var currentPlayer = EntityID(1)
     /// Entities the first player touched this level, in order, when `recordsPlayerTouches` is set.
     var recordsPlayerTouches = false
+    /// `hipnotic` or `rogue`: changes how the active weapon is sent and what `give` does.
+    var missionPack: MissionPack?
     var playerTouches: [EntityID] = []
 
     init(levelBuiltins: LevelBuiltins, map: BSPMap, levelName: String, program: QuakeProgram, maxClients: Int)

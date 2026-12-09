@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+The 2021 re-release's mission-pack progs send message 52 (svc_achievement, a string) when a secret is found.
+1.09 stops with "Illegible server message"; the reference reads the string and ignores it, as SwiftQuake and
+Quakespasm do, so the campaign checkpoints can compare the packs past their first secret.
+--- a/cl_parse.c
++++ b/cl_parse.c
+@@ -955,0 +956,4 @@
++		case 52:	// svc_achievement
++			MSG_ReadString ();
++			break;
++

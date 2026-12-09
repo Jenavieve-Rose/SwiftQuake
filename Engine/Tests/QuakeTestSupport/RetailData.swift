@@ -27,6 +27,38 @@ public enum RetailData {
         directory?.appending(path: name)
     }
 
+    /// The mission packs' `pak0.pak` as released (the 2021 re-release's copies), pinned like id1's.
+    public static let missionPackDigests = [
+        "hipnotic": "5963cc2ab77504de8f2d49df313791fc7155fb2c954589c271d4e172708c7363",
+        "rogue": "19309481ebc14cd027cd747798e7d80931d6e02a84370fd2b042b20f9ec67da7",
+    ]
+
+    /// Whether the mission pack's folder sits beside `id1` with its released `pak0.pak`.
+    public static func hasMissionPack(_ game: String) -> Bool {
+        guard let directory, let expected = missionPackDigests[game] else { return false }
+        let url = directory.deletingLastPathComponent().appending(path: "\(game)/pak0.pak")
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return false }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == expected
+    }
+
+    /// The campaign checkpoints pinned from the C reference (`Reference/verify_campaign.py --pin`): each level's
+    /// game, map and table, in the fixture's order.
+    public static func campaignCheckpoints() throws -> [(game: String, map: String, table: String)] {
+        let url = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../QuakeHostTests/Fixtures/campaign-v1.tsv").standardizedFileURL
+        let text = try String(contentsOf: url, encoding: .isoLatin1)
+        var levels: [(game: String, map: String, table: String)] = []
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.hasPrefix("== ") {
+                let names = line.dropFirst(3).split(separator: " ")
+                levels.append((String(names[0]), String(names[1]), ""))
+            } else if !line.isEmpty, !line.hasPrefix("#"), !levels.isEmpty {
+                levels[levels.count - 1].table += line + "\n"
+            }
+        }
+        return levels
+    }
+
     /// Whether a pack file in the located data matches the retail release byte for byte.
     public static func hasExpectedDigest(_ name: String) throws -> Bool {
         guard let directory else { return false }

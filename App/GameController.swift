@@ -23,6 +23,13 @@ final class GameController {
     private let music: MusicPlayer
     private let gamepad = ControllerInput()
     private var lastTimestamp: CFTimeInterval?
+    /// The software video mode last applied, so a new `vid_mode` is seen once.
+    private var appliedVideoMode: Int?
+    /// The `vid_fullscreen` value last written from the window, so a change from the menu stands out.
+    private var writtenFullScreen: String?
+    private var writtenDrawable: (Int, Int) = (0, 0)
+    /// What the window should do next: set by the video menu, carried out by the view.
+    var windowRequest: WindowRequest?
     /// Called when the player quits from the game's menu or console.
     var onQuit: () -> Void = {}
 
@@ -41,8 +48,9 @@ final class GameController {
         session = try GameSession(assets: assets)
         session.saveDirectory = SaveDirectory(profile: profile)
         display = try GameDisplay(assets: assets, backend: GameDisplay.Backend(rawValue: choice.renderer) ?? .software)
-        // The software renderer keeps WinQuake's 320 by 200; the Metal renderer draws one pixel per window pixel.
+        // The software renderer draws the chosen video mode; the Metal renderer's resolution is `r_resolution`.
         display.metal.resolution = .native
+        session.videoMenu = display.backend == .software ? .software : .metal
         audio = GameAudio(assets: assets)
         music = MusicPlayer(files: files)
         let launchArguments = choice.game == "id1" ? [] : ["-game", choice.game]
@@ -61,7 +69,7 @@ final class GameController {
     // MARK: Frames
 
     /// One display refresh: a host frame when the clock allows it, then the picture and the sound.
-    func tick(timestamp: CFTimeInterval, target: LayerPresentationTarget) {
+    func tick(timestamp: CFTimeInterval, target: LayerPresentationTarget, isFullScreen: Bool) {
         let elapsed = lastTimestamp.map { min(timestamp - $0, 0.25) } ?? 0
         lastTimestamp = timestamp
         for event in gamepad.poll() { session.enqueue(.key(event)) }
@@ -71,6 +79,7 @@ final class GameController {
             return
         }
         applySettings(to: target)
+        applyVideo(to: target, isFullScreen: isFullScreen)
         draw(on: target)
         updateSound(frameTime: frame?.duration ?? elapsed)
     }
@@ -111,8 +120,75 @@ final class GameController {
         var settings = display.settings
         settings.viewSize = min(max(number("viewsize", 100), 30), 120)
         settings.notifyTime = Double(number("con_notifytime", 3))
+        settings.crosshair =
+            number("crosshair", 0) != 0
+            ? CrosshairPlacement(x: number("cl_crossx", 0), y: number("cl_crossy", 0)) : nil
         if settings != display.settings { display.settings = settings }
-        target.scaling = display.backend == .software ? .integer : .aspectCorrect
+    }
+
+    /// The video menu's settings: the software renderer's mode and how it is scaled, or the Metal renderer's
+    /// display options; and `vid_fullscreen` kept in step with the window both ways.
+    private func applyVideo(to target: LayerPresentationTarget, isFullScreen: Bool) {
+        let layout = target.layout
+        if (layout.drawableWidth, layout.drawableHeight) != writtenDrawable {
+            writtenDrawable = (layout.drawableWidth, layout.drawableHeight)
+            session.setVariable(named: "vid_width", to: String(layout.drawableWidth))
+            session.setVariable(named: "vid_height", to: String(layout.drawableHeight))
+        }
+        let windowState = isFullScreen ? "1" : "0"
+        let asked = session.host.interpreter.variables.value(named: "vid_fullscreen") ?? "0"
+        if let written = writtenFullScreen, QuakeNumber.value(of: asked) != QuakeNumber.value(of: written) {
+            windowRequest = .fullScreen(QuakeNumber.value(of: asked) != 0)
+            writtenFullScreen = asked
+        } else if writtenFullScreen != windowState {
+            writtenFullScreen = windowState
+            session.setVariable(named: "vid_fullscreen", to: windowState)
+        }
+        switch display.backend {
+        case .software: applySoftwareMode(to: target)
+        case .metal: applyMetalDisplay(to: target)
+        }
+    }
+
+    // VID_SetMode: the screen takes the mode's size, shown 4:3 as on WinQuake's monitors (or in whole
+    // multiples with `vid_integerscale 1`). A mode picked in the menu also sizes the window or fills the screen;
+    // the first one, at launch, leaves the window as the launcher set it.
+    private func applySoftwareMode(to target: LayerPresentationTarget) {
+        let mode = VideoMode.current(
+            modeVariable: number("vid_mode", -1),
+            defaultVariable: number(
+                "_vid_default_mode_win", Float(VideoMode.defaultMode)))
+        target.scaling = number("vid_integerscale", 0) != 0 ? .integer : .aspectCorrect
+        guard mode != appliedVideoMode else { return }
+        let isFirst = appliedVideoMode == nil
+        appliedVideoMode = mode
+        let video = VideoMode.all[mode]
+        let screen = ScreenGeometry(width: video.width, height: video.height)
+        display.software.screen = screen
+        target.screen = screen
+        guard !isFirst else { return }
+        if video.isFullScreen {
+            windowRequest = .fullScreen(true)
+        } else {
+            // WinQuake stretched its 320-wide windowed mode by two.
+            let stretch = video.width <= 320 ? 2 : 1
+            windowRequest = .windowed(width: video.width * stretch, height: video.height * stretch)
+        }
+    }
+
+    private func applyMetalDisplay(to target: LayerPresentationTarget) {
+        var options = DisplayOptions()
+        options.fillsWindow = number("vid_fill", 0) != 0
+        options.hudStyle = HUDStyle(rawValue: Int(number("scr_hudstyle", 0))) ?? .classic
+        options.hudScale = max(0, Int(number("scr_hudscale", 0)))
+        options.statusBarAlpha = number("scr_sbaralpha", 0.75)
+        if options != display.metal.display { display.metal.display = options }
+        let rows = Int(number("r_resolution", 0))
+        let resolution: RenderResolution =
+            rows == MetalResolutionChoice.classic ? .classic : rows <= 0 ? .native : .lines(rows)
+        if resolution != display.metal.resolution { display.metal.resolution = resolution }
+        target.scaling = options.fillsWindow ? .fill : .aspectCorrect
+        target.screen = .classic
     }
 
     private func number(_ name: String, _ fallback: Float) -> Float {
@@ -160,4 +236,10 @@ final class GameController {
         output.pause()
         onQuit()
     }
+}
+
+/// A window change the video menu asked for.
+enum WindowRequest: Equatable {
+    case fullScreen(Bool)
+    case windowed(width: Int, height: Int)
 }

@@ -82,6 +82,11 @@ struct HostScreen: Sendable {
         return ""
     }
 
+    /// The video menu's timed test: commands to run once it ends.
+    mutating func updateTimers(realTime: Double) -> [String] {
+        menu.updateVideoTest(realTime: realTime)
+    }
+
     /// M_Draw's enter sound, once per opening.
     mutating func takeSounds() -> [String] {
         if destination == .menu, menu.playsEnterSound {

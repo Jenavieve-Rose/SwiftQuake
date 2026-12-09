@@ -17,12 +17,21 @@ public enum RenderStage: String, Sendable, CaseIterable {
     case screen
 }
 
-/// WinQuake's software renderer: draws a `RenderFrame` into a 320 by 200 indexed framebuffer.
+/// WinQuake's software renderer: draws a `RenderFrame` into an indexed framebuffer, 320 by 200 unless another
+/// video mode is chosen.
 ///
 /// The renderer keeps state between frames as the C one does: frame counters, per-map stamps, the surface
 /// cache and the sky. Feed it frames in order; a new level resets the per-map state.
 public final class SoftwareRenderer {
     public var settings = RendererSettings()
+    /// The video mode (`vid`): the framebuffer and every per-row table follow it, as VID_SetMode's
+    /// D_InitCaches and R_ViewChanged do. The surface cache starts again at the new size.
+    public var screen = ScreenGeometry.classic {
+        didSet {
+            guard screen != oldValue else { return }
+            allocateScreen()
+        }
+    }
     /// The screen the last frame left: 3D view, status bar, console and menus.
     public internal(set) var framebuffer: IndexedFramebuffer
     /// A copy of the view the underwater warp reads from (`r_warpbuffer`), kept to avoid reallocating.
@@ -76,7 +85,7 @@ public final class SoftwareRenderer {
     var currentRowFloat: Float = 0
 
     var sky = SkyLayer()
-    var surfaceCache = SurfaceCache()
+    var surfaceCache: SurfaceCache
     var turbulence = TurbulenceTables()
     var aliasState = AliasDrawState()
     var spriteClip = SpriteClipBuffers()
@@ -93,6 +102,7 @@ public final class SoftwareRenderer {
         screenOverlay = ScreenOverlay(pictures: try PictureLibrary(assets: assets))
         framebuffer = IndexedFramebuffer(width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
         warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
+        surfaceCache = SurfaceCache(byteBudget: ScreenGeometry.classic.surfaceCacheBytes)
         projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false)
         view = ViewOrientation(camera: Camera(), screenEdges: projection.screenEdges)
         edges = Array(repeating: ScanEdge(), count: ScanLimits.edgeCapacity + EdgeNode.firstEmitted)
@@ -100,6 +110,16 @@ public final class SoftwareRenderer {
         spans = Array(repeating: Span(u: 0, v: 0, count: 0, next: nil), count: ScanLimits.spanCapacity)
         newEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
         removeEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
+    }
+
+    private func allocateScreen() {
+        framebuffer = IndexedFramebuffer(width: screen.width, height: screen.height)
+        warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
+        newEdges = Array(repeating: nil, count: screen.height + 1)
+        removeEdges = Array(repeating: nil, count: screen.height + 1)
+        surfaceCache = SurfaceCache(byteBudget: screen.surfaceCacheBytes)
+        screenOverlay.state.console.resize(toScreenWidth: screen.width)
+        projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false, screen: screen)
     }
 }
 
@@ -118,6 +138,20 @@ public struct RendererSettings: Sendable, Equatable {
     public var ambientLight = 0
     /// `con_notifytime`: seconds a console line stays at the top of the view.
     public var notifyTime: Double = 3
+    /// `crosshair`, `cl_crossx` and `cl_crossy`: WinQuake's '+' at the centre of the view, nudged by the offset.
+    /// Off by default.
+    public var crosshair: CrosshairPlacement?
 
     public init() {}
+}
+
+/// Where V_RenderView draws the crosshair: `cl_crossx` and `cl_crossy` from the view's centre.
+public struct CrosshairPlacement: Sendable, Equatable {
+    public var x: Float
+    public var y: Float
+
+    public init(x: Float = 0, y: Float = 0) {
+        self.x = x
+        self.y = y
+    }
 }

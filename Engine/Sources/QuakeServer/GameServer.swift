@@ -21,12 +21,13 @@ public struct GameServer: Sendable {
     ///   - consoleVariables: the host's console variables; `skill`, `deathmatch`, `coop` and the
     ///     `sv_` variables are read from here, and `consoleVariables` gives back their new values.
     ///   - maximumClients: `svs.maxclients`, 1 to 16; a level change keeps the previous level's.
+    ///   - missionPack: `hipnotic` or `rogue` when that pack is the game.
     ///   - previous: the level being left, whose clients stay connected and whose `serverflags`
     ///     carry over. `nil` for a new game, which clears the flags as `map` does.
     public init(
         level name: String, map: BSPMap, program: QuakeProgram, resources: (any LevelResourceProvider)?,
         consoleVariables: [String: String], random: QuakeRandomGenerator, maximumClients: Int = 1,
-        previous: GameServer? = nil
+        previous: GameServer? = nil, missionPack: MissionPack? = nil
     ) throws(VirtualMachineError) {
         let maxClients = previous?.runtime.maxClients ?? min(max(maximumClients, 1), ServerRuntime.maximumClientLimit)
         var variables = consoleVariables
@@ -49,11 +50,28 @@ public struct GameServer: Sendable {
         machine = level.machine
         runtime = host
         runtime.serverFlags = spawner.settings.serverFlags
+        runtime.missionPack = missionPack
         runtime.skill = Int(skill)
         if let previous { runtime.clients = previous.runtime.clients }
         try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
             try server.start()
         }
+    }
+
+    /// SV_SpawnServer up to the end of ED_LoadFromFile: the level as its spawn functions leave it, run through
+    /// the server's builtins so that spawn functions may also play sounds, drop to the floor or look for
+    /// clients, as the mission packs' do. For the reference spawn trace.
+    public static func spawnLevel(
+        named name: String, map: BSPMap, program: QuakeProgram, resources: (any LevelResourceProvider)?,
+        recordsTrace: Bool
+    ) throws(VirtualMachineError) -> SpawnedLevel {
+        var spawner = LevelSpawner(program: program, resources: resources)
+        spawner.recordsTrace = recordsTrace
+        return try spawner.spawn(
+            entities: map.entities, submodelBounds: map.submodels.map(\.cullingBounds), named: name
+        ) { builtins throws(VirtualMachineError) in
+            try Self.makeRuntime(builtins, map: map, levelName: name, program: program, maxClients: 1)
+        }.level
     }
 
     private static func makeRuntime(

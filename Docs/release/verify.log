@@ -1,0 +1,1486 @@
+
+==> Lint (swift-format --strict)
+
+==> Xcode project matches project.yml
+
+==> Engine package build (debug, arm64)
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 878]
+[Finalizing plan]
+[164 / 284] SwiftQuakeEngine_QuakeHostTests
+[178 / 284] QuakeFoundation
+[188 / 342]
+[197 / 342]
+[200 / 342]
+[207 / 342]
+[211 / 342]
+[216 / 342]
+[218 / 342]
+[219 / 342]
+[222 / 342]
+[223 / 342]
+[224 / 342]
+[236 / 342] QuakeFoundation
+[245 / 345]
+[246 / 346] QuakeFoundation
+[246 / 346] QuakeTestSupport
+[258 / 384]
+[260 / 399] QuakeAssets
+[269 / 399] QuakeCommands
+[281 / 399] QuakeCommands
+[283 / 399] QuakeAssets
+[296 / 401]
+[303 / 401] QuakeAssets
+[305 / 401] QuakeVM
+[318 / 435]
+[333 / 435] QuakeNetworking
+[338 / 435]
+[357 / 435] QuakeTestSupport
+[362 / 436] QuakeNetworking
+[367 / 436]
+[383 / 451] QuakeServer
+[390 / 451] QuakeServer
+[393 / 451]
+[407 / 451] QuakeClient
+[408 / 451] QuakeClient
+[416 / 453] QuakeClient
+[418 / 453] QuakeClient
+[434 / 486]
+[442 / 486] QuakeHost
+[446 / 486] QuakeHost-product
+[461 / 486] QuakeSoftwareRenderer
+[468 / 487] QuakeSoftwareRenderer
+[470 / 509]
+[473 / 509] QuakeSoftwareRenderer
+[476 / 509]
+[477 / 509]
+[493 / 509] QuakeMetalRenderer
+[502 / 510] QuakeMetalRenderer
+[504 / 510] QuakeMetalRenderer
+[514 / 519] quaketool-product
+[515 / 519] quaketool-product
+[517 / 519] quaketool-product
+Build complete! (11.53 sec)
+
+==> Engine package build (release, arm64)
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 878]
+[Creating build graph]
+[143 / 242] SwiftQuakeEngine_QuakeSoftwareRendererTests
+[149 / 242] QuakeFoundation
+[163 / 289]
+[169 / 289]
+[172 / 289]
+[179 / 289]
+[183 / 289]
+[188 / 289]
+[190 / 289]
+[191 / 289]
+[194 / 289]
+[195 / 289]
+[196 / 289]
+[197 / 289] QuakeFoundation
+[208 / 293] QuakeNetworking
+[221 / 307]
+[224 / 307]
+[226 / 307] QuakeCommands
+[233 / 307] QuakeTestSupport
+[240 / 307] QuakeNetworking
+[247 / 307] QuakeAssets
+[256 / 309] QuakeVM
+[261 / 315]
+[262 / 315]
+[263 / 315]
+[264 / 315] QuakeVM
+[272 / 316] QuakeServer
+[274 / 317] QuakeClient
+[282 / 318] QuakeSoftwareRenderer
+[285 / 322]
+[286 / 322]
+[287 / 322] QuakeServer
+[295 / 323] QuakeHost
+[297 / 324] QuakeHost
+[304 / 324] QuakeSoftwareRenderer
+[312 / 325] QuakeMetalRenderer
+[317 / 333]
+[318 / 333]
+[319 / 333]
+[321 / 333] QuakeMetalRenderer
+[329 / 334] quaketool-product
+[331 / 335] quaketool-product
+[333 / 335] quaketool-product
+[334 / 335] quaketool-product
+Build complete! (26.89 sec)
+
+==> App build (Debug, arm64)
+
+==> App build (Release, arm64)
+
+==> Engine package tests
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 1204]
+[Planning deferred tasks]
+[182 / 303] QuakeTestSupportTests-product
+[197 / 404] QuakeSoftwareRendererTests-product
+[207 / 404] QuakeNetworkingTests-product
+[232 / 404] QuakeTestSupportTests-product
+[252 / 404] QuakeVMTests-product
+[267 / 404] QuakeVMTests-product
+[278 / 404] QuakeSoftwareRendererTests-product
+[281 / 404] QuakeServerTests-product
+[286 / 404] QuakeServerTests-product
+[291 / 404] QuakeMetalRendererTests-product
+[295 / 404] QuakeMetalRendererTests-product
+[300 / 404] QuakeMetalRendererTests-product
+[304 / 404] QuakeHostTests-product
+[308 / 404] QuakeVMTests-product
+[317 / 404] QuakeHostTests-product
+[320 / 404] QuakeNetworkingTests-product
+[324 / 404] QuakeMetalRendererTests-product
+[331 / 404] QuakeCommandsTests-product
+[337 / 404] QuakeClientTests-product
+[340 / 404] QuakeMetalRendererTests-product
+[343 / 404] QuakeClientTests-product
+[350 / 404] QuakeAssetsTests-product
+[358 / 404] QuakeMetalRendererTests-product
+[366 / 404]
+[382 / 404] QuakeAssetsTests-product
+[392 / 404] QuakeAssetsTests-product
+[400 / 404] QuakeHostTests-product
+Build complete! (4.81 sec)
+Test Suite 'All tests' started at 2026-12-08 23:13:18.414.
+Test Suite 'All tests' passed at 2026-12-08 23:13:18.415.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:18.570.
+Test Suite 'All tests' passed at 2026-12-08 23:13:18.571.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:18.764.
+Test Suite 'All tests' passed at 2026-12-08 23:13:18.764.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:18.933.
+Test Suite 'All tests' passed at 2026-12-08 23:13:18.934.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.091.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.092.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.302.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.303.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.486.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.487.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.633.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.634.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.789.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.790.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:19.979.
+Test Suite 'All tests' passed at 2026-12-08 23:13:19.980.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-12-08 23:13:20.143.
+Test Suite 'All tests' passed at 2026-12-08 23:13:20.144.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "QuakeC program loading" started.
+􀟈  Suite "Builtin dispatch" started.
+􀟈  Suite "Level spawning" started.
+􀟈  Suite "Interpreter faults" started.
+􀟈  Suite "Interpreter" started.
+􀟈  Suite "Entity store" started.
+􀟈  Test "Bad statements name the statements section and the record" started.
+􀟈  Test "Header faults name the header" started.
+􀟈  Suite "Vector field parsing" started.
+􀟈  Test "A model that was never precached fails, naming the spawn function" started.
+􀟈  Suite "Virtual machine builtins" started.
+􀟈  Test "Retail progs.dat facts" started.
+􀟈  Test "A generated program decodes into typed records" started.
+􀟈  Test "makestatic writes the entity to the sign-on message and frees it" started.
+􀟈  Test "Entities filtered by skill, without a class or without a spawn function are freed" started.
+􀟈  Test "Retail start map spawn" started.
+􀟈  Test "Map keys become typed fields with ED_ParseEdict's renames and escapes" started.
+􀟈  Test "Recursion deeper than the call stack overflows" started.
+􀟈  Test "Saved locals beyond the local stack overflow" started.
+􀟈  Test "A slot past the table is a bad builtin number" started.
+􀟈  Test "The world sets up precaches and light styles in the order C does" started.
+􀟈  Test "Calling the null function is a fault" started.
+􀟈  Test "Without a server, world and server builtins are reported unavailable" started.
+􀟈  Test "QuakeC's error builtin ends the run with its message" started.
+􀟈  Test "Taking a world field's address fails once the level is active" started.
+􀟈  Test "Bad definitions, functions and strings name their section" started.
+􀟈  Test "A loop that never ends stops after the statement budget" started.
+􀟈  Test "The enum names slots 0 through 78 with WinQuake's unassigned slots marked" started.
+􀟈  Test "Loads from a missing entity or field are rejected" started.
+􀟈  Test "Invalid entity numbers are rejected" started.
+􀟈  Test "After a fault the machine runs again from a clean stack" started.
+􀟈  Test "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test "The world and client slots exist from the start and are never handed out" started.
+􀟈  Test "The scenarios use all 66 opcodes" started.
+􀟈  Test "Stores through a bad pointer are rejected" started.
+􀟈  Test "Freeing resets the fields clients see and stamps the time" started.
+􀟈  Test "Typed fields read back what was written" started.
+􀟈  Test "Jumps test the raw word, so a float -0.0 is true" started.
+􀟈  Test "A freed edict is reused at once in the first two seconds, otherwise after half a second" started.
+􀟈  Test "Allocation stops at 600 edicts" started.
+􀟈  Test "A builtin's caller resumes after it, with the call stack empty when done" started.
+􀟈  Test "Each scenario leaves the expected words" started.
+􀟈  Test "Three numbers read as written" started.
+􀟈  Test case passing 2 arguments depth → 29, fits → true to "Recursion deeper than the call stack overflows" started.
+􀟈  Test "A short vector reads the previous vector's leftovers, as WinQuake's stack buffer does" started.
+􀟈  Test case passing 2 arguments depth → 30, fits → false to "Recursion deeper than the call stack overflows" started.
+􀟈  Test "break stops the program" started.
+􀟈  Test "spawn, remove, find and nextent keep WinQuake's edict order" started.
+􀟈  Test "changeyaw turns by at most yaw_speed, the short way round" started.
+􀟈  Test "Vector math" started.
+􀟈  Test "Rounding builtins" started.
+􀟈  Test "ftos and vtos format as WinQuake's sprintf calls do" started.
+􀟈  Test "traceon and traceoff set the tracing flag" started.
+􀟈  Test "random follows the shared seeded generator" started.
+􀟈  Test "makevectors sets the three direction globals" started.
+􀟈  Test case passing 1 argument slot → 1 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 3 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 4 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 5 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 6 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 7 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 8 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 9 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument pointer → 0 to "Stores through a bad pointer are rejected" started.
+􀟈  Test case passing 1 argument slot → 10 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 2 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 11 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument pointer → 1000000 to "Stores through a bad pointer are rejected" started.
+􀟈  Test case passing 1 argument slot → 12 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 13 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument pointer → 195 to "Stores through a bad pointer are rejected" started.
+􀟈  Test case passing 1 argument slot → 14 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 15 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 16 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 17 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → multiplyFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 18 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 19 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → divideFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 20 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → addFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 21 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → subtractFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 22 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 23 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 24 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEqualFloats to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 25 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → lessOrEqual to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 26 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 27 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → greaterOrEqual to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 28 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 29 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → less to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 30 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → greater to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 31 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → and to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 32 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 33 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → or to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 34 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → bitwiseAnd to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 35 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 36 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → bitwiseOr to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 37 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → and with zero to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 38 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 39 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → dotProduct to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 40 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → multiplyFloatByVector to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 41 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → multiplyVectorByFloat to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 42 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 43 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → addVectors to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 44 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → subtractVectors to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 45 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalVectors to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 46 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEqualVectors to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 47 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalStrings abc abc to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 48 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 49 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalStrings abc abd to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 50 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEqualStrings abc abd to "Each scenario leaves the expected words" started.
+􁁛  Test "Header faults name the header" passed after 0.042 seconds.
+􀟈  Test case passing 1 argument slot → 51 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalEntities to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 52 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEqualEntities to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 53 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 54 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → equalFunctions to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 55 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEqualFunctions to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 56 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 57 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notFloat [0] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 58 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notFloat [1073741824] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 59 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notVector [0, 0, 0] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 60 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 61 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notVector [0, 0, 1065353216] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 62 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notString [0] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 63 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEntity [0] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 64 to "Each assigned slot reaches the provider as its own case" started.
+􁁛  Test "Bad statements name the statements section and the record" passed after 0.053 seconds.
+􀟈  Test case passing 1 argument slot → 65 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notEntity [1] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 66 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notFunction [0] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 67 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → notFunction [5] to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 68 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeFloat to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 69 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeVector to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 70 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 71 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeString to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 72 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeEntity to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 73 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeField to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 74 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeFunction to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 75 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument slot → 76 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerFloat then loadFloat to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 77 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerVector then loadVector to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument slot → 78 to "Each assigned slot reaches the provider as its own case" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerString then loadString to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerEntity then loadEntity to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerField then loadField to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → storeThroughPointerFunction then loadFunction to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → loop with if and goto to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → recursive factorial to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → state to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call0 copies 0 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call1 copies 1 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call2 copies 2 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call3 copies 3 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call4 copies 4 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call5 copies 5 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call6 copies 6 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call7 copies 7 parameters to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → vector parameter to "Each scenario leaves the expected words" started.
+􀟈  Test case passing 1 argument scenario → call8 copies 8 parameters to "Each scenario leaves the expected words" started.
+􁁛  Test "A generated program decodes into typed records" passed after 0.069 seconds.
+􁁛  Test "Calling the null function is a fault" passed after 0.070 seconds.
+􀟈  Test case passing 3 arguments builtin → .roundToInteger, value → 2.5, expected → 3.0 to "Rounding builtins" started.
+􁁛  Test "A model that was never precached fails, naming the spawn function" passed after 0.070 seconds.
+􀟈  Test case passing 3 arguments builtin → .roundToInteger, value → -2.5, expected → -3.0 to "Rounding builtins" started.
+􀟈  Test case passing 3 arguments builtin → .roundToInteger, value → 0.4, expected → 0.0 to "Rounding builtins" started.
+􀟈  Test case passing 3 arguments builtin → .floor, value → -1.5, expected → -2.0 to "Rounding builtins" started.
+􀟈  Test case passing 3 arguments builtin → .ceiling, value → 1.2, expected → 2.0 to "Rounding builtins" started.
+􁁛  Test "makestatic writes the entity to the sign-on message and frees it" passed after 0.073 seconds.
+􀟈  Test case passing 3 arguments builtin → .absoluteValue, value → -3.0, expected → 3.0 to "Rounding builtins" started.
+􁁛  Test "Map keys become typed fields with ED_ParseEdict's renames and escapes" passed after 0.073 seconds.
+􁁛  Test "Entities filtered by skill, without a class or without a spawn function are freed" passed after 0.073 seconds.
+􁁛  Test "Recursion deeper than the call stack overflows" with 2 test cases passed after 0.073 seconds.
+􁁛  Test "The enum names slots 0 through 78 with WinQuake's unassigned slots marked" passed after 0.073 seconds.
+􁁛  Test "QuakeC's error builtin ends the run with its message" passed after 0.073 seconds.
+􁁛  Test "Taking a world field's address fails once the level is active" passed after 0.073 seconds.
+􁁛  Test "The world and client slots exist from the start and are never handed out" passed after 0.073 seconds.
+􁁛  Test "Bad definitions, functions and strings name their section" passed after 0.073 seconds.
+􁁛  Test "Invalid entity numbers are rejected" passed after 0.073 seconds.
+􁁛  Test "The world sets up precaches and light styles in the order C does" passed after 0.073 seconds.
+􁁛  Test "Loads from a missing entity or field are rejected" passed after 0.073 seconds.
+􁁛  Test "Typed fields read back what was written" passed after 0.073 seconds.
+􁁛  Test "Saved locals beyond the local stack overflow" passed after 0.073 seconds.
+􁁛  Test "Freeing resets the fields clients see and stamps the time" passed after 0.073 seconds.
+􁁛  Test "Jumps test the raw word, so a float -0.0 is true" passed after 0.073 seconds.
+􁁛  Test "A slot past the table is a bad builtin number" passed after 0.073 seconds.
+􁁛  Test "Stores through a bad pointer are rejected" with 3 test cases passed after 0.073 seconds.
+􁁛  Test "A freed edict is reused at once in the first two seconds, otherwise after half a second" passed after 0.073 seconds.
+􁁛  Test "A builtin's caller resumes after it, with the call stack empty when done" passed after 0.073 seconds.
+􁁛  Test "Without a server, world and server builtins are reported unavailable" passed after 0.073 seconds.
+􁁛  Test "The scenarios use all 66 opcodes" passed after 0.073 seconds.
+􁁛  Test "Three numbers read as written" passed after 0.073 seconds.
+􁁛  Test "A loop that never ends stops after the statement budget" passed after 0.073 seconds.
+􁁛  Test "After a fault the machine runs again from a clean stack" passed after 0.073 seconds.
+􁁛  Test "Each scenario leaves the expected words" with 63 test cases passed after 0.073 seconds.
+􁁛  Test "Allocation stops at 600 edicts" passed after 0.073 seconds.
+􁁛  Test "A short vector reads the previous vector's leftovers, as WinQuake's stack buffer does" passed after 0.072 seconds.
+􁁛  Test "break stops the program" passed after 0.072 seconds.
+􁁛  Test "spawn, remove, find and nextent keep WinQuake's edict order" passed after 0.072 seconds.
+􁁛  Test "Vector math" passed after 0.072 seconds.
+􁁛  Test "traceon and traceoff set the tracing flag" passed after 0.072 seconds.
+􁁛  Suite "Interpreter faults" passed after 0.074 seconds.
+􁁛  Suite "Entity store" passed after 0.074 seconds.
+􁁛  Suite "Vector field parsing" passed after 0.073 seconds.
+􁁛  Suite "Interpreter" passed after 0.074 seconds.
+􁁛  Test "ftos and vtos format as WinQuake's sprintf calls do" passed after 0.072 seconds.
+􁁛  Test "changeyaw turns by at most yaw_speed, the short way round" passed after 0.073 seconds.
+􁁛  Test "Each assigned slot reaches the provider as its own case" with 78 test cases passed after 0.074 seconds.
+􁁛  Suite "Builtin dispatch" passed after 0.074 seconds.
+􁁛  Test "random follows the shared seeded generator" passed after 0.073 seconds.
+􁁛  Test "makevectors sets the three direction globals" passed after 0.073 seconds.
+􁁛  Test "Rounding builtins" with 6 test cases passed after 0.073 seconds.
+􁁛  Suite "Virtual machine builtins" passed after 0.075 seconds.
+􁁛  Test "Retail progs.dat facts" passed after 0.130 seconds.
+􁁛  Suite "QuakeC program loading" passed after 0.130 seconds.
+􁁛  Test "Retail start map spawn" passed after 0.305 seconds.
+􁁛  Suite "Level spawning" passed after 0.305 seconds.
+􁁛  Test run with 45 tests in 8 suites passed after 0.305 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Retail data discovery" started.
+􀟈  Test "Missing and unknown pack files are never reported as retail" started.
+􀟈  Test "A pack with the right name but different bytes is rejected" started.
+􀟈  Test "The configured or project data is found, and its packs are the retail release" started.
+􀟈  Test "Without SWIFTQUAKE_DATA, Game Files/id1 is found in an enclosing folder" started.
+􀟈  Test "SWIFTQUAKE_DATA wins over the project search, and a wrong value finds nothing" started.
+􀟈  Test case passing 1 argument name → "pak0.pak" to "A pack with the right name but different bytes is rejected" started.
+􀟈  Test case passing 1 argument name → "PAK1.PAK" to "A pack with the right name but different bytes is rejected" started.
+􁁛  Test "Missing and unknown pack files are never reported as retail" passed after 0.001 seconds.
+􁁛  Test "SWIFTQUAKE_DATA wins over the project search, and a wrong value finds nothing" passed after 0.001 seconds.
+􁁛  Test "A pack with the right name but different bytes is rejected" with 2 test cases passed after 0.001 seconds.
+􁁛  Test "Without SWIFTQUAKE_DATA, Game Files/id1 is found in an enclosing folder" passed after 0.001 seconds.
+􁁛  Test "The configured or project data is found, and its packs are the retail release" passed after 0.020 seconds.
+􁁛  Suite "Retail data discovery" passed after 0.020 seconds.
+􁁛  Test run with 5 tests in 1 suite passed after 0.020 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Surface cache" started.
+􀟈  Suite "Generated room" started.
+􀟈  Test "Replacing a surface does not count its bytes twice" started.
+􀟈  Suite "Depth and mask rules" started.
+􀟈  Test "Storing past the budget evicts the least recently used surfaces" started.
+􀟈  Suite "Video modes with retail data" started.
+􀟈  Suite "Integer scaling" started.
+􀟈  Suite "Retail demo checkpoints" started.
+􀟈  Test "The room fixture matches WinQuake in all 64,000 indices" started.
+􀟈  Test "A new level releases every cached surface of the old one" started.
+􀟈  Suite "Presentation" started.
+􀟈  Test "crosshair 1 draws WinQuake's '+' with its corner at the view's centre, moved by cl_crossx and cl_crossy" started.
+􀟈  Suite "Mission-pack status bar" started.
+􀟈  Test "The largest whole multiple of 320 by 200 that fits, centred, every pixel the same square" started.
+􀟈  Suite "Video modes" started.
+􀟈  Test "Back at 320 by 200 after another mode, the screen matches WinQuake's again" started.
+􀟈  Test "Screens at frames 32, 128 and 256 match WinQuake's" started.
+􀟈  Test "A window smaller than the screen falls back to the aspect-correct fit" started.
+􀟈  Test "A 256-pixel ramp drawn with Draw_Pic matches ramp.idx and the palette loads as ramp.pal" started.
+􀟈  Test "Every fullscreen mode draws demo1 with the status bar centred and the same as at 320 by 200" started.
+􀟈  Test "Sprites skip index 255 and draw over equal depth but not nearer depth" started.
+􀟈  Test "A window exactly three times the screen is filled" started.
+􀟈  Test "Particles draw over equal depth but not nearer depth" started.
+􀟈  Test "Alias skins draw index 255 as an opaque colour" started.
+􀟈  Test "Alias triangles draw over equal depth and not over nearer depth" started.
+􀟈  Test case passing 1 argument demo → "demo3" to "Screens at frames 32, 128 and 256 match WinQuake's" started.
+􀟈  Test case passing 1 argument demo → "demo2" to "Screens at frames 32, 128 and 256 match WinQuake's" started.
+􀟈  Test case passing 1 argument scale → 1.0 to "The largest whole multiple of 320 by 200 that fits, centred, every pixel the same square" started.
+􀟈  Test case passing 1 argument demo → "demo1" to "Screens at frames 32, 128 and 256 match WinQuake's" started.
+􀟈  Test "Resizing scales the image with the window and the backing scale" started.
+􀟈  Test case passing 1 argument scale → 2.0 to "The largest whole multiple of 320 by 200 that fits, centred, every pixel the same square" started.
+􀟈  Test "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" started.
+􀟈  Test "Rogue: the lava nailgun in hand swaps the inventory bar, the weapon, the armour and the ammunition" started.
+􀟈  Test "The GPU shows every screen pixel in its palette colour, as a block of the layout's pitch" started.
+􀟈  Test "Rogue: in team games 4 to 6 the face gives way to the team colours" started.
+􀟈  Test "The modern HUD shows the packs' weapons and items" started.
+􀟈  Test "Hipnotic: the laser cannon, Mjolnir, the proximity gun and the keys on the main bar" started.
+􀟈  Test "The surface cache grows by three bytes for every pixel past 320 by 200" started.
+􀟈  Test "Every mode is shown 4:3, so vid.aspect is its height over width times 4/3" started.
+􀟈  Test "Con_CheckResize keeps the newest lines' text that still fits" started.
+􀟈  Test "The menu's mode list is WinQuake's three windowed modes and twelve fullscreen modes" started.
+􀟈  Test "Hor+: 90 degrees across 4:3 widens to about 106 across 16:9 and stays 90 at 4:3" started.
+􁁛  Test "A window smaller than the screen falls back to the aspect-correct fit" passed after 0.001 seconds.
+􁁛  Test "Replacing a surface does not count its bytes twice" passed after 0.001 seconds.
+􁁛  Test "The largest whole multiple of 320 by 200 that fits, centred, every pixel the same square" with 2 test cases passed after 0.001 seconds.
+􀟈  Test case passing 1 argument scale → 1.0 to "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" started.
+􀟈  Test case passing 1 argument scale → 1.5 to "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" started.
+􀟈  Test case passing 1 argument scale → 2.0 to "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" started.
+􀟈  Test case passing 3 arguments width → 400.0, height → 300.0, scale → 1.0 to "The GPU shows every screen pixel in its palette colour, as a block of the layout's pitch" started.
+􀟈  Test case passing 3 arguments width → 333.0, height → 260.0, scale → 3.0 to "The GPU shows every screen pixel in its palette colour, as a block of the layout's pitch" started.
+􀟈  Test case passing 3 arguments width → 500.0, height → 250.0, scale → 2.0 to "The GPU shows every screen pixel in its palette colour, as a block of the layout's pitch" started.
+􁁛  Test "A window exactly three times the screen is filled" passed after 0.026 seconds.
+􀟈  Test case passing 1 argument scale → 3.0 to "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" started.
+􁁛  Test "Storing past the budget evicts the least recently used surfaces" passed after 0.027 seconds.
+􁁛  Test "Resizing scales the image with the window and the backing scale" passed after 0.026 seconds.
+􁁛  Test "A 256-pixel ramp drawn with Draw_Pic matches ramp.idx and the palette loads as ramp.pal" passed after 0.027 seconds.
+􁁛  Test "The image is the largest centred 4:3 rectangle, pixels 1.2 times taller than wide" with 4 test cases passed after 0.026 seconds.
+􁁛  Test "Alias triangles draw over equal depth and not over nearer depth" passed after 0.027 seconds.
+􁁛  Test "Alias skins draw index 255 as an opaque colour" passed after 0.027 seconds.
+􁁛  Test "Particles draw over equal depth but not nearer depth" passed after 0.027 seconds.
+􁁛  Test "The surface cache grows by three bytes for every pixel past 320 by 200" passed after 0.026 seconds.
+􁁛  Test "Every mode is shown 4:3, so vid.aspect is its height over width times 4/3" passed after 0.026 seconds.
+􁁛  Test "Con_CheckResize keeps the newest lines' text that still fits" passed after 0.026 seconds.
+􁁛  Test "The menu's mode list is WinQuake's three windowed modes and twelve fullscreen modes" passed after 0.026 seconds.
+􁁛  Test "Hor+: 90 degrees across 4:3 widens to about 106 across 16:9 and stays 90 at 4:3" passed after 0.026 seconds.
+􁁛  Suite "Integer scaling" passed after 0.027 seconds.
+􁁛  Suite "Video modes" passed after 0.027 seconds.
+􁁛  Test "Sprites skip index 255 and draw over equal depth but not nearer depth" passed after 0.057 seconds.
+􁁛  Suite "Depth and mask rules" passed after 0.057 seconds.
+􁁛  Test "A new level releases every cached surface of the old one" passed after 0.106 seconds.
+􁁛  Suite "Surface cache" passed after 0.107 seconds.
+􁁛  Test "The room fixture matches WinQuake in all 64,000 indices" passed after 0.198 seconds.
+􁁛  Suite "Generated room" passed after 0.199 seconds.
+􁁛  Test "The GPU shows every screen pixel in its palette colour, as a block of the layout's pitch" with 3 test cases passed after 0.353 seconds.
+􁁛  Suite "Presentation" passed after 0.354 seconds.
+􁁛  Test "Rogue: in team games 4 to 6 the face gives way to the team colours" passed after 2.332 seconds.
+􁁛  Test "Rogue: the lava nailgun in hand swaps the inventory bar, the weapon, the armour and the ammunition" passed after 2.353 seconds.
+􁁛  Test "Back at 320 by 200 after another mode, the screen matches WinQuake's again" passed after 2.484 seconds.
+􁁛  Test "Hipnotic: the laser cannon, Mjolnir, the proximity gun and the keys on the main bar" passed after 2.648 seconds.
+􁁛  Test "The modern HUD shows the packs' weapons and items" passed after 3.814 seconds.
+􁁛  Suite "Mission-pack status bar" passed after 3.816 seconds.
+􁁛  Test "Screens at frames 32, 128 and 256 match WinQuake's" with 3 test cases passed after 3.940 seconds.
+􁁛  Suite "Retail demo checkpoints" passed after 3.940 seconds.
+􁁛  Test "crosshair 1 draws WinQuake's '+' with its corner at the view's centre, moved by cl_crossx and cl_crossy" passed after 4.456 seconds.
+􁁛  Test "Every fullscreen mode draws demo1 with the status bar centred and the same as at 320 by 200" passed after 44.587 seconds.
+􁁛  Suite "Video modes with retail data" passed after 44.588 seconds.
+􁁛  Test run with 28 tests in 9 suites passed after 44.588 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Touch removal" started.
+􀟈  Suite "Game server" started.
+􀟈  Suite "World builtins" started.
+􀟈  Test "A trigger that kills the next one in the walk: the walk goes on and skips it" started.
+􀟈  Suite "Hull traces" started.
+􀟈  Test "A truncated, unknown or disconnecting message drops the client" started.
+􀟈  Suite "Pushers" started.
+􀟈  Test "e1m1 spawns and a client signs on" started.
+􀟈  Test "walkmove steps a grounded monster and refuses one in the air" started.
+􀟈  Test "checkclient finds a visible living player and ignores a dead one" started.
+􀟈  Test "A free push carries the door and both riders" started.
+􀟈  Test "aim bends the pitch toward a target near the line and keeps a clear miss" started.
+􀟈  Test "movetogoal closes on the goal at most the distance given" started.
+􀟈  Test case passing 1 argument index → 2 to "A truncated, unknown or disconnecting message drops the client" started.
+􀟈  Test "Hull selection follows the box width" started.
+􀟈  Test case passing 1 argument index → 0 to "A truncated, unknown or disconnecting message drops the client" started.
+􀟈  Test case passing 1 argument index → 1 to "A truncated, unknown or disconnecting message drops the client" started.
+􀟈  Test "droptofloor lands on the floor below and fails in solid" started.
+􀟈  Test "A blocked push restores the door, its clock and every rider" started.
+􀟈  Test case passing 1 argument index → 3 to "A truncated, unknown or disconnecting message drops the client" started.
+􀟈  Test "A box hull is solid inside and open outside" started.
+􀟈  Test "Point contents tell open space from solid" started.
+􀟈  Test "Point-hull traces match the C reference bit for bit" started.
+􁁛  Test "Hull selection follows the box width" passed after 0.041 seconds.
+􁁛  Test "A box hull is solid inside and open outside" passed after 0.041 seconds.
+􁁛  Test "Point contents tell open space from solid" passed after 0.041 seconds.
+􁁛  Test "Point-hull traces match the C reference bit for bit" passed after 0.041 seconds.
+􁁛  Suite "Hull traces" passed after 0.041 seconds.
+􁁛  Test "aim bends the pitch toward a target near the line and keeps a clear miss" passed after 0.930 seconds.
+􁁛  Test "movetogoal closes on the goal at most the distance given" passed after 0.936 seconds.
+􁁛  Test "A blocked push restores the door, its clock and every rider" passed after 0.950 seconds.
+􁁛  Test "droptofloor lands on the floor below and fails in solid" passed after 0.953 seconds.
+􁁛  Test "e1m1 spawns and a client signs on" passed after 0.993 seconds.
+􁁛  Test "A trigger that kills the next one in the walk: the walk goes on and skips it" passed after 1.005 seconds.
+􁁛  Suite "Touch removal" passed after 1.005 seconds.
+􁁛  Test "walkmove steps a grounded monster and refuses one in the air" passed after 1.016 seconds.
+􁁛  Test "A free push carries the door and both riders" passed after 1.027 seconds.
+􁁛  Suite "Pushers" passed after 1.027 seconds.
+􁁛  Test "checkclient finds a visible living player and ignores a dead one" passed after 1.029 seconds.
+􁁛  Suite "World builtins" passed after 1.029 seconds.
+􁁛  Test "A truncated, unknown or disconnecting message drops the client" with 4 test cases passed after 1.070 seconds.
+􁁛  Suite "Game server" passed after 1.070 seconds.
+􁁛  Test run with 14 tests in 5 suites passed after 1.070 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Datagram sessions" started.
+􀟈  Suite "Datagram codec" started.
+􀟈  Suite "Loopback channel" started.
+􀟈  Suite "Reliable channel" started.
+􀟈  Test "The seven packet fixtures encode and decode byte for byte (T9.1)" started.
+􀟈  Test "Unreliable payloads are protocol 15 fields" started.
+􀟈  Test "Malformed packets are refused" started.
+􀟈  Test "Every control message survives a round trip" started.
+􀟈  Test "Closing frees the ports for a new server (clean shutdown)" started.
+􀟈  Test "A full queue rejects reliable messages and drops datagrams" started.
+􀟈  Test "Messages arrive in order at the far end only" started.
+􀟈  Test "Host names resolve to IPv4 with an optional port" started.
+􀟈  Test "A client joins on a port of its own and both ends exchange messages" started.
+􀟈  Test "A pending connection is accepted once" started.
+􀟈  Test "A reliable sender waits until the far end reads" started.
+􀟈  Test "The server answers info, player and rule requests" started.
+􀟈  Test "A full server refuses, and a repeated request is answered with the same port" started.
+􀟈  Test case passing 1 argument message → .serverInfoRequest(game: "QUAKE", version: 3) to "Every control message survives a round trip" started.
+􀟈  Test "Nobody listening: three tries, then No Response" started.
+􀟈  Test "A silent connection closes after net_messagetimeout" started.
+􀟈  Test "Fragments follow Datagram_SendMessage: 1,024 bytes each, the last marked" started.
+􀟈  Test "Loss, duplication and reordering recover in order (T9.2)" started.
+􀟈  Test "Sequences wrap past 2³² - 1 on every path (T9.3)" started.
+􀟈  Test "Messages of the wrong size are refused" started.
+􀟈  Test "A clean link fragments and reassembles each message in order" started.
+􀟈  Test "Stale and duplicate acknowledgements are ignored" started.
+􀟈  Test case passing 1 argument network → QuakeNetworking.SimulatedNetwork to "A client joins on a port of its own and both ends exchange messages" started.
+􀟈  Test case passing 1 argument message → .playerInfoRequest(player: 2) to "Every control message survives a round trip" started.
+􀟈  Test "A fragment is sent again after a second without its acknowledgement" started.
+􁁛  Test "Unreliable payloads are protocol 15 fields" passed after 0.001 seconds.
+􀟈  Test case passing 1 argument network → UDPTransport() to "A client joins on a port of its own and both ends exchange messages" started.
+􀟈  Test case passing 1 argument length → 1025 to "Fragments follow Datagram_SendMessage: 1,024 bytes each, the last marked" started.
+􀟈  Test case passing 1 argument message → .ruleInfoRequest(previous: "sv_gravity") to "Every control message survives a round trip" started.
+􀟈  Test case passing 1 argument faults → (30, 0, 0) to "Loss, duplication and reordering recover in order (T9.2)" started.
+􀟈  Test case passing 1 argument length → 1024 to "Fragments follow Datagram_SendMessage: 1,024 bytes each, the last marked" started.
+􀟈  Test case passing 1 argument faults → (0, 40, 0) to "Loss, duplication and reordering recover in order (T9.2)" started.
+􀟈  Test case passing 1 argument length → 3000 to "Fragments follow Datagram_SendMessage: 1,024 bytes each, the last marked" started.
+􀟈  Test case passing 1 argument faults → (0, 0, 50) to "Loss, duplication and reordering recover in order (T9.2)" started.
+􀟈  Test case passing 1 argument faults → (25, 25, 25) to "Loss, duplication and reordering recover in order (T9.2)" started.
+􀟈  Test case passing 1 argument message → .serverInfo(QuakeNetworking.ServerDescription(address: "192.168.1.4:26000", hostName: "UNNAMED", levelName: "e1m1", playerCount: 1, maximumPlayers: 4, protocolVersion: 3)) to "Every control message survives a round trip" started.
+􀟈  Test case passing 1 argument firstSequence → 4294967295 to "Sequences wrap past 2³² - 1 on every path (T9.3)" started.
+􀟈  Test case passing 1 argument firstSequence → 4294967292 to "Sequences wrap past 2³² - 1 on every path (T9.3)" started.
+􁁛  Test "Malformed packets are refused" passed after 0.001 seconds.
+􁁛  Test "A full queue rejects reliable messages and drops datagrams" passed after 0.001 seconds.
+􁁛  Test "A reliable sender waits until the far end reads" passed after 0.001 seconds.
+􁁛  Test "A pending connection is accepted once" passed after 0.001 seconds.
+􁁛  Test "Messages arrive in order at the far end only" passed after 0.001 seconds.
+􁁛  Test "Nobody listening: three tries, then No Response" passed after 0.001 seconds.
+􀟈  Test case passing 1 argument message → .playerInfo(QuakeNetworking.PlayerDescription(number: 0, name: "player", colors: 79, frags: -1, connectedTime: 30, address: "10.0.0.2:52000")) to "Every control message survives a round trip" started.
+􀟈  Test case passing 1 argument message → .ruleInfo(name: "sv_maxspeed", value: "320") to "Every control message survives a round trip" started.
+􁁛  Test "Fragments follow Datagram_SendMessage: 1,024 bytes each, the last marked" with 3 test cases passed after 0.001 seconds.
+􀟈  Test case passing 1 argument message → .ruleInfoEnd to "Every control message survives a round trip" started.
+􁁛  Test "A full server refuses, and a repeated request is answered with the same port" passed after 0.001 seconds.
+􁁛  Test "The server answers info, player and rule requests" passed after 0.001 seconds.
+􁁛  Test "A silent connection closes after net_messagetimeout" passed after 0.001 seconds.
+􁁛  Test "Messages of the wrong size are refused" passed after 0.001 seconds.
+􁁛  Test "Stale and duplicate acknowledgements are ignored" passed after 0.001 seconds.
+􁁛  Test "A fragment is sent again after a second without its acknowledgement" passed after 0.001 seconds.
+􁁛  Test "Every control message survives a round trip" with 7 test cases passed after 0.001 seconds.
+􁁛  Suite "Loopback channel" passed after 0.001 seconds.
+􁁛  Test "A clean link fragments and reassembles each message in order" passed after 0.002 seconds.
+􁁛  Test "Host names resolve to IPv4 with an optional port" passed after 0.002 seconds.
+􁁛  Test "Sequences wrap past 2³² - 1 on every path (T9.3)" with 2 test cases passed after 0.002 seconds.
+􁁛  Test "Loss, duplication and reordering recover in order (T9.2)" with 4 test cases passed after 0.002 seconds.
+􁁛  Suite "Reliable channel" passed after 0.003 seconds.
+􁁛  Test "The seven packet fixtures encode and decode byte for byte (T9.1)" passed after 0.003 seconds.
+􁁛  Suite "Datagram codec" passed after 0.003 seconds.
+􁁛  Test "Closing frees the ports for a new server (clean shutdown)" passed after 0.005 seconds.
+􁁛  Test "A client joins on a port of its own and both ends exchange messages" with 2 test cases passed after 0.027 seconds.
+􁁛  Suite "Datagram sessions" passed after 0.028 seconds.
+􁁛  Test run with 22 tests in 4 suites passed after 0.028 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Live renderer switch" started.
+􀟈  Suite "Metal display options" started.
+􀟈  Suite "Calibration room" started.
+􀟈  Suite "Metal frame lifetimes" started.
+􀟈  Suite "Metal against software" started.
+􀟈  Suite "Campaign checkpoints in both renderers" started.
+􀟈  Test "Filling the window scales the HUD as vkQuake does, about 0.0026 of the height; 4:3 keeps WinQuake's" started.
+􀟈  Test "T7.6: switch renderers during live e1m1, pause, resume, and capture a replayable frame" started.
+􀟈  Suite "Metal presentation and layouts" started.
+􀟈  Test "T7.1: silhouettes and object IDs match the ray cast" started.
+􀟈  Test "Every HUD style draws demo1 filling a 16:9 window" started.
+􀟈  Test "Resolutions: the 2D layer's own pixels, native, or a number of rows at the image's shape" started.
+􀟈  Test "T7.2: depth samples are within 0.00001 of the expected depth" started.
+􀟈  Test "A7.3: drawing never waits on the GPU; a frame with no free slot is dropped" started.
+􀟈  Test "T7.5: named scene probes match" started.
+􀟈  Test "T7.4: the status bar's 15,360 pixels are identical to software" started.
+􀟈  Test "A7.2: GPU resources are released on map change" started.
+􀟈  Test "Resizing and switching resolution rebuild the targets to the new size" started.
+􀟈  Test "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument demo → "demo1" to "T7.4: the status bar's 15,360 pixels are identical to software" started.
+􀟈  Test case passing 1 argument demo → "demo1" to "T7.5: named scene probes match" started.
+􀟈  Test case passing 1 argument demo → "demo2" to "T7.4: the status bar's 15,360 pixels are identical to software" started.
+􀟈  Test case passing 1 argument demo → "demo2" to "T7.5: named scene probes match" started.
+􀟈  Test "A7.1: Swift and MSL agree on every record's size, alignment and field offsets" started.
+􀟈  Test "T7.3: all 256 palette entries read back from the drawable" started.
+􀟈  Test case passing 1 argument style → .modern to "Every HUD style draws demo1 filling a 16:9 window" started.
+􀟈  Test case passing 1 argument style → .classic to "Every HUD style draws demo1 filling a 16:9 window" started.
+􀟈  Test case passing 1 argument demo → "demo3" to "T7.4: the status bar's 15,360 pixels are identical to software" started.
+􀟈  Test case passing 1 argument level → "id1/dm6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/dm2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument demo → "demo3" to "T7.5: named scene probes match" started.
+􀟈  Test case passing 1 argument level → "id1/e1m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m8" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/dm5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/dm1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e1m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument style → .translucent to "Every HUD style draws demo1 filling a 16:9 window" started.
+􀟈  Test case passing 1 argument level → "id1/e3m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/dm4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/dm3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m8" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/end" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/start" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e2m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e4m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/ctf1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/start" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m7" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m8" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/start" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m2" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hipend" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "id1/e3m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hipdm1" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m4" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m5" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m6" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m3" to "T10.1: every checkpoint of every level draws in Metal and software" started.
+􁁛  Test "T7.6: switch renderers during live e1m1, pause, resume, and capture a replayable frame" passed after 1.853 seconds.
+􁁛  Test "Filling the window scales the HUD as vkQuake does, about 0.0026 of the height; 4:3 keeps WinQuake's" passed after 1.853 seconds.
+􁁛  Suite "Live renderer switch" passed after 1.853 seconds.
+􁁛  Test "Resizing and switching resolution rebuild the targets to the new size" passed after 227.250 seconds.
+􁁛  Test "Resolutions: the 2D layer's own pixels, native, or a number of rows at the image's shape" passed after 227.250 seconds.
+􁁛  Test "T7.1: silhouettes and object IDs match the ray cast" passed after 227.250 seconds.
+􁁛  Test "A7.2: GPU resources are released on map change" passed after 227.250 seconds.
+􁁛  Test "T7.3: all 256 palette entries read back from the drawable" passed after 227.250 seconds.
+􁁛  Test "T7.2: depth samples are within 0.00001 of the expected depth" passed after 227.250 seconds.
+􁁛  Test "Every HUD style draws demo1 filling a 16:9 window" with 3 test cases passed after 227.250 seconds.
+􁁛  Test "T7.4: the status bar's 15,360 pixels are identical to software" with 3 test cases passed after 227.250 seconds.
+􁁛  Test "T7.5: named scene probes match" with 3 test cases passed after 227.250 seconds.
+􁁛  Test "A7.3: drawing never waits on the GPU; a frame with no free slot is dropped" passed after 227.250 seconds.
+􁁛  Test "A7.1: Swift and MSL agree on every record's size, alignment and field offsets" passed after 227.250 seconds.
+􁁛  Suite "Metal frame lifetimes" passed after 227.250 seconds.
+􁁛  Suite "Metal against software" passed after 227.250 seconds.
+􁁛  Suite "Metal display options" passed after 227.250 seconds.
+􁁛  Test "T10.1: every checkpoint of every level draws in Metal and software" with 73 test cases passed after 227.250 seconds.
+􁁛  Suite "Calibration room" passed after 227.250 seconds.
+􁁛  Suite "Metal presentation and layouts" passed after 227.250 seconds.
+􁁛  Suite "Campaign checkpoints in both renderers" passed after 227.250 seconds.
+􁁛  Test run with 14 tests in 7 suites passed after 227.250 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Game profile" started.
+􀟈  Suite "Scripted play" started.
+􀟈  Suite "Multiplayer" started.
+􀟈  Suite "Mission-pack play" started.
+􀟈  Test "Built-in scripts keep the host usable without game data" started.
+􀟈  Test "T6.5 and T6.6: the scripted route presses every button, exits and arrives as in C" started.
+􀟈  Test "The player dies, presses jump, and `restart` brings back e1m1 at full health" started.
+􀟈  Test "Paths that could leave the game folder are refused" started.
+􀟈  Suite "Console trace" started.
+􀟈  Test "Startup runs default, config, autoexec, then launch commands, and saves outside the game folder" started.
+􀟈  Test "A saved config.cfg reloads to the same bindings and variables" started.
+􀟈  Suite "Campaign checkpoints" started.
+􀟈  Suite "Host clock" started.
+􀟈  Suite "Saved games" started.
+􀟈  Test "Script text ends at the first NUL byte" started.
+􀟈  Test "T6.4: a 120-tick opening run and shoot matches C within 1/32 unit" started.
+􀟈  Suite "Save and resume" started.
+􀟈  Test "Deathmatch: a frag, the scoreboards, a respawn, and the server leaving (T9.4)" started.
+􀟈  Suite "Network lifecycle" started.
+􀟈  Test "Two-client co-op: join, chat, change level, leave and come back (T9.4)" started.
+􀟈  Test "Hipnotic's give: 9 the laser cannon, 0 Mjolnir, 6a the proximity gun, 6 the grenade launcher" started.
+􀟈  Suite "Video menus" started.
+􀟈  Test "Each game directory gets its own settings folder" started.
+􀟈  Test "Rogue's give sets its own ammunition fields, and the shared count for the weapon in hand" started.
+􀟈  Test case passing 1 argument path → "a\b" to "Paths that could leave the game folder are refused" started.
+􀟈  Test case passing 1 argument path → "../outside" to "Paths that could leave the game folder are refused" started.
+􀟈  Test case passing 1 argument path → "/etc/hosts" to "Paths that could leave the game folder are refused" started.
+􀟈  Suite "Game host" started.
+􀟈  Test "The weapon in hand crosses the wire as its bit number and comes back as the bit" started.
+􀟈  Suite "Console and menus" started.
+􀟈  Test case passing 1 argument path → "" to "Paths that could leave the game folder are refused" started.
+􀟈  Test case passing 1 argument overUDP → false to "Two-client co-op: join, chat, change level, leave and come back (T9.4)" started.
+􀟈  Test case passing 1 argument overUDP → true to "Two-client co-op: join, chat, change level, leave and come back (T9.4)" started.
+􀟈  Test "Console, bindings and buttons match the C engine's trace" started.
+􀟈  Test "The fixture covers every id1 level and both mission packs" started.
+􀟈  Test "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test "Frames are capped at 72 per second and clamped to 100 ms" started.
+􀟈  Test "Every call matches the C engine's Host_FilterTime trace" started.
+􀟈  Test "Negative and nonfinite deltas are ignored" started.
+􀟈  Test "A saved e1m1 resumes where it was saved and goes on to e1m2" started.
+􀟈  Test "Numbers parse as C's atof does" started.
+􀟈  Test case passing 3 arguments game → "hipnotic", map → "hip1m1", weapon → 8388608 to "The weapon in hand crosses the wire as its bit number and comes back as the bit" started.
+􀟈  Test "A8.2: numbers are written and read with a decimal point whatever the locale" started.
+􀟈  Test "Saves from Quake 1.06 with a float skill load, and other versions are refused" started.
+􀟈  Test "Save names get `.sav` unless they have an extension, and may not leave the folder" started.
+􀟈  Test "The comment pads the level name, puts kills at column 22 and turns spaces into underscores" started.
+􀟈  Test "A save reads back to the same values and the same bytes" started.
+􀟈  Test "Saves are found in the settings folder first, then imported from the game folder" started.
+􀟈  Test "Connections close on every exit path: Host_Error, leaving, quitting (A9.2)" started.
+􀟈  Test "Local play works with UDP disabled (A9.3)" started.
+􁁛  Test "Paths that could leave the game folder are refused" with 4 test cases passed after 0.001 seconds.
+􀟈  Test "The Metal page cycles fullscreen, fill, resolution, HUD style, HUD scale and bar opacity" started.
+􀟈  Test "T shows a mode for five seconds, then the previous one returns; D makes the current one the default" started.
+􀟈  Test "Video Options is the thirteenth Options line and opens the mode list" started.
+􀟈  Test "Arrows move round WinQuake's grid of three and Enter sets the mode" started.
+􀟈  Test "The Options line above Video Options turns the crosshair on and off" started.
+􀟈  Test case passing 3 arguments game → "hipnotic", map → "hip1m1", weapon → 128 to "The weapon in hand crosses the wire as its bit number and comes back as the bit" started.
+􀟈  Test case passing 3 arguments game → "rogue", map → "r1m1", weapon → 4096 to "The weapon in hand crosses the wire as its bit number and comes back as the bit" started.
+􀟈  Test case passing 1 argument level → "id1/dm1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/dm2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􁁛  Test "Each game directory gets its own settings folder" passed after 0.006 seconds.
+􀟈  Test case passing 1 argument level → "id1/dm3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 3 arguments game → "rogue", map → "r1m1", weapon → 65536 to "The weapon in hand crosses the wire as its bit number and comes back as the bit" started.
+􀟈  Test case passing 1 argument level → "id1/dm4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/dm5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/dm6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e1m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument delta → -1.0 to "Negative and nonfinite deltas are ignored" started.
+􀟈  Test case passing 1 argument level → "id1/e1m8" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e2m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e3m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/e4m8" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "id1/end" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument delta → nan to "Negative and nonfinite deltas are ignored" started.
+􀟈  Test case passing 1 argument level → "id1/start" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument delta → inf to "Negative and nonfinite deltas are ignored" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip1m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test "Game time starts at 1 and advances by each frame's duration" started.
+􀟈  Test "Stages run in WinQuake's order for each role" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test "Losing focus releases held buttons and a long sleep is not simulated" started.
+􀟈  Test "A button stays held until every key holding it is released" started.
+􀟈  Test "Game frames do not depend on the display's refresh rate" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test "host_framerate fixes the frame duration" started.
+􀟈  Test "Key auto-repeat runs a binding once" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip2m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "1.5", value → 1.5 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "  -.5", value → -0.5 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hip3m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hipdm1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "3e2x", value → 300.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "hipnotic/hipend" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "7.", value → 7.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "hipnotic/start" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/ctf1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "2e", value → 2.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "+.25e1", value → 2.5 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "abc", value → 0.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "", value → 0.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r1m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "-", value → 0.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m1" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 2 arguments text → "12 34", value → 12.0 to "Numbers parse as C's atof does" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m2" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m3" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m4" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m5" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m6" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m7" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/r2m8" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test case passing 1 argument level → "rogue/start" to "T10.1, T10.2: every level's checkpoints match C" started.
+􀟈  Test "Bound keys type at the console instead of pressing their buttons" started.
+􀟈  Test "The keys menu binds the next key pressed" started.
+􀟈  Test "Quit asks first from the game, and yes quits" started.
+􀟈  Test "Mouse motion is dropped while a menu has the keys" started.
+􀟈  Test "The main menu draws its plaque, title, items and cursor over a faded game" started.
+􀟈  Test "The console runs a typed line and echoes it with the prompt" started.
+􀟈  Test "Up recalls the last line" started.
+􀟈  Test "Tab completes a command name" started.
+􀟈  Test "Escape opens the main menu and closes it again" started.
+􁁛  Test "Built-in scripts keep the host usable without game data" passed after 47.747 seconds.
+􁁛  Test "Script text ends at the first NUL byte" passed after 47.747 seconds.
+􁁛  Test "The fixture covers every id1 level and both mission packs" passed after 47.746 seconds.
+􁁛  Test "Startup runs default, config, autoexec, then launch commands, and saves outside the game folder" passed after 47.747 seconds.
+􁁛  Test "A saved config.cfg reloads to the same bindings and variables" passed after 47.747 seconds.
+􁁛  Test "Console, bindings and buttons match the C engine's trace" passed after 47.746 seconds.
+􁁛  Test "T6.4: a 120-tick opening run and shoot matches C within 1/32 unit" passed after 47.747 seconds.
+􁁛  Test "Rogue's give sets its own ammunition fields, and the shared count for the weapon in hand" passed after 47.747 seconds.
+􁁛  Test "The weapon in hand crosses the wire as its bit number and comes back as the bit" with 4 test cases passed after 47.747 seconds.
+􁁛  Test "Deathmatch: a frag, the scoreboards, a respawn, and the server leaving (T9.4)" passed after 47.747 seconds.
+􁁛  Test "Frames are capped at 72 per second and clamped to 100 ms" passed after 47.747 seconds.
+􁁛  Test "Every call matches the C engine's Host_FilterTime trace" passed after 47.747 seconds.
+􁁛  Test "The player dies, presses jump, and `restart` brings back e1m1 at full health" passed after 47.747 seconds.
+􁁛  Test "Hipnotic's give: 9 the laser cannon, 0 Mjolnir, 6a the proximity gun, 6 the grenade launcher" passed after 47.747 seconds.
+􁁛  Test "Negative and nonfinite deltas are ignored" with 3 test cases passed after 47.747 seconds.
+􁁛  Test "Two-client co-op: join, chat, change level, leave and come back (T9.4)" with 2 test cases passed after 47.747 seconds.
+􁁛  Test "T6.5 and T6.6: the scripted route presses every button, exits and arrives as in C" passed after 47.747 seconds.
+􁁛  Test "Numbers parse as C's atof does" with 10 test cases passed after 47.759 seconds.
+􁁛  Test "A saved e1m1 resumes where it was saved and goes on to e1m2" passed after 47.759 seconds.
+􁁛  Test "A8.2: numbers are written and read with a decimal point whatever the locale" passed after 47.762 seconds.
+􁁛  Test "Saves from Quake 1.06 with a float skill load, and other versions are refused" passed after 47.762 seconds.
+􁁛  Test "Save names get `.sav` unless they have an extension, and may not leave the folder" passed after 47.762 seconds.
+􁁛  Test "The comment pads the level name, puts kills at column 22 and turns spaces into underscores" passed after 47.762 seconds.
+􁁛  Test "A save reads back to the same values and the same bytes" passed after 47.762 seconds.
+􁁛  Test "Saves are found in the settings folder first, then imported from the game folder" passed after 47.762 seconds.
+􁁛  Test "The Metal page cycles fullscreen, fill, resolution, HUD style, HUD scale and bar opacity" passed after 47.762 seconds.
+􁁛  Test "T shows a mode for five seconds, then the previous one returns; D makes the current one the default" passed after 47.762 seconds.
+􁁛  Test "Video Options is the thirteenth Options line and opens the mode list" passed after 47.762 seconds.
+􁁛  Test "Arrows move round WinQuake's grid of three and Enter sets the mode" passed after 47.762 seconds.
+􁁛  Test "The Options line above Video Options turns the crosshair on and off" passed after 47.762 seconds.
+􁁛  Test "Game time starts at 1 and advances by each frame's duration" passed after 27.363 seconds.
+􁁛  Test "Stages run in WinQuake's order for each role" passed after 27.363 seconds.
+􁁛  Test "Losing focus releases held buttons and a long sleep is not simulated" passed after 27.362 seconds.
+􁁛  Test "A button stays held until every key holding it is released" passed after 27.362 seconds.
+􁁛  Test "Game frames do not depend on the display's refresh rate" passed after 27.362 seconds.
+􁁛  Test "host_framerate fixes the frame duration" passed after 27.228 seconds.
+􁁛  Test "Key auto-repeat runs a binding once" passed after 27.228 seconds.
+􁁛  Test "Bound keys type at the console instead of pressing their buttons" passed after 0.823 seconds.
+􁁛  Test "The keys menu binds the next key pressed" passed after 0.823 seconds.
+􁁛  Test "Quit asks first from the game, and yes quits" passed after 0.823 seconds.
+􁁛  Test "Mouse motion is dropped while a menu has the keys" passed after 0.823 seconds.
+􁁛  Test "The main menu draws its plaque, title, items and cursor over a faded game" passed after 0.823 seconds.
+􁁛  Test "The console runs a typed line and echoes it with the prompt" passed after 0.823 seconds.
+􁁛  Test "Up recalls the last line" passed after 0.823 seconds.
+􁁛  Test "Tab completes a command name" passed after 0.823 seconds.
+􁁛  Test "Escape opens the main menu and closes it again" passed after 0.823 seconds.
+􁁛  Suite "Game profile" passed after 47.763 seconds.
+􁁛  Suite "Console trace" passed after 47.763 seconds.
+􁁛  Suite "Scripted play" passed after 47.763 seconds.
+􁁛  Suite "Mission-pack play" passed after 47.763 seconds.
+􁁛  Suite "Multiplayer" passed after 47.763 seconds.
+􁁛  Suite "Host clock" passed after 47.763 seconds.
+􁁛  Suite "Saved games" passed after 47.763 seconds.
+􁁛  Suite "Save and resume" passed after 47.763 seconds.
+􁁛  Suite "Video menus" passed after 47.763 seconds.
+􁁛  Suite "Game host" passed after 47.763 seconds.
+􁁛  Suite "Console and menus" passed after 47.763 seconds.
+􁁛  Test "Local play works with UDP disabled (A9.3)" passed after 49.126 seconds.
+􁁛  Test "Connections close on every exit path: Host_Error, leaving, quitting (A9.2)" passed after 51.514 seconds.
+􁁛  Suite "Network lifecycle" passed after 51.515 seconds.
+􁁛  Test "T10.1, T10.2: every level's checkpoints match C" with 73 test cases passed after 51.975 seconds.
+􁁛  Suite "Campaign checkpoints" passed after 51.976 seconds.
+􁁛  Test run with 51 tests in 13 suites passed after 51.976 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Network messages" started.
+􀟈  Suite "Quake numbers" started.
+􀟈  Suite "Binary reader" started.
+􀟈  Suite "InlineArray helpers" started.
+􀟈  Test "Unrepresentable values are rejected" started.
+􀟈  Test "A minus sign with nothing after it gives negative zero" started.
+􀟈  Test "Values round-trip in WinQuake's wire encoding" started.
+􀟈  Test "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test "Strings cannot contain the terminator or characters above 255" started.
+􀟈  Test "Byte 255 ends a string, as the signed char -1 does in MSG_ReadString" started.
+􀟈  Test "Elements, equality and searches follow index order" started.
+􀟈  Test "Coordinates and angles wrap like the C engine's integer casts" started.
+􀟈  Test "Text is 8-bit: gold and red console characters survive a round trip" started.
+􀟈  Test "Reads little-endian values in order" started.
+􀟈  Test "Counts must fit the remaining bytes" started.
+􀟈  Test "A failed read leaves the cursor where it was" started.
+􀟈  Test "Reading past the end throws instead of trapping" started.
+􀟈  Test "Errors name the file, section and byte offset" started.
+􀟈  Test case passing 1 argument value → inf to "Unrepresentable values are rejected" started.
+􀟈  Test case passing 1 argument value → -inf to "Unrepresentable values are rejected" started.
+􀟈  Test "Sub-readers are confined to their window and report whole-file offsets" started.
+􀟈  Test "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 1 argument value → nan to "Unrepresentable values are rejected" started.
+􀟈  Test "Nonfinite floats mark corrupt data" started.
+􀟈  Test case passing 2 arguments text → "  -5x", expected → -5 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test case passing 2 arguments text → "119", expected → 119 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test case passing 2 arguments text → "+7", expected → 7 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test case passing 2 arguments text → "", expected → 0 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test case passing 2 arguments text → "abc", expected → 0 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test case passing 2 arguments text → "99999999999999999999", expected → 9223372036854775807 to "atoi skips leading space and reads a signed decimal prefix" started.
+􀟈  Test "Strings longer than 2047 bytes are cut there and the rest is read next" started.
+􀟈  Test case passing 2 arguments text → "3", expected → 3.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "-.5.5", expected → -5.5 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "1.2.3", expected → 12.3 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "4.5abc", expected → 4.5 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "A minus sign with nothing after it gives negative zero" passed after 0.001 seconds.
+􁁛  Test "Coordinates and angles wrap like the C engine's integer casts" passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → "12.5e3", expected → 12.5 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "0x1F", expected → 31.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "Values round-trip in WinQuake's wire encoding" passed after 0.001 seconds.
+􁁛  Test "Byte 255 ends a string, as the signed char -1 does in MSG_ReadString" passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → "0xfF9", expected → 4089.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "-0x10g", expected → -16.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "atoi skips leading space and reads a signed decimal prefix" with 6 test cases passed after 0.001 seconds.
+􁁛  Test "Unrepresentable values are rejected" with 3 test cases passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → "0x", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "-'A", expected → -65.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "'", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "  1", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "Text is 8-bit: gold and red console characters survive a round trip" passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → "'7", expected → 55.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "Reads little-endian values in order" passed after 0.001 seconds.
+􁁛  Test "A failed read leaves the cursor where it was" passed after 0.001 seconds.
+􁁛  Test "Strings cannot contain the terminator or characters above 255" passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → "", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "-", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "+4", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "Elements, equality and searches follow index order" passed after 0.001 seconds.
+􁁛  Test "Errors name the file, section and byte offset" passed after 0.001 seconds.
+􀟈  Test case passing 2 arguments text → ".25", expected → 0.25 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􀟈  Test case passing 2 arguments text → "junk", expected → 0.0 to "Q_atof reads decimals, hexadecimal and quoted characters" started.
+􁁛  Test "Sub-readers are confined to their window and report whole-file offsets" passed after 0.001 seconds.
+􁁛  Test "Reading past the end throws instead of trapping" passed after 0.001 seconds.
+􁁛  Test "Nonfinite floats mark corrupt data" passed after 0.001 seconds.
+􁁛  Suite "InlineArray helpers" passed after 0.001 seconds.
+􁁛  Test "Counts must fit the remaining bytes" passed after 0.001 seconds.
+􁁛  Suite "Binary reader" passed after 0.001 seconds.
+􁁛  Test "Q_atof reads decimals, hexadecimal and quoted characters" with 18 test cases passed after 0.001 seconds.
+􁁛  Suite "Quake numbers" passed after 0.001 seconds.
+􁁛  Test "Strings longer than 2047 bytes are cut there and the rest is read next" passed after 0.001 seconds.
+􁁛  Suite "Network messages" passed after 0.001 seconds.
+􁁛  Test run with 18 tests in 4 suites passed after 0.001 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Command text" started.
+􀟈  Suite "Console line editor" started.
+􀟈  Suite "Command interpreter" started.
+􀟈  Test "Lines split at newlines and unquoted semicolons" started.
+􀟈  Test "Bindings write in key-number order and skip unbound keys" started.
+􀟈  Test "Text that would fill the buffer is refused whole" started.
+􀟈  Test "prepend runs before text already queued" started.
+􀟈  Test "Editing, scrolling prompt and history" started.
+􀟈  Test "Key names read like Key_StringToKeynum" started.
+􀟈  Test "History drops repeats and keeps the newest 64 entries" started.
+􀟈  Test "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test "Only printable ASCII is accepted, up to 255 characters" started.
+􀟈  Test "Commands are parsed from words" started.
+􀟈  Test "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test "config.cfg holds bindings then archived variables, and reloads to the same state" started.
+􀟈  Test "Alias names of 32 bytes or more are rejected" started.
+􀟈  Test "Variables keep registration order and archive newest first, like cvar.c's list" started.
+􀟈  Test "Tokenizer keeps at most 80 words" started.
+􀟈  Test "Commands cannot be registered twice or over a variable or built-in" started.
+􀟈  Test "exec prints execing, reports missing scripts, and runs the script ahead of later lines" started.
+􀟈  Test "Unknown key names are refused, and every key has a printed name" started.
+􀟈  Test "A self-referencing alias stops instead of hanging" started.
+􀟈  Test "stuffcmds runs the launch command line's +commands ahead of later lines" started.
+􀟈  Test "Inserted text that cannot fit is dropped with WinQuake's overflow message" started.
+􀟈  Test "A registered command hides an alias of the same name, and an alias hides a variable" started.
+􀟈  Test "bind, unbind and their messages follow keys.c" started.
+􀟈  Test "alias stores words with trailing spaces, lists newest first, and matches without case" started.
+􀟈  Test "Variables are case-sensitive and can be queried and assigned" started.
+􀟈  Test "echo prints each word with a space; only registered commands are forwarded" started.
+􀟈  Test "Aliases, wait and quoting match the C engine's trace" started.
+􀟈  Test case passing 2 arguments name → "space", number → 32 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "uparrow", number → 128 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "W", number → 87 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments arguments → ["-game", "test", "+map", "e1m1", "-dev"], expected → "map e1m1 
+" to "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test case passing 2 arguments name → "w", number → 119 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "f12", number → 146 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "SPACE", number → 32 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "mouse1", number → 200 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "mwheeldown", number → 240 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments name → "aux32", number → 238 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments arguments → ["-nosound"], expected → "" to "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test case passing 2 arguments line → "echo {a:b} "x y" // tail", expected → ["echo", "{", "a", ":", "b", "}", "x y"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments name → "JOY4", number → 206 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments arguments → ["+"], expected → "
+" to "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test case passing 2 arguments arguments → ["+echo", "big-ish", "+bind", "x", "+jump"], expected → "echo big
+bind x 
+jump
+" to "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test case passing 2 arguments name → "pause", number → 255 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments line → "  bind	w   +forward  ", expected → ["bind", "w", "+forward"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments name → "semicolon", number → 59 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments arguments → [], expected → "" to "stuffcmds takes each +command up to the next + or -" started.
+􀟈  Test case passing 2 arguments line → "say "unterminated", expected → ["say", "unterminated"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments name → "!", number → 33 to "Key names read like Key_StringToKeynum" started.
+􀟈  Test case passing 2 arguments line → "map(e1m1)", expected → ["map", "(", "e1m1", ")"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments line → "// only a comment", expected → [] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments line → "bind "" x", expected → ["bind", "", "x"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments line → "echo "quoted café" 'q'", expected → ["echo", "quoted café", "\'", "q", "\'"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􀟈  Test case passing 2 arguments line → "echo café au lait", expected → ["echo", "caf", "au", "lait"] to "Tokenizer splits words like Cmd_TokenizeString" started.
+􁁛  Test "prepend runs before text already queued" passed after 0.001 seconds.
+􁁛  Test "Lines split at newlines and unquoted semicolons" passed after 0.001 seconds.
+􁁛  Test "stuffcmds takes each +command up to the next + or -" with 5 test cases passed after 0.001 seconds.
+􁁛  Test "Key names read like Key_StringToKeynum" with 13 test cases passed after 0.001 seconds.
+􁁛  Test "Text that would fill the buffer is refused whole" passed after 0.001 seconds.
+􁁛  Test "Commands are parsed from words" passed after 0.001 seconds.
+􁁛  Test "Tokenizer keeps at most 80 words" passed after 0.001 seconds.
+􁁛  Test "History drops repeats and keeps the newest 64 entries" passed after 0.001 seconds.
+􁁛  Test "Tokenizer splits words like Cmd_TokenizeString" with 8 test cases passed after 0.001 seconds.
+􁁛  Test "Editing, scrolling prompt and history" passed after 0.001 seconds.
+􁁛  Test "Alias names of 32 bytes or more are rejected" passed after 0.001 seconds.
+􁁛  Test "Only printable ASCII is accepted, up to 255 characters" passed after 0.001 seconds.
+􁁛  Test "Commands cannot be registered twice or over a variable or built-in" passed after 0.001 seconds.
+􁁛  Test "Variables keep registration order and archive newest first, like cvar.c's list" passed after 0.001 seconds.
+􁁛  Test "exec prints execing, reports missing scripts, and runs the script ahead of later lines" passed after 0.001 seconds.
+􁁛  Test "stuffcmds runs the launch command line's +commands ahead of later lines" passed after 0.001 seconds.
+􁁛  Test "Unknown key names are refused, and every key has a printed name" passed after 0.001 seconds.
+􁁛  Test "Bindings write in key-number order and skip unbound keys" passed after 0.001 seconds.
+􁁛  Test "bind, unbind and their messages follow keys.c" passed after 0.001 seconds.
+􁁛  Test "alias stores words with trailing spaces, lists newest first, and matches without case" passed after 0.001 seconds.
+􁁛  Test "echo prints each word with a space; only registered commands are forwarded" passed after 0.001 seconds.
+􁁛  Suite "Console line editor" passed after 0.001 seconds.
+􁁛  Test "Inserted text that cannot fit is dropped with WinQuake's overflow message" passed after 0.001 seconds.
+􁁛  Suite "Command text" passed after 0.001 seconds.
+􁁛  Test "Variables are case-sensitive and can be queried and assigned" passed after 0.001 seconds.
+􁁛  Test "A registered command hides an alias of the same name, and an alias hides a variable" passed after 0.001 seconds.
+􁁛  Test "config.cfg holds bindings then archived variables, and reloads to the same state" passed after 0.002 seconds.
+􁁛  Test "Aliases, wait and quoting match the C engine's trace" passed after 0.004 seconds.
+􁁛  Test "A self-referencing alias stops instead of hanging" passed after 0.006 seconds.
+􁁛  Suite "Command interpreter" passed after 0.007 seconds.
+􁁛  Test run with 27 tests in 3 suites passed after 0.007 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Demo recordings" started.
+􀟈  Suite "Demo playback" started.
+􀟈  Suite "Server message parser" started.
+􀟈  Suite "Retail demos" started.
+􀟈  Suite "Sound mixer" started.
+􀟈  Test "A broken record fails with the file, record and byte offset" started.
+􀟈  Test "A missing map stops playback naming its path" started.
+􀟈  Suite "Audio ring" started.
+􀟈  Test "A missing sound is reported and playback continues" started.
+􀟈  Test "Timedemo reads one record per frame once signed on and never interpolates" started.
+􀟈  Test "Entities interpolate between messages, snap on teleports and turn the short way round" started.
+􀟈  Test "A frame kept by a renderer is unchanged after the map changes" started.
+􀟈  Test "A second map in one recording replaces the world, styles and stats" started.
+􀟈  Test "Invalid values name what is wrong" started.
+􀟈  Test "An explosion's particles and light expire on time" started.
+􀟈  Test "A bad message inside a record names the file, record, command and byte offset, then playback stops" started.
+􀟈  Test "The CD track line must be a number ended by a newline" started.
+􀟈  Test "Random bytes either decode within the datagram or fail cleanly" started.
+􀟈  Test "The re-release's svc_achievement (52) is read and skipped; 53 is still illegible" started.
+􀟈  Test "A zero-length record ends playback, as WinQuake's zero-byte read does" started.
+􀟈  Test "Every temporary entity kind decodes, beams with their owner and end points" started.
+􀟈  Test "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test "Records carry their number, file offset, view angles and datagram" started.
+􀟈  Test "A compact update reads its second flag byte, a long entity number and only the flagged fields" started.
+􀟈  Test "Client data applies defaults for absent fields and scales velocity by 16" started.
+􀟈  Test "Each demo plays to its disconnect at normal pace and in timedemo" started.
+􀟈  Test case passing 3 arguments tail → 2 bytes, offset → 3, section → "record 1" to "A broken record fails with the file, record and byte offset" started.
+􀟈  Test case passing 3 arguments tail → 16 bytes, offset → 3, section → "record 1" to "A broken record fails with the file, record and byte offset" started.
+􀟈  Test case passing 3 arguments tail → 16 bytes, offset → 3, section → "record 1" to "A broken record fails with the file, record and byte offset" started.
+􀟈  Test case passing 3 arguments tail → 17 bytes, offset → 3, section → "record 1" to "A broken record fails with the file, record and byte offset" started.
+􀟈  Test case passing 2 arguments bytes → [99], reason → "unknown command 99" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 2 arguments bytes → [0], reason → "svc_bad is not valid" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument text → "no track
+" to "The CD track line must be a number ended by a newline" started.
+􀟈  Test "A sound to the listener's right is louder in the right ear and fades with distance" started.
+􀟈  Test case passing 2 arguments bytes → [21], reason → "svc_spawnbinary is not valid" to "Invalid values name what is wrong" started.
+􀟈  Test "Statics of the same sound are combined into the first one" started.
+􀟈  Test case passing 3 arguments tail → 17 bytes, offset → 11, section → "record 1" to "A broken record fails with the file, record and byte offset" started.
+􀟈  Test case passing 1 argument text → "12345678901234567890" to "The CD track line must be a number ended by a newline" started.
+􀟈  Test "ResampleSfx halves a 22,050 Hz sound by stepping every other sample" started.
+􀟈  Test "S_StopSound only searches the first eight channels, as WinQuake does" started.
+􀟈  Test case passing 2 arguments bytes → [4, 14, 0, 0, 0], reason → "protocol 14" to "Invalid values name what is wrong" started.
+􀟈  Test "T8.1: a 512-frame stereo mix of e1m1 matches the C reference byte for byte" started.
+􀟈  Test "16-bit sounds are scaled by the volume over 256 and clipped after the master volume" started.
+􀟈  Test "8-bit sounds keep their width and scale through the 32-step volume table" started.
+􀟈  Test case passing 1 argument command → .serverInfo to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test "Frames come out in order as floats, are silenced once played, and advance the device position" started.
+􀟈  Test case passing 2 arguments bytes → [3, 32, 0, 0, 0, 0], reason → "stat 32" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument command → .clientData to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test "Writes and playback wrap round the end of the ring" started.
+􀟈  Test "The render path never waits for the lock, allocates or does I/O (A8.1)" started.
+􀟈  Test case passing 2 arguments bytes → [12, 64, 0], reason → "light style 64" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument command → .lightStyle to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 1 argument command → .sound to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 1 argument command → .particle to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 2 arguments bytes → [23, 14], reason → "temporary entity 14" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 2 arguments bytes → [23, 12, 0, 0, 0, 0, 0, 0, 5, 0], reason → "colour range is empty" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument command → .spawnBaseline to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 1 argument command → .updateStat to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 2 arguments bytes → [11, 15, 0, 0, 0, 0], reason → "bad maxclients 0" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument expected → demo1 to "Each demo plays to its disconnect at normal pace and in timedemo" started.
+􀟈  Test case passing 2 arguments bytes → [11, 15, 0, 0, 0, 17], reason → "bad maxclients 17" to "Invalid values name what is wrong" started.
+􀟈  Test case passing 1 argument expected → demo2 to "Each demo plays to its disconnect at normal pace and in timedemo" started.
+􀟈  Test case passing 1 argument command → .damage to "Truncating a message at any byte is reported, never read past" started.
+􀟈  Test case passing 1 argument expected → demo3 to "Each demo plays to its disconnect at normal pace and in timedemo" started.
+􁁛  Test "A zero-length record ends playback, as WinQuake's zero-byte read does" passed after 0.001 seconds.
+􁁛  Test "A broken record fails with the file, record and byte offset" with 5 test cases passed after 0.002 seconds.
+􁁛  Test "The CD track line must be a number ended by a newline" with 2 test cases passed after 0.001 seconds.
+􁁛  Test "The re-release's svc_achievement (52) is read and skipped; 53 is still illegible" passed after 0.001 seconds.
+􁁛  Test "Every temporary entity kind decodes, beams with their owner and end points" passed after 0.002 seconds.
+􁁛  Test "Invalid values name what is wrong" with 10 test cases passed after 0.002 seconds.
+􁁛  Test "Records carry their number, file offset, view angles and datagram" passed after 0.004 seconds.
+􁁛  Test "A compact update reads its second flag byte, a long entity number and only the flagged fields" passed after 0.005 seconds.
+􁁛  Test "Truncating a message at any byte is reported, never read past" with 8 test cases passed after 0.005 seconds.
+􁁛  Test "Client data applies defaults for absent fields and scales velocity by 16" passed after 0.005 seconds.
+􁁛  Test "Statics of the same sound are combined into the first one" passed after 0.005 seconds.
+􁁛  Test "ResampleSfx halves a 22,050 Hz sound by stepping every other sample" passed after 0.005 seconds.
+􁁛  Test "A sound to the listener's right is louder in the right ear and fades with distance" passed after 0.005 seconds.
+􁁛  Test "S_StopSound only searches the first eight channels, as WinQuake does" passed after 0.005 seconds.
+􁁛  Test "16-bit sounds are scaled by the volume over 256 and clipped after the master volume" passed after 0.005 seconds.
+􁁛  Test "A missing map stops playback naming its path" passed after 0.006 seconds.
+􁁛  Test "Frames come out in order as floats, are silenced once played, and advance the device position" passed after 0.005 seconds.
+􁁛  Test "Writes and playback wrap round the end of the ring" passed after 0.005 seconds.
+􁁛  Test "The render path never waits for the lock, allocates or does I/O (A8.1)" passed after 0.005 seconds.
+􁁛  Suite "Demo recordings" passed after 0.006 seconds.
+􁁛  Test "8-bit sounds keep their width and scale through the 32-step volume table" passed after 0.005 seconds.
+􁁛  Suite "Audio ring" passed after 0.006 seconds.
+􁁛  Test "A missing sound is reported and playback continues" passed after 0.007 seconds.
+􁁛  Test "Entities interpolate between messages, snap on teleports and turn the short way round" passed after 0.007 seconds.
+􁁛  Test "A bad message inside a record names the file, record, command and byte offset, then playback stops" passed after 0.009 seconds.
+􁁛  Test "A second map in one recording replaces the world, styles and stats" passed after 0.009 seconds.
+􁁛  Test "Timedemo reads one record per frame once signed on and never interpolates" passed after 0.009 seconds.
+􁁛  Test "Random bytes either decode within the datagram or fail cleanly" passed after 0.011 seconds.
+􁁛  Suite "Server message parser" passed after 0.011 seconds.
+􁁛  Test "A frame kept by a renderer is unchanged after the map changes" passed after 0.011 seconds.
+􁁛  Test "An explosion's particles and light expire on time" passed after 0.026 seconds.
+􁁛  Suite "Demo playback" passed after 0.026 seconds.
+􁁛  Test "T8.1: a 512-frame stereo mix of e1m1 matches the C reference byte for byte" passed after 0.305 seconds.
+􁁛  Suite "Sound mixer" passed after 0.306 seconds.
+􁁛  Test "Each demo plays to its disconnect at normal pace and in timedemo" with 3 test cases passed after 2.598 seconds.
+􁁛  Suite "Retail demos" passed after 2.598 seconds.
+􁁛  Test run with 30 tests in 6 suites passed after 2.598 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2403
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "Mission packs" started.
+􀟈  Suite "Retail game data" started.
+􀟈  Suite "BSP maps" started.
+􀟈  Suite "Asset values" started.
+􀟈  Suite "Palettes and pictures" started.
+􀟈  Suite "Game file system" started.
+􀟈  Suite "Alias and sprite models" started.
+􀟈  Test "Every level decodes" started.
+􀟈  Test "The game folder says which pack's engine rules apply, as Quakespasm decides from -game" started.
+􀟈  Suite "Sound effects" started.
+􀟈  Test "Every alias model and sprite decodes" started.
+􀟈  Test "The mission pack's files come first, then id1's" started.
+􀟈  Test "Game folders beside id1 that hold a pack are offered, id1 first" started.
+􀟈  Test "Music is found loose, the game's folder first" started.
+􀟈  Test "An unknown game folder is refused" started.
+􀟈  Test "Every picture decodes" started.
+􀟈  Test "The colormap has 64 light levels" started.
+􀟈  Test "Every sound decodes" started.
+􀟈  Test "Visibility rows are run-length decoded and validated at load" started.
+􀟈  Test "An empty file is rejected" started.
+􀟈  Test "Retail levels decode with the expected sizes" started.
+􀟈  Test "The reference room decodes entities, faces, leaves and contents" started.
+􀟈  Test "WAD pictures are found by case-insensitive name" started.
+􀟈  Test "Retail packs list every entry" started.
+􀟈  Test "Sprites decode frame groups" started.
+􀟈  Test "The palette maps indices to RGB" started.
+􀟈  Test "A pack entry that points past the end names the entry" started.
+􀟈  Test "Decoded assets are Sendable values" started.
+􀟈  Test "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test "Alias models decode skin groups, seams and pose groups" started.
+􀟈  Test "Later packs override earlier ones, packs override loose files, and numbering stops at a gap" started.
+􀟈  Test "A cue and mark loop shortens the sound to the end of the loop" started.
+􀟈  Test "Retail packs are the registered 1.06 release" started.
+􀟈  Test "A loop longer than the data is rejected" started.
+􀟈  Test case passing 1 argument game → "hipnotic" to "The mission pack's files come first, then id1's" started.
+􀟈  Test "8-bit sounds widen to 16 bits, and a trailing INFO list with a bad length is ignored" started.
+􀟈  Test case passing 1 argument game → "rogue" to "The mission pack's files come first, then id1's" started.
+􀟈  Test case passing 2 arguments field → "planes length", section → "planes" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 1 argument pack → "pak0.pak" to "Retail packs are the registered 1.06 release" started.
+􀟈  Test case passing 1 argument pack → "pak1.pak" to "Retail packs are the registered 1.06 release" started.
+􀟈  Test case passing 4 arguments name → "e1m1", faces → 5516, leaves → 1531, models → 58 to "Retail levels decode with the expected sizes" started.
+􀟈  Test case passing 2 arguments field → "faces offset", section → "faces" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 2 arguments field → "first surface edge", section → "surfedges" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 4 arguments name → "start", faces → 5556, leaves → 1568, models → 55 to "Retail levels decode with the expected sizes" started.
+􀟈  Test case passing 2 arguments field → "first clip node plane", section → "clipnodes" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 2 arguments field → "first texture offset", section → "textures" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 2 arguments field → "node cycle", section → "nodes" to "Corrupt lumps and indices are reported with their lump and the offset of the bad value" started.
+􀟈  Test case passing 4 arguments name → "e3m5", faces → 7078, leaves → 1841, models → 61 to "Retail levels decode with the expected sizes" started.
+􀟈  Test case passing 4 arguments name → "end", faces → 2609, leaves → 624, models → 48 to "Retail levels decode with the expected sizes" started.
+􁁛  Test "The colormap has 64 light levels" passed after 0.007 seconds.
+􁁛  Test "An empty file is rejected" passed after 0.007 seconds.
+􁁛  Test "WAD pictures are found by case-insensitive name" passed after 0.007 seconds.
+􁁛  Test "The palette maps indices to RGB" passed after 0.007 seconds.
+􁁛  Test "Sprites decode frame groups" passed after 0.007 seconds.
+􁁛  Test "Decoded assets are Sendable values" passed after 0.007 seconds.
+􁁛  Test "Game folders beside id1 that hold a pack are offered, id1 first" passed after 0.007 seconds.
+􁁛  Test "Alias models decode skin groups, seams and pose groups" passed after 0.007 seconds.
+􁁛  Test "A cue and mark loop shortens the sound to the end of the loop" passed after 0.007 seconds.
+􁁛  Test "Music is found loose, the game's folder first" passed after 0.007 seconds.
+􁁛  Test "Retail packs list every entry" passed after 0.007 seconds.
+􁁛  Test "A loop longer than the data is rejected" passed after 0.007 seconds.
+􁁛  Test "A pack entry that points past the end names the entry" passed after 0.007 seconds.
+􁁛  Test "An unknown game folder is refused" passed after 0.007 seconds.
+􁁛  Test "Later packs override earlier ones, packs override loose files, and numbering stops at a gap" passed after 0.007 seconds.
+􁁛  Test "Every picture decodes" passed after 0.007 seconds.
+􁁛  Test "Corrupt lumps and indices are reported with their lump and the offset of the bad value" with 6 test cases passed after 0.007 seconds.
+􁁛  Test "The mission pack's files come first, then id1's" with 2 test cases passed after 0.007 seconds.
+􁁛  Test "8-bit sounds widen to 16 bits, and a trailing INFO list with a bad length is ignored" passed after 0.007 seconds.
+􁁛  Test "The reference room decodes entities, faces, leaves and contents" passed after 0.007 seconds.
+􁁛  Suite "Palettes and pictures" passed after 0.007 seconds.
+􁁛  Suite "Alias and sprite models" passed after 0.007 seconds.
+􁁛  Suite "Asset values" passed after 0.007 seconds.
+􁁛  Suite "Sound effects" passed after 0.007 seconds.
+􁁛  Test "The game folder says which pack's engine rules apply, as Quakespasm decides from -game" passed after 0.008 seconds.
+􁁛  Suite "Mission packs" passed after 0.008 seconds.
+􁁛  Test "Visibility rows are run-length decoded and validated at load" passed after 0.008 seconds.
+􁁛  Test "Retail packs are the registered 1.06 release" with 2 test cases passed after 0.017 seconds.
+􁁛  Suite "Game file system" passed after 0.017 seconds.
+􁁛  Test "Every alias model and sprite decodes" passed after 0.183 seconds.
+􁁛  Test "Retail levels decode with the expected sizes" with 4 test cases passed after 0.224 seconds.
+􁁛  Suite "BSP maps" passed after 0.224 seconds.
+􁁛  Test "Every sound decodes" passed after 0.619 seconds.
+􁁛  Test "Every level decodes" passed after 3.296 seconds.
+􁁛  Suite "Retail game data" passed after 3.297 seconds.
+􁁛  Test run with 27 tests in 8 suites passed after 3.297 seconds.
+
+==> App and package tests through the SwiftQuake scheme
+Writing result bundle at path:
+	<clean clone>/build/verify/app-tests.xcresult
+
+2026-12-08 23:19:01.659 xcodebuild[32226:707602]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff5500>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c1680>{number = 22, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:02.378 xcodebuild[32226:707603]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff5c80>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c2340>{number = 23, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:03.206 xcodebuild[32226:707603]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff6400>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c2340>{number = 23, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:03.964 xcodebuild[32226:710142]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff6b80>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c3140>{number = 24, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:04.731 xcodebuild[32226:707597]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff7300>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e3e722c0>{number = 19, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:05.469 xcodebuild[32226:707600]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e0ff7a80>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e3280180>{number = 21, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:06.447 xcodebuild[32226:707597]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e1098300>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e3e722c0>{number = 19, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:07.269 xcodebuild[32226:707600]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e1098a80>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e3280180>{number = 21, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:08.337 xcodebuild[32226:707603]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e1099200>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c2340>{number = 23, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:09.100 xcodebuild[32226:710142]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e1099980>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e46c3140>{number = 24, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:09.843 xcodebuild[32226:707484]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x77e109a100>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x77e3c5a900>{number = 4, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-08 23:19:10.673 xcodebuild[32226:707448] [MT] IDETestOperationsObserverDebug: 10.799 elapsed -- Testing started completed.
+2026-12-08 23:19:10.673 xcodebuild[32226:707448] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-08 23:19:10.673 xcodebuild[32226:707448] [MT] IDETestOperationsObserverDebug: 10.799 sec, +10.799 sec -- end
+Testing started
+
+==> Summary
+􁁛  Test run with 45 tests in 8 suites passed after 0.305 seconds.
+􁁛  Test run with 5 tests in 1 suite passed after 0.020 seconds.
+􁁛  Test run with 28 tests in 9 suites passed after 44.588 seconds.
+􁁛  Test run with 14 tests in 5 suites passed after 1.070 seconds.
+􁁛  Test run with 22 tests in 4 suites passed after 0.028 seconds.
+􁁛  Test run with 14 tests in 7 suites passed after 227.250 seconds.
+􁁛  Test run with 51 tests in 13 suites passed after 51.976 seconds.
+􁁛  Test run with 18 tests in 4 suites passed after 0.001 seconds.
+􁁛  Test run with 27 tests in 3 suites passed after 0.007 seconds.
+􁁛  Test run with 30 tests in 6 suites passed after 2.598 seconds.
+􁁛  Test run with 27 tests in 8 suites passed after 3.297 seconds.
+Skipped package tests: 2
+verify.sh: all steps passed.
+exit 0

@@ -12,6 +12,8 @@ struct SceneTargets {
     let depth: any MTLTexture
     /// The view under the 2D layer, warped if under water: what reaches the window.
     let screen: any MTLTexture
+    /// A see-through 2D pixel over the screen: 0 for none, else 1 plus its palette index.
+    let veil: any MTLTexture
 
     init(device: any MTLDevice, width: Int, height: Int) throws(MetalRendererError) {
         self.width = width
@@ -21,6 +23,7 @@ struct SceneTargets {
         object = try Self.texture(device, TargetFormat.object, width, height, usage: .renderTarget, label: "Objects")
         depth = try Self.texture(device, TargetFormat.depth, width, height, usage: .renderTarget, label: "Depth")
         screen = try Self.texture(device, TargetFormat.index, width, height, usage: readable, label: "Screen")
+        veil = try Self.texture(device, TargetFormat.veil, width, height, usage: readable, label: "Veil")
     }
 
     func matches(width: Int, height: Int) -> Bool {
@@ -51,6 +54,9 @@ struct SceneTargets {
         pass.colorAttachments[0].texture = screen
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[1].texture = veil
+        pass.colorAttachments[1].loadAction = .dontCare
+        pass.colorAttachments[1].storeAction = .store
         return pass
     }
 

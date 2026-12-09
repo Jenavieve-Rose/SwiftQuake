@@ -6,9 +6,9 @@ import QuakeCommands
 import QuakeFoundation
 
 extension MenuSystem {
-    /// The options menu's lines: customise controls, console, defaults, then nine settings. WinQuake's video
-    /// menu line appears only with a video driver menu, and its mouse line only in a Windows window.
-    static let optionsCount = 12
+    /// The options menu's lines: customise controls, console, defaults, nine settings, the crosshair, then the
+    /// video menu. WinQuake's mouse line appears only in a Windows window; its crosshair had no menu line.
+    static let optionsCount = 14
 
     /// `bindnames`: the actions the keys menu binds, and how it names them.
     static let bindableActions: [(command: String, name: String)] = [
@@ -30,6 +30,7 @@ extension MenuSystem {
             case 0: open(.keys, context: context)
             case 1: effects.togglesConsole = true
             case 2: effects.commands = ["exec default.cfg\n"]
+            case 13: open(.video, context: context)
             default: adjustSetting(by: 1, interpreter: &interpreter, effects: &effects)
             }
         case .upArrow, .downArrow:
@@ -61,6 +62,7 @@ extension MenuSystem {
         case 9: set("m_pitch", -number("m_pitch"))
         case 10: set("lookspring", number("lookspring") == 0 ? 1 : 0)
         case 11: set("lookstrafe", number("lookstrafe") == 0 ? 1 : 0)
+        case 12: set("crosshair", number("crosshair") == 0 ? 1 : 0)
         default: break
         }
     }

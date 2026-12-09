@@ -29,6 +29,9 @@ public struct VirtualMachine: Sendable {
     public private(set) var argumentCount = 0
     /// Set by the `traceon` builtin; tools may print statements while it is on.
     public internal(set) var isTracing = false
+    /// ED_ParseEpair's `string[128]`: an uninitialised stack buffer that keeps the previous vector's text, which
+    /// a vector with fewer than three numbers reads past its own end into. See `EntityFieldParser`.
+    var vectorParseBuffer = [UInt8](repeating: 0, count: 128)
 
     let systemGlobals: SystemGlobals
     let systemFields: SystemFields

@@ -38,10 +38,11 @@ public final class GameDisplay {
     }
 
     /// The 2D layer alone, over black, with the game's own palette: the console and menus before a level is
-    /// shown. Both backends show it the same way, through the software overlay.
+    /// shown, at the chosen backend's screen size.
     @discardableResult
     public func showScreen(_ hud: HUDState, palette: [UInt8], on target: any PresentationTarget) throws -> FrameOutcome
     {
+        if backend == .metal { return try metal.renderScreen(hud, palette: palette, to: target) }
         guard let slot = metal.slots.acquire() else { return .skippedBusy }
         guard let commandBuffer = metal.queue.makeCommandBuffer() else {
             metal.slots.release(slot)

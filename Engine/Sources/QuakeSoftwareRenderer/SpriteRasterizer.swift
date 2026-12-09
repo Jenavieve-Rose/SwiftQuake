@@ -60,7 +60,7 @@ struct SpriteSpan {
 struct SpriteRasterizer {
     /// `DS_SPAN_LIST_END`.
     static let listEnd: Int32 = -128
-    var spans = [SpriteSpan](repeating: SpriteSpan(), count: ViewProjection.screenHeight + 2)
+    var spans = [SpriteSpan](repeating: SpriteSpan(), count: ScreenGeometry.maximumHeight + 2)
 
     /// D_DrawSprite: find the top and bottom corners, scan both edges into spans, then draw them.
     mutating func draw(

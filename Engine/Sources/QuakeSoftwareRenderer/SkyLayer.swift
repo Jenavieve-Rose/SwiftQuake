@@ -74,8 +74,8 @@ package struct SkyLayer: Sendable {
     ) {
         let rect = projection.rect
         let span = Float(rect.width >= rect.height ? rect.width : rect.height)
-        let halfWidth = Int32(ViewProjection.screenWidth >> 1)
-        let halfHeight = Int32(ViewProjection.screenHeight >> 1)
+        let halfWidth = Int32(projection.screen.width >> 1)
+        let halfHeight = Int32(projection.screen.height >> 1)
         let wu = Float(8192.0 * Double(Float(u - halfWidth)) / Double(span))
         let wv = Float(8192.0 * Double(Float(halfHeight - v)) / Double(span))
         var end = SIMD3<Float>(

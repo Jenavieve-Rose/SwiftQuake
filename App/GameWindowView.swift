@@ -125,18 +125,14 @@ final class GameWindowCoordinator {
         view?.stop()
     }
 
-    /// Sizes the window to three times 320 by 200 and, in software mode, snaps resizing to whole multiples so the
-    /// picture always fills it. Borderless full screen is the Mac's own: its own Space, no title bar, no menu bar.
+    /// Sizes the window to three times 320 by 200. Borderless full screen is the Mac's own: its own Space, no
+    /// title bar, no menu bar.
     private func placeWindow(fullScreen: Bool) {
         guard !hasPlacedWindow, let window = view?.window else { return }
         hasPlacedWindow = true
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.backgroundColor = .black
         window.contentMinSize = NSSize(width: 320, height: 200)
-        if controller?.display.backend == .software {
-            let scale = window.backingScaleFactor
-            window.contentResizeIncrements = NSSize(width: 320 / scale, height: 200 / scale)
-        }
         window.setContentSize(NSSize(width: 960, height: 600))
         window.center()
         if fullScreen, !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }

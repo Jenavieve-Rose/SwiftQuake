@@ -15,6 +15,7 @@
 		1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */; };
 		22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */ = {isa = PBXBuildFile; productRef = AD0DE69C84E3EBD1B70221E4 /* QuakeServer */; };
 		268C407A423C57ACF54CF3AA /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = A1AE43EA0360FE40E55D6512 /* QuakeSoftwareRenderer */; };
+		2BC49500B0306393B14AC2F1 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = 7C565AA0D9F46D0A3AF62CEF /* NOTICE */; };
 		3B76628016A5F9618344D5BB /* LaunchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */; };
 		3D9CC84DC2B7DAE966AA2980 /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 11C148FE3D3257E75B06744C /* QuakeSoftwareRenderer */; };
 		4E917327E363C74AEC554780 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9316D93428F45C640DC85F43 /* QuakeHost */; };
@@ -37,6 +38,7 @@
 		D466F458CB1626A451B0C650 /* GameWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5A66445166E58DACFE2788 /* GameWindowView.swift */; };
 		D46AF876EF3718DECC762740 /* QuakeCommands in Frameworks */ = {isa = PBXBuildFile; productRef = 0215D13C0224EE2D54B6FE9F /* QuakeCommands */; };
 		D7B8FF67F16857F708F79EE2 /* LaunchSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E978FD88F0A2703FD0771658 /* LaunchSettingsTests.swift */; };
+		D8719720E3E335FF214D7587 /* COPYING in Resources */ = {isa = PBXBuildFile; fileRef = 07CB24BB79DA9A1F1F40C700 /* COPYING */; };
 		F5A48634EE2FCFC983C0C9BA /* QuakeCommands in Frameworks */ = {isa = PBXBuildFile; productRef = D591894E4D5404DDD1A35868 /* QuakeCommands */; };
 /* End PBXBuildFile section */
 
@@ -51,6 +53,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		07CB24BB79DA9A1F1F40C700 /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
 		309A5238E286CBD731ACD7CC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettings.swift; sourceTree = "<group>"; };
 		41D7F14B860E51AC3625B238 /* SwiftQuake.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftQuake.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -58,6 +61,7 @@
 		57994A31BE9832068FDBFCE6 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		66C68667366DFB9CCFC9133D /* MusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayer.swift; sourceTree = "<group>"; };
 		6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
+		7C565AA0D9F46D0A3AF62CEF /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		85F7FD9E2813CBB417999309 /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
 		8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftQuakeApp.swift; sourceTree = "<group>"; };
 		A56F1753CFA927A43B5DD851 /* SwiftQuakeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftQuakeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -128,6 +132,8 @@
 				B0E688DDEDA4E19EAD678ACA /* App */,
 				5491E0B7C13034C983A3EB19 /* AppTests */,
 				1294D30B910B87B3910C17DF /* Packages */,
+				07CB24BB79DA9A1F1F40C700 /* COPYING */,
+				7C565AA0D9F46D0A3AF62CEF /* NOTICE */,
 				20EC592021E963F2C8B1F320 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -266,6 +272,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				1499F89A01EEC4FADE05950B /* Assets.xcassets in Resources */,
+				D8719720E3E335FF214D7587 /* COPYING in Resources */,
+				2BC49500B0306393B14AC2F1 /* NOTICE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -322,7 +330,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_MetalCaptureEnabled = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-2.0-or-later";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Based on Quake by id Software. GPL-2.0-or-later; see COPYING and NOTICE.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -507,7 +515,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_MetalCaptureEnabled = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-2.0-or-later";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Based on Quake by id Software. GPL-2.0-or-later; see COPYING and NOTICE.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

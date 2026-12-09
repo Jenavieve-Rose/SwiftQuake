@@ -7,11 +7,29 @@ import QuakeClient
 import QuakeSoftwareRenderer
 
 /// How many pixels the GPU draws the 3D view with.
-public enum RenderResolution: Sendable, Equatable {
-    /// WinQuake's own 320 by 200, scaled up when shown: pixel for pixel what the software renderer draws.
+public enum RenderResolution: Sendable, Equatable, Hashable {
+    /// The 2D layer's own pixels, scaled up when shown: 320 by 200 on a 4:3 screen, pixel for pixel what the
+    /// software renderer draws.
     case classic
     /// One render pixel per device pixel of the image rectangle.
     case native
+    /// This many rows, as wide as the image's shape asks, never more than native.
+    case lines(Int)
+}
+
+/// How the Metal renderer fits the game to its window, and which HUD it draws.
+public struct DisplayOptions: Sendable, Equatable {
+    /// Fill the whole window instead of a centred 4:3 picture. The view widens to the window's shape (Hor+,
+    /// vkQuake's `fov_adapt`) and the 2D layer keeps square pixels.
+    public var fillsWindow = false
+    public var hudStyle = HUDStyle.classic
+    /// How many window pixels each 2D pixel covers when filling the window; 0 picks the largest whole number
+    /// that keeps at least 320 by 200 of 2D layer.
+    public var hudScale = 0
+    /// `scr_sbaralpha`: how opaque the translucent bar's backgrounds are.
+    public var statusBarAlpha: Float = 0.75
+
+    public init() {}
 }
 
 /// What `render` did with a frame.
@@ -35,6 +53,7 @@ public final class MetalRenderer {
     public let queue: any MTLCommandQueue
     public var settings = RendererSettings()
     public var resolution = RenderResolution.classic
+    public var display = DisplayOptions()
 
     let pipelines: RenderPipelines
     let slots = FrameSlots()
@@ -46,7 +65,9 @@ public final class MetalRenderer {
     var targets: SceneTargets?
     /// The level being drawn; a new level replaces it and the old one's buffers go when its frames complete.
     private(set) var level: LevelResources?
-    /// The view rectangle of the last frame, in 320 by 200 screen pixels.
+    /// The 2D layer's size this frame: 320 by 200 unless the window is filled.
+    public private(set) var canvas = ScreenGeometry.classic
+    /// The view rectangle of the last frame, in 2D layer pixels.
     public private(set) var viewRect = PixelRect(x: 0, y: 0, width: 0, height: 0)
     /// The last committed frame's command buffer, for tools that need to wait on it.
     var lastCommandBuffer: (any MTLCommandBuffer)?
@@ -104,6 +125,42 @@ public final class MetalRenderer {
         return outcome
     }
 
+    /// The 2D layer alone over black, at this renderer's canvas: the console and menus while no level is shown.
+    @discardableResult
+    public func renderScreen(_ hud: HUDState, palette: [UInt8], to target: any PresentationTarget)
+        throws(MetalRendererError) -> FrameOutcome
+    {
+        guard let slot = slots.acquire() else { return .skippedBusy }
+        guard let commandBuffer = queue.makeCommandBuffer() else {
+            slots.release(slot)
+            throw .unavailable("a command buffer")
+        }
+        commandBuffer.label = "Screen"
+        let slotsToRelease = slots
+        commandBuffer.addCompletedHandler { _ in slotsToRelease.release(slot) }
+        defer {
+            commandBuffer.commit()
+            lastCommandBuffer = commandBuffer
+        }
+        let arena = arenas[slot]
+        arena.reset()
+        let layout = target.layout
+        try prepareTargets(for: layout)
+        guard let targets else { throw .unavailable("render targets") }
+        // Black first, then the layer: every pixel is drawn, so the scene texture is never read.
+        var layer = drawLayer(hud, lines: 0, viewRect: nil)
+        for index in layer.indices where layer[index] >= 256 { layer[index] = 0 }
+        let scale = SIMD2(Float(targets.width) / Float(canvas.width), Float(targets.height) / Float(canvas.height))
+        let screen = ScreenLayer(
+            overlayOffset: try arena.append(layer),
+            uniformsOffset: try arena.append(
+                ScreenUniforms(viewRect: .zero, renderSize: canvasSize(scale: scale), warp: .zero)))
+        encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer)
+        return try encodePresent(
+            palette: palette, layout: layout, arena: arena, targets: targets, target: target,
+            commandBuffer: commandBuffer)
+    }
+
     private func encode(
         _ frame: RenderFrame, slot: Int, target: any PresentationTarget, commandBuffer: any MTLCommandBuffer
     ) throws(MetalRendererError) -> FrameOutcome {
@@ -127,24 +184,47 @@ public final class MetalRenderer {
     /// The camera, projection and render scale of a frame.
     func frameView(camera: Camera, intermission: Bool, targets: SceneTargets) -> FrameView {
         let projection = ViewProjection(
-            viewSize: settings.viewSize, fieldOfView: camera.fieldOfView.x, intermission: intermission)
+            viewSize: settings.viewSize, fieldOfView: canvas.adaptedFieldOfView(camera.fieldOfView.x),
+            intermission: intermission, screen: canvas,
+            statusBarLines: display.hudStyle.viewFillsScreen ? 0 : nil)
         let orientation = ViewOrientation(camera: camera, screenEdges: projection.screenEdges)
-        let scale = SIMD2(
-            Float(targets.width) / Float(ViewProjection.screenWidth),
-            Float(targets.height) / Float(ViewProjection.screenHeight))
+        let scale = SIMD2(Float(targets.width) / Float(canvas.width), Float(targets.height) / Float(canvas.height))
         return FrameView(camera: camera, orientation: orientation, projection: projection, renderScale: scale)
+    }
+
+    /// The 2D layer for a layout: WinQuake's 320 by 200 in a 4:3 picture, or, filling the window, square pixels
+    /// at a whole-number scale, no larger than the software tables allow.
+    public func canvasGeometry(for layout: PresentationLayout) -> ScreenGeometry {
+        guard display.fillsWindow else { return .classic }
+        let width = max(layout.imageRect.width, 1)
+        let height = max(layout.imageRect.height, 1)
+        // Auto follows vkQuake's default scr_relativescale 2: 0.0026 of the height, rounded to a whole pixel,
+        // and never so large that 320 by 200 no longer fits.
+        let relative = Int((Double(height) * 0.0026).rounded())
+        var scale = display.hudScale > 0 ? display.hudScale : max(1, min(relative, height / 200, width / 320))
+        scale = max(
+            scale, (width + ScreenGeometry.maximumWidth - 1) / ScreenGeometry.maximumWidth,
+            (height + ScreenGeometry.maximumHeight - 1) / ScreenGeometry.maximumHeight)
+        return ScreenGeometry(
+            width: width / scale, height: height / scale, displayAspect: Double(width) / Double(height))
     }
 
     /// The render size the resolution setting asks for on this layout.
     func renderSize(for layout: PresentationLayout) -> (width: Int, height: Int) {
+        let image = layout.imageRect
         switch resolution {
-        case .classic: (ViewProjection.screenWidth, ViewProjection.screenHeight)
-        case .native: (max(layout.imageRect.width, 1), max(layout.imageRect.height, 1))
+        case .classic: return (canvas.width, canvas.height)
+        case .native: return (max(image.width, 1), max(image.height, 1))
+        case .lines(let lines):
+            let height = max(min(lines, image.height), 1)
+            let width = Int((Double(height) * Double(image.width) / Double(max(image.height, 1))).rounded())
+            return (max(width, 1), height)
         }
     }
 
     /// Rebuilds the scene targets when the render size changes (a resize or a resolution switch).
     func prepareTargets(for layout: PresentationLayout) throws(MetalRendererError) {
+        canvas = canvasGeometry(for: layout)
         let size = renderSize(for: layout)
         if let targets, targets.matches(width: size.width, height: size.height) { return }
         targets = try SceneTargets(device: device, width: size.width, height: size.height)

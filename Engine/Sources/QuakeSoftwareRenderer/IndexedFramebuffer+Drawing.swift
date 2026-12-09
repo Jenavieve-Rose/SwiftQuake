@@ -106,13 +106,52 @@ extension IndexedFramebuffer {
     /// Draw_ConsoleBackground: the bottom `lines` rows of the console picture across the top of the screen.
     public mutating func drawConsoleBackground(_ background: IndexedImage, lines: Int) {
         let rows = min(lines, height)
-        guard background.width == width, rows > 0 else { return }
+        guard background.width > 0, rows > 0 else { return }
+        let step = background.width * 0x10000 / width
         for row in 0..<rows {
             let source = (height - lines + row) * ViewProjection.screenHeight / height
             guard source >= 0, source < background.height else { continue }
-            pixels.replaceSubrange(
-                (row * width)..<((row + 1) * width),
-                with: background.pixels[(source * width)..<((source + 1) * width)])
+            let start = source * background.width
+            if background.width == width {
+                pixels.replaceSubrange(
+                    (row * width)..<((row + 1) * width), with: background.pixels[start..<(start + width)])
+            } else {
+                // A wider screen steps through the 320 columns in 16.16 fixed point.
+                var fraction = 0
+                for column in 0..<width {
+                    pixels[row * width + column] = background.pixels[start + min(fraction >> 16, background.width - 1)]
+                    fraction += step
+                }
+            }
+        }
+    }
+
+    /// Draw_Pic clipped to the screen, for pictures a modern HUD lets hang over an edge.
+    public mutating func drawClippedPicture(_ picture: IndexedImage, x: Int, y: Int, masked: Bool) {
+        let left = max(0, -x)
+        let right = min(picture.width, width - x)
+        let top = max(0, -y)
+        let bottom = min(picture.height, height - y)
+        guard left < right, top < bottom else { return }
+        for row in top..<bottom {
+            for column in left..<right {
+                let texel = picture.pixels[row * picture.width + column]
+                if !masked || texel != Self.transparentIndex { pixels[(y + row) * width + x + column] = texel }
+            }
+        }
+    }
+
+    /// Draw_SubPic: part of a picture stretched into a rectangle, nearest texel.
+    public mutating func drawStretchedPart(
+        _ picture: IndexedImage, source: PixelRect, x: Int, y: Int, width drawWidth: Int, height drawHeight: Int
+    ) {
+        guard source.width > 0, source.height > 0, drawWidth > 0, drawHeight > 0 else { return }
+        for row in 0..<drawHeight where y + row >= 0 && y + row < height {
+            let sourceRow = min(source.y + row * source.height / drawHeight, picture.height - 1)
+            for column in 0..<drawWidth where x + column >= 0 && x + column < width {
+                let sourceColumn = min(source.x + column * source.width / drawWidth, picture.width - 1)
+                pixels[(y + row) * width + x + column] = picture.pixels[sourceRow * picture.width + sourceColumn]
+            }
         }
     }
 

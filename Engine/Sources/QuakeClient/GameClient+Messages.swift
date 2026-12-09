@@ -38,6 +38,7 @@ extension GameClient {
         case .intermission: endLevel(.scoreboard, text: nil)
         case .finale(let text): endLevel(.finale, text: text)
         case .cutscene(let text): endLevel(.cutscene, text: text)
+        case .achievement: break
         case .cdTrack(let track, let loop): (state.cdTrack, state.loopTrack) = (track, loop)
         case .sellScreen: state.showsSellScreen = true
         case .entityUpdate(let update): try applyUpdate(update)

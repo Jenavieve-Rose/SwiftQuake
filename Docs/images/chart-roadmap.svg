@@ -62,6 +62,7 @@
 <text class="value" x="690" y="364">14/14</text>
 <text class="label" x="238" y="394" text-anchor="end">Phase 10 · Mission packs and release</text>
 <rect class="track" x="250" y="382" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="394">0/12</text>
+<path d="M250,382 H676.0 Q680.0,382 680.0,386 V394 Q680.0,398 676.0,398 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="394">12/12</text>
 <text class="note" x="24" y="438">A phase closes only when every row is ticked and Scripts/verify.sh is green.</text>
 </svg>

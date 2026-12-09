@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// WinQuake drew its 320 by 200 screen for a 4:3 monitor (vid_win.c's 320x200 mode, `vid.aspect`), so each
-// pixel was 1.2 times taller than wide. The layout keeps that shape in a window of any size and scale.
+// WinQuake drew every video mode for a 4:3 monitor (vid_win.c, `vid.aspect`), so a 320 by 200 pixel was
+// 1.2 times taller than wide. The layout keeps that shape in a window of any size and scale.
 
-/// Where the 320 by 200 screen lands in a window's drawable: the largest 4:3 rectangle that fits, centred,
-/// with black bars filling the rest; or, scaled by whole numbers, the largest exact multiple of 320 by 200.
+/// Where the screen lands in a window's drawable: the largest rectangle of its display shape that fits,
+/// centred, with black bars filling the rest; the largest exact multiple of its size; or the whole drawable.
 public struct PresentationLayout: Sendable, Equatable {
     /// How the screen is fitted to the window.
     public enum Scaling: String, Sendable, CaseIterable {
@@ -11,10 +11,15 @@ public struct PresentationLayout: Sendable, Equatable {
         case aspectCorrect
         /// Square pixels at the largest whole multiple that fits, so every pixel is the same size.
         case integer
+        /// The whole drawable, for a screen laid out to the window's own shape.
+        case fill
     }
 
     /// The shape of the monitor the screen was drawn for.
     public static let displayAspect = 4.0 / 3.0
+
+    /// The screen shown: its size in pixels and display shape.
+    public let screen: ScreenGeometry
 
     /// The drawable's size in device pixels: the view's size in points times the backing scale.
     public let drawableWidth: Int
@@ -23,21 +28,29 @@ public struct PresentationLayout: Sendable, Equatable {
     public let imageRect: PixelRect
 
     /// Lays out a view `pointWidth` by `pointHeight` points on a display with `backingScale` pixels per point.
-    public init(pointWidth: Double, pointHeight: Double, backingScale: Double, scaling: Scaling = .aspectCorrect) {
+    public init(
+        pointWidth: Double, pointHeight: Double, backingScale: Double, scaling: Scaling = .aspectCorrect,
+        screen: ScreenGeometry = .classic
+    ) {
+        self.screen = screen
         drawableWidth = max(1, Int((pointWidth * backingScale).rounded()))
         drawableHeight = max(1, Int((pointHeight * backingScale).rounded()))
         let width: Int
         let height: Int
-        let multiple = min(drawableWidth / ViewProjection.screenWidth, drawableHeight / ViewProjection.screenHeight)
-        if scaling == .integer, multiple >= 1 {
-            width = ViewProjection.screenWidth * multiple
-            height = ViewProjection.screenHeight * multiple
-        } else if Double(drawableWidth) <= Double(drawableHeight) * Self.displayAspect {
+        let multiple = min(drawableWidth / screen.width, drawableHeight / screen.height)
+        let aspect = screen.displayAspect
+        if scaling == .fill {
             width = drawableWidth
-            height = max(1, Int((Double(drawableWidth) / Self.displayAspect).rounded()))
+            height = drawableHeight
+        } else if scaling == .integer, multiple >= 1 {
+            width = screen.width * multiple
+            height = screen.height * multiple
+        } else if Double(drawableWidth) <= Double(drawableHeight) * aspect {
+            width = drawableWidth
+            height = max(1, Int((Double(drawableWidth) / aspect).rounded()))
         } else {
             height = drawableHeight
-            width = max(1, Int((Double(drawableHeight) * Self.displayAspect).rounded()))
+            width = max(1, Int((Double(drawableHeight) * aspect).rounded()))
         }
         imageRect = PixelRect(
             x: (drawableWidth - width) / 2, y: (drawableHeight - height) / 2, width: width, height: height)
@@ -47,8 +60,7 @@ public struct PresentationLayout: Sendable, Equatable {
     /// unless scaled by whole numbers, when both are the same.
     public var pixelPitch: SIMD2<Double> {
         SIMD2(
-            Double(imageRect.width) / Double(ViewProjection.screenWidth),
-            Double(imageRect.height) / Double(ViewProjection.screenHeight))
+            Double(imageRect.width) / Double(screen.width), Double(imageRect.height) / Double(screen.height))
     }
 
     /// The screen pixel shown at drawable pixel (`x`, `y`), or nil in the bars around the image.
@@ -57,6 +69,6 @@ public struct PresentationLayout: Sendable, Equatable {
         let pitch = pixelPitch
         let column = Int((Double(x - imageRect.x) + 0.5) / pitch.x)
         let row = Int((Double(y - imageRect.y) + 0.5) / pitch.y)
-        return (min(column, ViewProjection.screenWidth - 1), min(row, ViewProjection.screenHeight - 1))
+        return (min(column, screen.width - 1), min(row, screen.height - 1))
     }
 }

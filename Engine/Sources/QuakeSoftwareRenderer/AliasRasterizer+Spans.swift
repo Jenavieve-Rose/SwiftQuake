@@ -97,10 +97,10 @@ private struct LeftEdgeSteps {
     var light: Int32 = 0
     var depth: Int32 = 0
 
-    init(across: Int32, lightStepX: Int32, gradients: AliasGradients, skinWidth: Int32) {
+    init(across: Int32, lightStepX: Int32, gradients: AliasGradients, skinWidth: Int32, rowWidth: Int) {
         let s = gradients.sY &+ gradients.sX &* across
         let t = gradients.tY &+ gradients.tX &* across
-        destination = ViewProjection.screenWidth + Int(across)
+        destination = rowWidth + Int(across)
         count = across
         texel = Int((s >> 16) &+ (t >> 16) &* skinWidth)
         sFraction = s & 0xFFFF
@@ -118,7 +118,7 @@ extension AliasRasterizer {
     ) {
         var height = bottom.y &- top.y
         var package = AliasSpanPackage(
-            destination: Int(top.y) * ViewProjection.screenWidth + Int(top.x), count: top.x &- rightX,
+            destination: Int(top.y) * rowWidth + Int(top.x), count: top.x &- rightX,
             texel: Int((top.s >> 16) &+ (top.t >> 16) &* setup.skinWidth),
             sFraction: keepsFraction ? top.s & 0xFFFF : 0, tFraction: keepsFraction ? top.t & 0xFFFF : 0,
             light: top.light, depth: top.depth)
@@ -132,9 +132,11 @@ extension AliasRasterizer {
         stepper = EdgeStepper(from: SIMD2(top.x, top.y), to: SIMD2(bottom.x, bottom.y))
         let lightStepX = stepper.baseStep < 0 ? gradients.lightX &- 1 : gradients.lightX
         let base = LeftEdgeSteps(
-            across: stepper.baseStep, lightStepX: lightStepX, gradients: gradients, skinWidth: setup.skinWidth)
+            across: stepper.baseStep, lightStepX: lightStepX, gradients: gradients, skinWidth: setup.skinWidth,
+            rowWidth: rowWidth)
         let extra = LeftEdgeSteps(
-            across: stepper.baseStep &+ 1, lightStepX: lightStepX, gradients: gradients, skinWidth: setup.skinWidth)
+            across: stepper.baseStep &+ 1, lightStepX: lightStepX, gradients: gradients, skinWidth: setup.skinWidth,
+            rowWidth: rowWidth)
         while height > 0 && written < packages.count {
             packages[written] = package
             written += 1

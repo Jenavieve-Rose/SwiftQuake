@@ -48,6 +48,18 @@ struct MissionPackTests {
         #expect(files.looseFileURL("../id1/music/track02.wav") == nil)
     }
 
+    @Test("The game folder says which pack's engine rules apply, as Quakespasm decides from -game")
+    func detectsMissionPack() throws {
+        #expect(try GameFileSystem(directory: base).missionPack == nil)
+        #expect(try GameFileSystem(directory: base, game: "id1").missionPack == nil)
+        for pack in MissionPack.allCases
+        where FileManager.default.fileExists(
+            atPath: base.deletingLastPathComponent().appending(path: pack.rawValue + "/pak0.pak").path)
+        {
+            #expect(try GameFileSystem(directory: base, game: pack.rawValue).missionPack == pack)
+        }
+    }
+
     @Test("An unknown game folder is refused")
     func refusesUnknown() {
         #expect(throws: MalformedDataError.self) { try GameFileSystem(directory: base, game: "nonesuch") }

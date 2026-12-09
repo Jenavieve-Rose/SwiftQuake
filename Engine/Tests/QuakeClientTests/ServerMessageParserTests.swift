@@ -12,6 +12,19 @@ struct ServerMessageParserTests {
         return messages
     }
 
+    @Test("The re-release's svc_achievement (52) is read and ignored; 53 is still illegible")
+    func achievement() throws {
+        let bytes: [UInt8] = [52] + Array("ACH_SECRET".utf8) + [0, 1]
+        let messages = try parse(bytes)
+        #expect(messages.count == 2)
+        guard case .achievement(let name) = messages[0] else {
+            Issue.record("\(messages[0])")
+            return
+        }
+        #expect(name == "ACH_SECRET")
+        #expect(throws: ProtocolViolation.self) { try parse([53]) }
+    }
+
     @Test("A compact update reads its second flag byte, a long entity number and only the flagged fields")
     func entityUpdate() throws {
         var datagram = DatagramBuilder()

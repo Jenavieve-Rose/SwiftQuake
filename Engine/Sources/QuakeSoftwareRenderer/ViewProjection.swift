@@ -36,6 +36,8 @@ package struct ViewProjection: Sendable {
     package static let minimumViewWidth = 96
 
     package let rect: PixelRect
+    /// The whole screen the view sits in (`vid`).
+    package let screen: ScreenGeometry
     /// Rows at the bottom of the screen kept for the status bar (`sb_lines`).
     package let statusBarLineCount: Int
     package let horizontalFieldOfView: Float
@@ -71,11 +73,6 @@ package struct ViewProjection: Sendable {
     package let particleRight: Int
     package let particleBottom: Int
 
-    /// `vid.aspect` for a 320 by 200 screen shown at 4:3.
-    package static var screenAspect: Float {
-        Float(Double(Float(screenHeight) / Float(screenWidth)) * (320.0 / 240.0))
-    }
-
     /// `sb_lines` for a view size, as SCR_CalcRefdef chooses it.
     package static func statusBarLines(viewSize: Float, intermission: Bool) -> Int {
         let size = intermission ? 120 : viewSize
@@ -85,7 +82,11 @@ package struct ViewProjection: Sendable {
     }
 
     /// R_SetVrect: the view rectangle inside the full screen, leaving `lineAdjust` rows for the status bar.
-    package static func viewRect(viewSize: Float, lineAdjust: Int, intermission: Bool) -> PixelRect {
+    package static func viewRect(
+        viewSize: Float, lineAdjust: Int, intermission: Bool, screen: ScreenGeometry = .classic
+    ) -> PixelRect {
+        let screenWidth = screen.width
+        let screenHeight = screen.height
         var size = viewSize > 100 ? 100 : viewSize
         var adjust = lineAdjust
         if intermission {
@@ -107,9 +108,13 @@ package struct ViewProjection: Sendable {
     }
 
     /// R_ViewChanged and D_ViewChanged for a view size and horizontal field of view.
-    package init(viewSize: Float, fieldOfView: Float, intermission: Bool) {
-        let lines = Self.statusBarLines(viewSize: viewSize, intermission: intermission)
-        let rect = Self.viewRect(viewSize: viewSize, lineAdjust: lines, intermission: intermission)
+    package init(
+        viewSize: Float, fieldOfView: Float, intermission: Bool, screen: ScreenGeometry = .classic,
+        statusBarLines: Int? = nil
+    ) {
+        let lines = statusBarLines ?? Self.statusBarLines(viewSize: viewSize, intermission: intermission)
+        let rect = Self.viewRect(viewSize: viewSize, lineAdjust: lines, intermission: intermission, screen: screen)
+        self.screen = screen
         self.rect = rect
         statusBarLineCount = lines
         fieldOfViewX = fieldOfView
@@ -121,7 +126,7 @@ package struct ViewProjection: Sendable {
         bottomLimit = Float(Double(Float(rect.bottom)) - 0.5)
         leftLimitFixed = (Int32(rect.x) << 20) + (1 << 19) - 1
         rightLimitFixed = (Int32(rect.right) << 20) + (1 << 19) - 1
-        let aspect = Self.screenAspect
+        let aspect = screen.pixelAspect
         pixelAspect = aspect
         let width = Float(rect.width)
         let height = Float(rect.height)

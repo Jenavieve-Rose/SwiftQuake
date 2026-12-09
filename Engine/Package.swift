@@ -82,7 +82,8 @@ let package = Package(
         .executableTarget(
             name: "quaketool",
             dependencies: [
-                "QuakeSoftwareRenderer", "QuakeClient", "QuakeHost", "QuakeVM", "QuakeAssets", "QuakeFoundation",
+                "QuakeSoftwareRenderer", "QuakeMetalRenderer", "QuakeClient", "QuakeHost", "QuakeVM", "QuakeAssets",
+                "QuakeFoundation",
             ],
             swiftSettings: strictSwiftSettings
         ),

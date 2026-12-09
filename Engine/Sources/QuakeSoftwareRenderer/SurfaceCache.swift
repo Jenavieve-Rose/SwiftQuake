@@ -28,6 +28,13 @@ struct SurfaceCache: Sendable {
     /// WinQuake's cache for a 320 by 200 screen.
     static let byteBudget = 600 * 1024
 
+    /// The most bytes kept (D_SurfaceCacheForRes for the current screen).
+    let byteBudget: Int
+
+    init(byteBudget: Int = Self.byteBudget) {
+        self.byteBudget = byteBudget
+    }
+
     private(set) var entries: [SurfaceCacheKey: CachedSurface] = [:]
     private(set) var byteCount = 0
 
@@ -51,7 +58,7 @@ struct SurfaceCache: Sendable {
     /// Stores a newly built surface, evicting the least recently used ones to stay within the budget.
     mutating func store(_ surface: CachedSurface, for key: SurfaceCacheKey) {
         if let old = entries.removeValue(forKey: key) { byteCount -= old.pixels.count }
-        while byteCount + surface.pixels.count > Self.byteBudget,
+        while byteCount + surface.pixels.count > byteBudget,
             let oldest = entries.min(by: { $0.value.lastUsedFrame < $1.value.lastUsedFrame })
         {
             byteCount -= oldest.value.pixels.count

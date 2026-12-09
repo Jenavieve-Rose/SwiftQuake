@@ -23,6 +23,8 @@ public final class LayerPresentationTarget: PresentationTarget {
     public let layer: CAMetalLayer
     /// How the screen fits the layer: the app scales the software renderer by whole numbers.
     public var scaling: PresentationLayout.Scaling = .aspectCorrect
+    /// The screen being shown: the software renderer's video mode.
+    public var screen = ScreenGeometry.classic
     private var drawable: (any CAMetalDrawable)?
 
     public init(layer: CAMetalLayer) {
@@ -34,7 +36,7 @@ public final class LayerPresentationTarget: PresentationTarget {
     public var layout: PresentationLayout {
         PresentationLayout(
             pointWidth: layer.bounds.width, pointHeight: layer.bounds.height, backingScale: layer.contentsScale,
-            scaling: scaling)
+            scaling: scaling, screen: screen)
     }
 
     public func nextTexture() -> (any MTLTexture)? {
@@ -57,7 +59,9 @@ public final class OffscreenPresentationTarget: PresentationTarget {
     public let texture: any MTLTexture
     public let layout: PresentationLayout
 
-    public init(device: any MTLDevice, width: Int, height: Int) throws(MetalRendererError) {
+    public init(
+        device: any MTLDevice, width: Int, height: Int, scaling: PresentationLayout.Scaling = .aspectCorrect
+    ) throws(MetalRendererError) {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: TargetFormat.presentation, width: width, height: height, mipmapped: false)
         descriptor.storageMode = .shared
@@ -67,7 +71,8 @@ public final class OffscreenPresentationTarget: PresentationTarget {
         }
         texture.label = "Offscreen target"
         self.texture = texture
-        layout = PresentationLayout(pointWidth: Double(width), pointHeight: Double(height), backingScale: 1)
+        layout = PresentationLayout(
+            pointWidth: Double(width), pointHeight: Double(height), backingScale: 1, scaling: scaling)
     }
 
     public func nextTexture() -> (any MTLTexture)? { texture }

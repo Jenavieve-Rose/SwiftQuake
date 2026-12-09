@@ -126,5 +126,7 @@ public enum ServerMessage: Sendable, Equatable {
     case cdTrack(track: Int, loop: Int)
     case sellScreen
     case cutscene(String)
+    /// The re-release's `svc_achievement`: an achievement's name, ignored.
+    case achievement(String)
     case entityUpdate(EntityUpdate)
 }

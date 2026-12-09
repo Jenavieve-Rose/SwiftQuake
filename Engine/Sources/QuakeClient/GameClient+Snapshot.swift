@@ -42,7 +42,7 @@ extension GameClient {
 
     /// The 2D layer's state, also when there is no level to draw (the console and menus at start-up).
     public func hudState() -> HUDState {
-        HUDState(
+        var hud = HUDState(
             time: state.time, stats: state.stats, items: state.items, itemPickupTimes: state.itemPickupTimes,
             faceFlinchTime: state.faceFlinchTime, scores: state.scores, gameType: state.gameType,
             levelName: state.world?.levelName ?? "", intermission: state.intermission,
@@ -50,5 +50,7 @@ extension GameClient {
             centerPrintTime: state.centerPrintTime, isPaused: state.isPaused, showsSellScreen: state.showsSellScreen,
             consoleHeight: consoleHeight, printedText: state.printedText,
             printedCount: state.printedCount, viewEntity: state.viewEntity)
+        hud.missionPack = assets.files.missionPack
+        return hud
     }
 }

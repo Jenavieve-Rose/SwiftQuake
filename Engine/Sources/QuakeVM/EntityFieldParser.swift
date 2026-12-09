@@ -45,11 +45,7 @@ struct EntityFieldParser {
         case .float:
             return .float(Self.cFloat(text))
         case .vector:
-            // Split on single spaces as the C loop does; a missing component reads as zero.
-            let parts = String(text.prefix(Self.vectorTextCapacity)).split(
-                separator: " ", omittingEmptySubsequences: false)
-            let components = (0..<3).map { parts.indices.contains($0) ? Self.cFloat(String(parts[$0])) : 0 }
-            return .vector(SIMD3(components[0], components[1], components[2]))
+            return .vector(Self.parseVector(text, buffer: &machine.vectorParseBuffer))
         case .entity:
             let number = QuakeNumber.leadingInteger(of: text)
             guard (0..<EntityStore.capacity).contains(number) else { throw .invalidEntity(number) }
@@ -68,6 +64,26 @@ struct EntityFieldParser {
         case .void, .pointer:
             return .void
         }
+    }
+
+    /// ED_ParseEpair's vector loop: `strcpy` into the 128-byte buffer, then three times skip to the next space
+    /// or terminator, end the number there and read it. A vector with fewer than three numbers steps past its
+    /// own terminator into what the previous vector left in the buffer, as C does (`r1m4`'s `"mangle" "20"`).
+    static func parseVector(_ text: String, buffer: inout [UInt8]) -> SIMD3<Float> {
+        let bytes = Array(text.utf8.prefix(vectorTextCapacity))
+        buffer.replaceSubrange(0..<bytes.count, with: bytes)
+        buffer[bytes.count] = 0
+        var components = SIMD3<Float>()
+        var start = 0
+        for index in 0..<3 {
+            var end = start
+            while end < buffer.count, buffer[end] != 0, buffer[end] != UInt8(ascii: " ") { end += 1 }
+            if end < buffer.count { buffer[end] = 0 }
+            let number = start < buffer.count ? buffer[start..<end] : []
+            components[index] = cFloat(String(decoding: number, as: UTF8.self))
+            start = end + 1
+        }
+        return components
     }
 
     /// The C library's `atof`, which the map and save parsers use (not Quake's own `Q_atof`), read in the

@@ -49,7 +49,7 @@ extension MetalRenderer {
             commandBuffer: commandBuffer)
         let layer = ScreenLayer(
             overlayOffset: try arena.append(
-                [UInt16](repeating: 256, count: ViewProjection.screenWidth * ViewProjection.screenHeight)),
+                [UInt16](repeating: 256, count: canvas.width * canvas.height)),
             uniformsOffset: try arena.append(calibrationScreen(view)))
         encodeCompose(layer, targets: targets, arena: arena, commandBuffer: commandBuffer)
         return try encodePresent(
@@ -107,9 +107,7 @@ extension MetalRenderer {
             viewRect: SIMD4(
                 Int32(viewport.originX.rounded()), Int32(viewport.originY.rounded()), Int32(viewport.width.rounded()),
                 Int32(viewport.height.rounded())),
-            renderSize: SIMD4(
-                Int32(Float(ViewProjection.screenWidth) * scale.x), Int32(Float(ViewProjection.screenHeight) * scale.y),
-                Int32(ViewProjection.screenWidth), Int32(ViewProjection.screenHeight)),
+            renderSize: canvasSize(scale: scale),
             warp: .zero)
     }
 }

@@ -82,6 +82,7 @@ public struct ServerMessageParser: Sendable {
         case .cdTrack: return .cdTrack(track: try byte(), loop: try byte())
         case .sellScreen: return .sellScreen
         case .cutscene: return .cutscene(try string())
+        case .achievement: return .achievement(try string())
         }
     }
 

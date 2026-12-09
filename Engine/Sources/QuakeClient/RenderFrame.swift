@@ -28,6 +28,10 @@ public struct HUDState: Sendable, Equatable {
     public var viewEntity: Int
     /// What the host draws over the game: the console's input line, the chat line and the menu.
     public var screen = ScreenInput()
+    /// The mission pack being played, whose weapons and items the status bar draws.
+    public var missionPack: MissionPack?
+    /// `teamplay` on this machine: *Rogue*'s bar shows team colours behind the face for values 4 to 6.
+    public var teamPlay: Float = 0
 }
 
 /// One finished client frame: an immutable snapshot that renderers and audio read without touching game state.

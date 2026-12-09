@@ -17,11 +17,45 @@ struct OverlayState: Sendable {
     var previousTime: Double?
 }
 
+/// How the status bar is drawn. The software renderer always draws WinQuake's bar; the Metal renderer can
+/// also draw vkQuake's alternatives (`scr_style`, `scr_sbaralpha`).
+public enum HUDStyle: Int, Sendable, CaseIterable {
+    /// WinQuake's bar and inventory, the view shrunk above them.
+    case classic
+    /// The same bar with see-through backgrounds over a full-height view (`scr_sbaralpha` below 1).
+    case translucent
+    /// vkQuake's modern HUD: health and armour at the bottom left, ammunition at the bottom right and the
+    /// weapons down the right edge, over a full-height view.
+    case modern
+
+    /// Whether the 3D view fills the screen behind the HUD rather than stopping above the bar.
+    public var viewFillsScreen: Bool { self != .classic }
+}
+
+/// Where the 2D layer puts things on a screen that may be wider or taller than 320 by 200.
+package struct OverlayLayout: Sendable, Equatable {
+    package var hudStyle = HUDStyle.classic
+    /// vkQuake's CANVAS_MENU: the menus' 320 by 200 area centred down the screen as well as across.
+    /// WinQuake centres it across only.
+    package var centresMenusVertically = false
+    /// The 3D view's rectangle; the screen around it is covered with the back tile (SCR_TileClear).
+    /// Nil when no view is drawn.
+    package var viewRect: PixelRect?
+    /// Draw the bar's background pictures. The Metal renderer leaves them out once to learn which pixels
+    /// are background, so it can show them see-through.
+    package var drawsBarBackgrounds = true
+    /// The crosshair over the view, when `crosshair` is on.
+    package var crosshair: CrosshairPlacement?
+
+    package init() {}
+}
+
 /// The 2D layer over the 3D view: status bar, intermission and finale, pause picture, centred text and the
 /// console. Both renderers draw it with this one type, so their 2D pixels are the same.
 package struct ScreenOverlay: Sendable {
     package internal(set) var pictures: PictureLibrary
     var state = OverlayState()
+    package var layout = OverlayLayout()
 
     package init(pictures: PictureLibrary) {
         self.pictures = pictures
@@ -44,7 +78,24 @@ package struct ScreenOverlay: Sendable {
             state.centerText = hud.centerText
             state.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
         }
-        let bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
+        if state.console.lineWidth != (framebuffer.width >> 3) - 2 {
+            state.console.resize(toScreenWidth: framebuffer.width)
+        }
+        var bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
+        bar.screenWidth = framebuffer.width
+        bar.screenHeight = framebuffer.height
+        bar.drawsBackgrounds = layout.drawsBarBackgrounds
+        if hud.intermission == nil, let view = layout.viewRect, layout.hudStyle == .classic {
+            tileClear(around: view, above: framebuffer.height - lineAdjust, into: &framebuffer)
+        }
+        if let crosshair = layout.crosshair, let view = layout.viewRect {
+            // V_RenderView: Draw_Character with the '+' glyph's corner at the view's centre plus the offset.
+            let x = Int(Float(view.x + view.width / 2) + crosshair.x)
+            let y = Int(Float(view.y + view.height / 2) + crosshair.y)
+            if y > -8, y <= framebuffer.height - 8 {
+                framebuffer.drawCharacter(UInt8(ascii: "+"), x: x, y: y, sheet: pictures.characters)
+            }
+        }
         switch hud.intermission {
         case .scoreboard:
             bar.drawIntermission(into: &framebuffer)
@@ -56,10 +107,35 @@ package struct ScreenOverlay: Sendable {
         case nil:
             drawPause(hud, into: &framebuffer)
             drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
-            if hud.consoleHeight != Float(ViewProjection.screenHeight) { bar.draw(into: &framebuffer) }
+            if consoleLines(hud, screenHeight: framebuffer.height) != framebuffer.height {
+                if layout.hudStyle == .modern {
+                    bar.drawModern(into: &framebuffer)
+                } else {
+                    bar.draw(into: &framebuffer)
+                }
+            }
             drawConsoleOrNotify(hud, notifyTime: notifyTime, into: &framebuffer)
         }
         drawMenu(hud.screen.menu, into: &framebuffer)
+    }
+
+    /// The console's height in this screen's rows: the client counts it out of 200.
+    func consoleLines(_ hud: HUDState, screenHeight: Int) -> Int {
+        Int(Int32(saturating: hud.consoleHeight * (Float(screenHeight) / 200)))
+    }
+
+    // SCR_TileClear: the back tile wherever the view and the bar leave the screen showing.
+    private func tileClear(around view: PixelRect, above bottom: Int, into framebuffer: inout IndexedFramebuffer) {
+        guard let tile = pictures.wadPicture("backtile") else { return }
+        if view.y > 0 { framebuffer.tile(tile, x: 0, y: 0, width: framebuffer.width, height: view.y) }
+        if view.bottom < bottom {
+            framebuffer.tile(tile, x: 0, y: view.bottom, width: framebuffer.width, height: bottom - view.bottom)
+        }
+        if view.x > 0 { framebuffer.tile(tile, x: 0, y: view.y, width: view.x, height: view.height) }
+        if view.right < framebuffer.width {
+            framebuffer.tile(
+                tile, x: view.right, y: view.y, width: framebuffer.width - view.right, height: view.height)
+        }
     }
 
     // Feeds the console every text printed since the last frame; a fresh client starts the count again.
@@ -109,7 +185,7 @@ package struct ScreenOverlay: Sendable {
     private func drawConsoleOrNotify(_ hud: HUDState, notifyTime: Double, into framebuffer: inout IndexedFramebuffer) {
         if hud.consoleHeight != 0 {
             framebuffer.drawConsole(
-                state.console, lines: Int(Int32(saturating: hud.consoleHeight)),
+                state.console, lines: consoleLines(hud, screenHeight: framebuffer.height),
                 background: pictures.loadedPicture(at: PictureLibrary.consoleBackground), input: hud.screen,
                 sheet: pictures.characters)
         } else {
@@ -122,7 +198,9 @@ package struct ScreenOverlay: Sendable {
 
 extension SoftwareRenderer {
     /// The 2D layer drawn straight onto the finished 3D view.
-    func drawOverlay(_ hud: HUDState, lineAdjust: Int) {
+    func drawOverlay(_ hud: HUDState, lineAdjust: Int, viewRect: PixelRect?) {
+        screenOverlay.layout.viewRect = viewRect
+        screenOverlay.layout.crosshair = settings.crosshair
         screenOverlay.draw(hud, lineAdjust: lineAdjust, notifyTime: settings.notifyTime, into: &framebuffer)
     }
 }

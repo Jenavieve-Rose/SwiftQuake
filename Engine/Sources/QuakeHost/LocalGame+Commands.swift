@@ -13,7 +13,7 @@ import QuakeVM
 
 extension LocalGame {
     /// Commands the server runs for the player when the console forwards them.
-    static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team"]
+    static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
         "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
@@ -35,7 +35,18 @@ extension LocalGame {
             ("samelevel", "0", false), ("temp1", "0", false), ("registered", "1", false),
             ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
             ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
-            ("scr_conspeed", "300", false), ("con_notifytime", "3", false), ("hostname", "UNNAMED", false),
+            ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
+            ("crosshair", "0", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
+            ("hostname", "UNNAMED", false),
+            // vid_win.c: the mode in use (-1 until one is chosen) and the one to start in.
+            ("vid_mode", "-1", false), ("_vid_default_mode_win", "\(VideoMode.defaultMode)", true),
+            ("vid_integerscale", "0", true), ("vid_fullscreen", "0", false),
+            // The Metal renderer's display: fill the window, render rows (0 native, -1 the 2D layer's own),
+            // HUD style (0 classic, 1 translucent, 2 modern), HUD scale (0 auto) and the bar's opacity.
+            ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
+            ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
+            // The window's drawable in pixels, kept current by the app for the video menu.
+            ("vid_width", "0", false), ("vid_height", "0", false),
         ]
         for (name, value, isArchived) in clientVariables {
             interpreter.registerVariable(ConsoleVariable(name, defaultValue: value, isArchived: isArchived))
@@ -145,7 +156,8 @@ extension LocalGame {
             var next = try GameServer(
                 level: level, map: map, program: program, resources: assets,
                 consoleVariables: variables.assignments, random: client.random,
-                maximumClients: multiplayer.maximumClients, previous: previous)
+                maximumClients: multiplayer.maximumClients, previous: previous,
+                missionPack: assets.files.missionPack)
             next.recordsPlayerTouches = recordsPlayerTouches
             client.random = next.random
             Self.copy(next.consoleVariables, into: &variables)

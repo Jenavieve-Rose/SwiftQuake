@@ -505,6 +505,60 @@ static void encounter(void) {
     }
     if (played!=120) Sys_Error("Local encounter signon failed");
 }
+/* Campaign checkpoints (Phase 10): sign on to the map named by `+map`, turn on god mode and let the level settle,
+   then move the player into each trigger_secret, each item_sigil and the first trigger_changelevel in edict order,
+   20 frames apiece, and press fire twice through the intermission that follows. A row after each step records the
+   secrets found, the server flags, the intermission and the level. */
+static int campaign_frames(int count) {
+    int i;
+    for (i=0;i<count;i++) { wall_clock+=1.0f/60; Host_Frame(1.0f/60); }
+    return count;
+}
+static void campaign_row(FILE *out, const char *step, int entity) {
+    const char *name = "";
+    edict_t *player = EDICT_NUM(1);
+    if (entity > 0 && entity < sv.num_edicts && !EDICT_NUM(entity)->free) name = pr_strings + EDICT_NUM(entity)->v.classname;
+    fprintf(out,"%s\t%d\t%s\t%d\t%d\t%d\t%d\t%s\t%d\t%d\n", step, entity, name,
+            (int)pr_global_struct->found_secrets, (int)pr_global_struct->total_secrets,
+            (int)pr_global_struct->serverflags, cl.intermission, sv.name, (int)player->v.health, (int)player->v.items);
+}
+static void campaign(void) {
+    FILE *out=output("campaign.tsv");
+    int frame, targets[64], count=0, i, e;
+    static const char *kinds[] = {"trigger_secret", "item_sigil", "trigger_changelevel"};
+    fprintf(out,"step\tentity\tclassname\tsecrets\ttotal\tserverflags\tintermission\tmap\thealth\titems\n");
+    for (frame=0; frame<600 && !(cls.signon==SIGNONS && sv.active); frame++) campaign_frames(1);
+    if (!(cls.signon==SIGNONS && sv.active)) Sys_Error("Campaign signon failed");
+    Cbuf_AddText("god\n");
+    campaign_frames(10);
+    campaign_row(out, "start", 0);
+    for (i=0;i<3;i++)
+        for (e=1;e<sv.num_edicts && count<64;e++) {
+            edict_t *ed = EDICT_NUM(e);
+            if (ed->free || strcmp(pr_strings + ed->v.classname, kinds[i])) continue;
+            targets[count++] = e;
+            if (i==2) break;
+        }
+    for (i=0;i<count && !cl.intermission;i++) {
+        edict_t *player = EDICT_NUM(1), *target = EDICT_NUM(targets[i]);
+        if (target->free) { campaign_row(out, "gone", targets[i]); continue; }
+        VectorAdd(target->v.absmin, target->v.absmax, player->v.origin);
+        VectorScale(player->v.origin, 0.5, player->v.origin);
+        SV_LinkEdict(player, true);
+        campaign_frames(20);
+        if (!sv.active || cls.signon!=SIGNONS) Sys_Error("Campaign stopped at entity %d", targets[i]);
+        campaign_row(out, "touch", targets[i]);
+    }
+    for (i=0;i<2 && cl.intermission;i++) {
+        campaign_frames(330);
+        Cbuf_AddText("+attack\n");
+        campaign_frames(10);
+        Cbuf_AddText("-attack\n");
+        campaign_frames(60);
+        campaign_row(out, "exit", 0);
+    }
+    fclose(out);
+}
 static void wire_fixture(FILE *file, const char *name, int flags, int sequence, sizebuf_t *body) {
     unsigned int header = BigLong(flags | (body->cursize + (flags == NETFLAG_CTL ? 4 : 8)));
     unsigned int seq = BigLong(sequence);
@@ -636,7 +690,7 @@ int main(int argc, char **argv) {
     parms.memsize = 32 * 1024 * 1024;
     // The original VM represents static and hunk strings as 32-bit relative offsets.
     static union { long double alignment; byte bytes[32*1024*1024]; } spawn_heap;
-    parms.membase = mode && (!strcmp(mode,"spawn") || !strcmp(mode,"encounter") || !strcmp(mode,"netpeer")) ? spawn_heap.bytes : calloc(1, parms.memsize);
+    parms.membase = mode && (!strcmp(mode,"spawn") || !strcmp(mode,"encounter") || !strcmp(mode,"campaign") || !strcmp(mode,"netpeer")) ? spawn_heap.bytes : calloc(1, parms.memsize);
     if (!parms.membase) Sys_Error("Reference heap unavailable");
     parms.basedir = ".";
     COM_InitArgv(argc, argv);
@@ -655,6 +709,7 @@ int main(int argc, char **argv) {
         SV_SpawnServer(getenv("QUAKE_REFERENCE_MAP"));
         return 1;
     }
+    else if (mode && !strcmp(mode,"campaign")) campaign();
     else if(mode && !strcmp(mode,"encounter")) {
         const char *path=getenv("QUAKE_ROUTE");
         if (path) route(path); else encounter();

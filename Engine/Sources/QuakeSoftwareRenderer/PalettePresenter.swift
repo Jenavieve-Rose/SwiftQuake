@@ -17,43 +17,55 @@ public final class PalettePresenter {
 
     public let device: any MTLDevice
     private let pipeline: any MTLRenderPipelineState
-    private let texels: any MTLBuffer
-    /// The screen as the GPU sees it: a view of `texels`.
-    public let screenTexture: any MTLTexture
-    private let texelsPerRow: Int
+    private var texels: any MTLBuffer
+    /// The screen as the GPU sees it: a view of `texels`, the size of the last framebuffer uploaded.
+    public private(set) var screenTexture: any MTLTexture
+    private var texelsPerRow: Int
     /// The palette as packed BGRA texels, rebuilt only when the palette changes.
     private var lookup = [UInt32](repeating: 0, count: Palette.colorCount)
     private var lookupPalette: [UInt8] = []
 
     public init(device: any MTLDevice) throws(PresentationError) {
         self.device = device
-        let width = ViewProjection.screenWidth
+        (texels, screenTexture, texelsPerRow) = try Self.makeScreen(
+            device: device, width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
+        pipeline = try Self.makePipeline(device: device)
+    }
+
+    // A shared buffer and a texture over it: the CPU writes, the GPU reads in place.
+    private static func makeScreen(device: any MTLDevice, width: Int, height: Int) throws(PresentationError) -> (
+        any MTLBuffer, any MTLTexture, Int
+    ) {
         let alignment = device.minimumLinearTextureAlignment(for: Self.pixelFormat)
         let rowBytes = (width * Self.bytesPerTexel + alignment - 1) / alignment * alignment
-        texelsPerRow = rowBytes / Self.bytesPerTexel
-        guard
-            let buffer = device.makeBuffer(length: rowBytes * ViewProjection.screenHeight, options: .storageModeShared)
-        else { throw .unavailable("screen buffer") }
+        guard let buffer = device.makeBuffer(length: rowBytes * height, options: .storageModeShared) else {
+            throw .unavailable("screen buffer")
+        }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: Self.pixelFormat, width: width, height: ViewProjection.screenHeight, mipmapped: false)
+            pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.storageMode = .shared
         descriptor.usage = .shaderRead
         guard let texture = buffer.makeTexture(descriptor: descriptor, offset: 0, bytesPerRow: rowBytes) else {
             throw .unavailable("screen texture")
         }
-        texels = buffer
-        screenTexture = texture
-        pipeline = try Self.makePipeline(device: device)
+        return (buffer, texture, rowBytes / Self.bytesPerTexel)
     }
 
-    /// Expands `framebuffer` through `palette` (768 bytes of RGB) into the screen texture.
+    /// Expands `framebuffer` through `palette` (768 bytes of RGB) into the screen texture, resizing the
+    /// texture first when the video mode changed.
     public func upload(_ framebuffer: IndexedFramebuffer, palette: [UInt8]) {
+        if framebuffer.width != screenTexture.width || framebuffer.height != screenTexture.height,
+            let screen = try? Self.makeScreen(device: device, width: framebuffer.width, height: framebuffer.height)
+        {
+            (texels, screenTexture, texelsPerRow) = screen
+        }
         if palette != lookupPalette { rebuildLookup(palette) }
-        let count = texelsPerRow * ViewProjection.screenHeight
+        let height = screenTexture.height
+        let count = texelsPerRow * height
         let destination = UnsafeMutableBufferPointer(
             start: texels.contents().bindMemory(to: UInt32.self, capacity: count), count: count)
-        let width = min(framebuffer.width, ViewProjection.screenWidth)
-        for row in 0..<min(framebuffer.height, ViewProjection.screenHeight) {
+        let width = min(framebuffer.width, screenTexture.width)
+        for row in 0..<min(framebuffer.height, height) {
             let source = row * framebuffer.width
             let target = row * texelsPerRow
             for column in 0..<width {

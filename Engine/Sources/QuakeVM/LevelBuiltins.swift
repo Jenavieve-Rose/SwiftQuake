@@ -55,7 +55,18 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
     }
 
     public mutating func call(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        recordCall(builtin)
+        try perform(builtin, machine: &machine)
+    }
+
+    /// Adds a builtin call to the reference trace, when recording. A host that runs builtins itself records
+    /// each call once here and reaches these builtins through `perform(_:machine:)`.
+    public mutating func recordCall(_ builtin: Builtin) {
         trace?.append("call \(builtin.rawValue)")
+    }
+
+    /// Runs a builtin without recording it.
+    public mutating func perform(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         switch builtin {
         case .setOrigin:
             let entity = try machine.entities.validated(machine.globals.argument(0))

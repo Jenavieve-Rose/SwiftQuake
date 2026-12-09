@@ -60,8 +60,26 @@ final class GameView: NSView {
 
     @objc private func step(_ link: CADisplayLink) {
         guard let controller else { return }
-        controller.tick(timestamp: link.timestamp, target: target)
+        let isFullScreen = window?.styleMask.contains(.fullScreen) == true
+        controller.tick(timestamp: link.timestamp, target: target, isFullScreen: isFullScreen)
+        if let request = controller.windowRequest {
+            controller.windowRequest = nil
+            perform(request, isFullScreen: isFullScreen)
+        }
         updateMouseCapture(wantsGame: controller.keyDestination == .game)
+    }
+
+    // VID_SetMode's window side: full screen in the Mac's own way, or a window of the mode's size.
+    private func perform(_ request: WindowRequest, isFullScreen: Bool) {
+        guard let window else { return }
+        switch request {
+        case .fullScreen(let wanted):
+            if wanted != isFullScreen { window.toggleFullScreen(nil) }
+        case .windowed(let width, let height):
+            if isFullScreen { window.toggleFullScreen(nil) }
+            window.setContentSize(NSSize(width: width, height: height))
+            window.center()
+        }
     }
 
     func stop() {

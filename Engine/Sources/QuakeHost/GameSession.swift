@@ -39,6 +39,16 @@ public struct GameSession: Sendable {
     public var client: GameClient { game.client }
     /// The level being played, or `nil` before the first `map`.
     public var server: GameServer? { game.server }
+    /// Changes the running level directly, for scripted checks; does nothing before the first `map`.
+    public mutating func changeServer(
+        _ body: (inout GameServer) throws(VirtualMachineError) -> Void
+    ) throws(VirtualMachineError) {
+        guard var server = game.server else { return }
+        game.server = nil
+        defer { game.server = server }
+        try body(&server)
+    }
+
     /// The latest snapshot for the renderer.
     public var latestRenderFrame: RenderFrame? { game.latestRenderFrame }
     /// Why the last level stopped, as `Host_Error` would print it.
@@ -55,6 +65,13 @@ public struct GameSession: Sendable {
     public var saveDirectory: SaveDirectory? {
         get { game.saves }
         set { game.saves = newValue }
+    }
+
+    /// Which video menu Options opens: WinQuake's mode list for the software renderer, display settings for
+    /// the Metal renderer.
+    public var videoMenu: VideoMenuKind {
+        get { game.videoMenu }
+        set { game.videoMenu = newValue }
     }
 
     /// Whether each level records the entities the player touches.
@@ -102,6 +119,7 @@ public struct GameSession: Sendable {
     public var displayFrame: RenderFrame? {
         guard var frame = game.latestRenderFrame else { return nil }
         frame.hud.screen = screenInput(consoleHeight: frame.hud.consoleHeight)
+        frame.hud.teamPlay = teamPlay
         frame.palette = GammaTable.apply(gamma: gamma, to: frame.palette)
         return frame
     }
@@ -110,6 +128,7 @@ public struct GameSession: Sendable {
     public var displayHUD: HUDState {
         var hud = game.client.hudState()
         hud.screen = screenInput(consoleHeight: hud.consoleHeight)
+        hud.teamPlay = teamPlay
         return hud
     }
 
@@ -121,6 +140,11 @@ public struct GameSession: Sendable {
                 let color = game.assets.palette.colors[index]
                 return [color.x, color.y, color.z]
             })
+    }
+
+    /// `teamplay`, which the status bar reads on the client's machine.
+    private var teamPlay: Float {
+        QuakeNumber.value(of: host.interpreter.variables.value(named: "teamplay") ?? "0")
     }
 
     /// `gamma`, 0.5 to 1; lower is brighter.

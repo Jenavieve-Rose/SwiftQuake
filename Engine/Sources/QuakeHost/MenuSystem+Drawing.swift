@@ -54,6 +54,8 @@ extension MenuSystem {
             Self.print("No Communications Available", x: 160 - 27 * 4, y: 148, white: true, into: &steps)
         case .options:
             drawOptions(into: &steps, realTime: realTime, variables: variables)
+        case .video:
+            drawVideo(into: &steps, realTime: realTime, variables: variables, kind: videoMenuKind)
         case .keys:
             drawKeys(into: &steps, realTime: realTime, bindings: bindings)
         case .help:
@@ -103,6 +105,7 @@ extension MenuSystem {
             "    Customize controls", "         Go to console", "     Reset to defaults", "           Screen size",
             "            Brightness", "           Mouse Speed", "       CD Music Volume", "          Sound Volume",
             "            Always Run", "          Invert Mouse", "            Lookspring", "            Lookstrafe",
+            "             Crosshair", "         Video Options",
         ]
         for (line, label) in labels.enumerated() { Self.print(label, x: 16, y: 32 + 8 * line, into: &steps) }
         let sliders = [
@@ -114,7 +117,7 @@ extension MenuSystem {
         }
         let checks = [
             number("cl_forwardspeed") > 200, number("m_pitch") < 0, number("lookspring") != 0,
-            number("lookstrafe") != 0,
+            number("lookstrafe") != 0, number("crosshair") != 0,
         ]
         for (index, isOn) in checks.enumerated() {
             Self.print(isOn ? "on" : "off", x: 220, y: 96 + 8 * index, into: &steps)
@@ -149,7 +152,7 @@ extension MenuSystem {
     }
 
     // M_DrawSlider: ten bar characters between two ends, the knob placed by `range`.
-    private static func drawSlider(x: Int, y: Int, range: Float, into steps: inout [MenuDrawing]) {
+    static func drawSlider(x: Int, y: Int, range: Float, into steps: inout [MenuDrawing]) {
         let range = min(max(range, 0), 1)
         steps.append(.character(128, x: x - 8, y: y))
         for index in 0..<10 { steps.append(.character(129, x: x + index * 8, y: y)) }

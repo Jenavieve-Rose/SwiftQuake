@@ -13,9 +13,9 @@ public struct ConsoleText: Sendable {
     /// Text starting with byte 1 or 2 is drawn in the alternate (high-bit) character set.
     static let colouredMarkers: Set<UInt8> = [1, 2]
 
-    /// `con_linewidth`: two characters of margin on a 320-pixel screen.
-    public let lineWidth = (ViewProjection.screenWidth >> 3) - 2
-    let lineCount: Int
+    /// `con_linewidth`: the screen's width in characters less two of margin.
+    public private(set) var lineWidth = (ViewProjection.screenWidth >> 3) - 2
+    private(set) var lineCount: Int
     private(set) var text: [UInt8]
     /// The line being written (`con_current`), counting up without wrapping.
     private(set) var currentLine: Int
@@ -28,6 +28,28 @@ public struct ConsoleText: Sendable {
         lineCount = Self.capacity / lineWidth
         text = Array(repeating: UInt8(ascii: " "), count: Self.capacity)
         currentLine = lineCount - 1
+    }
+
+    /// Con_CheckResize: a screen `screenWidth` pixels wide rewraps nothing but keeps each line's characters
+    /// that still fit, newest lines last, and forgets the notify times.
+    public mutating func resize(toScreenWidth screenWidth: Int) {
+        let width = max((screenWidth >> 3) - 2, 1)
+        guard width != lineWidth else { return }
+        let oldWidth = lineWidth
+        let oldCount = lineCount
+        let old = text
+        lineWidth = width
+        lineCount = Self.capacity / width
+        text = Array(repeating: UInt8(ascii: " "), count: Self.capacity)
+        let current = currentLine
+        for line in 0..<min(oldCount, lineCount) {
+            let source = ((current - line + oldCount) % oldCount) * oldWidth
+            let target = (lineCount - 1 - line) * width
+            for column in 0..<min(oldWidth, width) { text[target + column] = old[source + column] }
+        }
+        lineTimes = .init(repeating: 0)
+        currentLine = lineCount - 1
+        column = 0
     }
 
     /// Con_Print: appends text, wrapping words that would cross the right edge.

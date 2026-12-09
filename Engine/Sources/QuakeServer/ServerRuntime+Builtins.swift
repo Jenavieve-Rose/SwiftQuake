@@ -7,17 +7,18 @@ import QuakeVM
 
 extension ServerRuntime {
     mutating func call(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        levelBuiltins.recordCall(builtin)
         switch builtin {
         case .setOrigin, .setModel, .setSize:
             let entity = try machine.entities.validated(machine.globals.argument(0))
-            try levelBuiltins.call(builtin, machine: &machine)
+            try levelBuiltins.perform(builtin, machine: &machine)
             try link(entity, touchingTriggers: false, machine: &machine)
         case .remove:
             world.unlink(try machine.entities.validated(machine.globals.argument(0)))
             try machine.performOwnBuiltin(builtin)
         case .makeStatic:
             let entity = try machine.entities.validated(machine.globals.argument(0))
-            try levelBuiltins.call(builtin, machine: &machine)
+            try levelBuiltins.perform(builtin, machine: &machine)
             world.unlink(entity)
         case .lightStyle: try lightStyle(machine: &machine)
         case .setConsoleVariable: try setConsoleVariable(machine: &machine)
@@ -35,6 +36,11 @@ extension ServerRuntime {
         case .moveToGoal: try moveToGoal(machine: &machine)
         default: try callMessageBuiltin(builtin, machine: &machine)
         }
+    }
+
+    /// Pointer stores go to the reference trace while a level spawns with recording on.
+    mutating func didStore(_ opcode: Opcode, entity: EntityID, fieldOffset: Int, machine: VirtualMachine) {
+        levelBuiltins.didStore(opcode, entity: entity, fieldOffset: fieldOffset, machine: machine)
     }
 
     /// Builtins that write to clients or the host, then everything `LevelBuiltins` runs.
@@ -59,13 +65,13 @@ extension ServerRuntime {
             hostCommands += "changelevel \(try machine.strings.string(machine.globals.argument(0)))\n"
         case .findRadius: try findRadius(machine: &machine)
         case .entityPrint, .coreDump: break  // Debugging dumps print to the console only.
-        default: try levelBuiltins.call(builtin, machine: &machine)
+        default: try levelBuiltins.perform(builtin, machine: &machine)
         }
     }
 
     /// PF_lightstyle: record the style, and once the level runs, send it to every client.
     private mutating func lightStyle(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
-        try levelBuiltins.call(.lightStyle, machine: &machine)
+        try levelBuiltins.perform(.lightStyle, machine: &machine)
         guard machine.isLevelActive else { return }
         let style = machine.globals.argument(0, as: Float.self).truncatedToInt32
         let pattern = try machine.strings.bytes(of: machine.globals.argument(1))

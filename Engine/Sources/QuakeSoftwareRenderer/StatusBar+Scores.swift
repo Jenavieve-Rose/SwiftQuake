@@ -30,11 +30,13 @@ extension StatusBar {
     /// Sbar_DrawFrags: the top four players' colours and frags beside the inventory.
     func drawFrags(into screen: inout IndexedFramebuffer) {
         var x = 23
-        let y = ViewProjection.screenHeight - Self.height - 23
+        let y = screenHeight - Self.height - 23
+        let offset = (screenWidth - 320) >> 1
         for slot in Self.rankedPlayers(hud.scores).prefix(4) {
             let score = hud.scores[slot]
-            screen.fill(x: x * 8 + 10, y: y, width: 28, height: 4, color: Self.swatch(score.colors & 0xF0))
-            screen.fill(x: x * 8 + 10, y: y + 4, width: 28, height: 3, color: Self.swatch((score.colors & 15) << 4))
+            screen.fill(x: x * 8 + 10 + offset, y: y, width: 28, height: 4, color: Self.swatch(score.colors & 0xF0))
+            screen.fill(
+                x: x * 8 + 10 + offset, y: y + 4, width: 28, height: 3, color: Self.swatch((score.colors & 15) << 4))
             for (offset, character) in Self.fragText(score.frags).prefix(3).enumerated() {
                 drawCharacter(character, x: (x + 1 + offset) * 8, y: -24, into: &screen)
             }
@@ -48,7 +50,9 @@ extension StatusBar {
 
     /// Sbar_IntermissionOverlay: the level-completed screen with time, secrets and kills.
     func drawIntermission(into screen: inout IndexedFramebuffer) {
-        if hud.gameType == Self.deathmatch { return Self.drawRankings(pictures: pictures, hud: hud, into: &screen) }
+        if hud.gameType == Self.deathmatch {
+            return Self.drawRankings(pictures: pictures, hud: hud, into: &screen)
+        }
         if let complete = pictures.loadedPicture(at: "gfx/complete.lmp") { screen.drawPicture(complete, x: 64, y: 24) }
         if let inter = pictures.loadedPicture(at: "gfx/inter.lmp") { screen.drawMaskedPicture(inter, x: 0, y: 56) }
         let completed = Int(Int32(saturating: hud.completedTime))
@@ -92,10 +96,11 @@ extension StatusBar {
 extension StatusBar {
     /// Sbar_DeathmatchOverlay: the ranking picture and every player's colours, frags and name.
     static func drawRankings(pictures: PictureLibrary, hud: HUDState, into screen: inout IndexedFramebuffer) {
+        let offset = (screen.width - 320) >> 1
         if let ranking = pictures.loadedPicture(at: "gfx/ranking.lmp") {
-            screen.drawPicture(ranking, x: (320 - ranking.width) / 2, y: 8)
+            screen.drawPicture(ranking, x: (320 - ranking.width) / 2 + offset, y: 8)
         }
-        let x = 80
+        let x = 80 + offset
         var y = 40
         for slot in StatusBar.rankedPlayers(hud.scores) {
             let score = hud.scores[slot]
@@ -108,6 +113,36 @@ extension StatusBar {
             let name = score.name.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
             screen.drawString(name, x: x + 64, y: y, sheet: pictures.characters)
             y += 10
+        }
+    }
+}
+
+extension StatusBar {
+    /// Sbar_MiniDeathmatchOverlay: on a screen 512 or more wide, the players nearest in rank to this one,
+    /// right of the bar.
+    func drawMiniDeathmatchOverlay(into screen: inout IndexedFramebuffer) {
+        guard screenWidth >= 512, lines > 0 else { return }
+        let ranked = Self.rankedPlayers(hud.scores)
+        let shown = lines / 8
+        guard shown >= 3 else { return }
+        var first = ranked.firstIndex(of: hud.viewEntity - 1).map { $0 - shown / 2 } ?? 0
+        first = max(0, min(first, ranked.count - shown))
+        let x = 324
+        var y = screenHeight - lines
+        for slot in ranked.dropFirst(first) where y < screenHeight - 8 {
+            let score = hud.scores[slot]
+            screen.fill(x: x, y: y + 1, width: 40, height: 3, color: Self.swatch(score.colors & 0xF0))
+            screen.fill(x: x, y: y + 4, width: 40, height: 4, color: Self.swatch((score.colors & 15) << 4))
+            for (offset, character) in Self.fragText(score.frags).prefix(3).enumerated() {
+                screen.drawCharacter(character, x: x + 8 * (offset + 1), y: y, sheet: pictures.characters)
+            }
+            if slot == hud.viewEntity - 1 {
+                screen.drawCharacter(16, x: x, y: y, sheet: pictures.characters)
+                screen.drawCharacter(17, x: x + 32, y: y, sheet: pictures.characters)
+            }
+            let name = score.name.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
+            screen.drawString(name, x: x + 48, y: y, sheet: pictures.characters)
+            y += 8
         }
     }
 }

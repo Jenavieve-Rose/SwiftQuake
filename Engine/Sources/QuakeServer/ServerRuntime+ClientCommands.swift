@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows id Software's WinQuake sv_user.c (SV_ReadClientMessage's command list) and host_cmd.c
 // (Host_God_f, Host_Notarget_f, Host_Noclip_f, Host_Fly_f, Host_Name_f, Host_Color_f,
-// Host_Kill_f, Host_Pause_f, Host_PreSpawn_f, Host_Begin_f, Host_Say_f) as run for a client.
+// Host_Kill_f, Host_Pause_f, Host_PreSpawn_f, Host_Begin_f, Host_Say_f, Host_Give_f) as run for a client.
+import QuakeAssets
 import QuakeCommands
 import QuakeFoundation
 import QuakeVM
@@ -37,7 +38,8 @@ extension ServerRuntime {
         case "spawn": try spawnPlayer(index, machine: &machine)
         case "begin": if clients[index].isActive { clients[index].isSpawned = true }
         case "say", "say_team": try say(arguments, from: index, machine: machine)
-        default: break  // Status, tell, kick, ping, give and ban are not supported yet.
+        case "give": give(arguments, to: index, machine: &machine)
+        default: break  // Status, tell, kick, ping and ban are not supported yet.
         }
     }
 
@@ -133,5 +135,68 @@ extension ServerRuntime {
     {
         guard !arguments.isEmpty else { return }
         broadcastPrint("\u{1}\(clients[index].name): \(arguments.joined(separator: " "))\n")
+    }
+
+    /// Host_Give_f: weapons by number, or ammunition and health by letter, outside deathmatch. The mission packs
+    /// add their weapons (`6a`, `9` and `0` in *Hipnotic*) and keep *Rogue*'s two kinds of each ammunition.
+    private func give(_ arguments: [String], to index: Int, machine: inout VirtualMachine) {
+        guard machine.globals[globals.deathmatch] == 0, let item = arguments.first?.utf8, let first = item.first
+        else { return }
+        let amount = Float(QuakeNumber.leadingInteger(of: arguments.count > 1 ? arguments[1] : ""))
+        let player = EntityID(index + 1)
+        if (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(first) {
+            let bits = Self.weaponBits(Array(item), missionPack: missionPack)
+            let items = machine.entities[player, fields.items].truncatedToInt32
+            machine.entities[player, fields.items] = Float(items | bits)
+        } else if first == UInt8(ascii: "h") {
+            machine.entities[player, fields.health] = amount
+        } else {
+            giveAmmunition(first, amount: amount, to: player, machine: &machine)
+        }
+    }
+
+    /// The item bits `give <digit>` adds: `IT_SHOTGUN << (digit - 2)`, and *Hipnotic*'s own weapons.
+    static func weaponBits(_ item: [UInt8], missionPack: MissionPack?) -> Int32 {
+        let digit = Int32(item[0]) - Int32(UInt8(ascii: "0"))
+        if missionPack == .hipnotic {
+            switch digit {
+            case 6: return item.count > 1 && item[1] == UInt8(ascii: "a") ? 1 << 16 : 16
+            case 9: return 1 << 23
+            case 0: return 1 << 7
+            default: break
+            }
+        }
+        return digit >= 2 ? 1 << (digit - 2) : 0
+    }
+
+    /// The ammunition letters: the count every game has, and *Rogue*'s own fields. Rogue keeps a plain and a
+    /// powered count of each kind, and copies the new count into the shared one only when the weapon in hand
+    /// (`weapon`, above `IT_LIGHTNING` for the powered weapons) uses that kind.
+    private static let ammunition:
+        [UInt8: (shared: any KeyPath<ServerFields, ServerFields.Number> & Sendable, rogue: String, powered: Bool)] = [
+            UInt8(ascii: "s"): (\.shells, "ammo_shells1", false), UInt8(ascii: "n"): (\.nails, "ammo_nails1", false),
+            UInt8(ascii: "r"): (\.rockets, "ammo_rockets1", false), UInt8(ascii: "c"): (\.cells, "ammo_cells1", false),
+            UInt8(ascii: "l"): (\.nails, "ammo_lava_nails", true),
+            UInt8(ascii: "m"): (\.rockets, "ammo_multi_rockets", true),
+            UInt8(ascii: "p"): (\.cells, "ammo_plasma", true),
+        ]
+
+    private func giveAmmunition(_ letter: UInt8, amount: Float, to player: EntityID, machine: inout VirtualMachine) {
+        guard let kind = Self.ammunition[letter] else { return }
+        let shared = fields[keyPath: kind.shared]
+        guard missionPack == .rogue else {
+            if !kind.powered { machine.entities[player, shared] = amount }
+            return
+        }
+        // GetEdictFieldValue: a progs without the field gives nothing, except shells, which are always set.
+        if let field: ServerFields.Number = try? machine.program.field(kind.rogue) {
+            machine.entities[player, field] = amount
+            let lightning: Float = 64
+            let inHand = machine.entities[player, fields.weapon]
+            if letter != UInt8(ascii: "s"), kind.powered == (inHand > lightning) {
+                machine.entities[player, shared] = amount
+            }
+        }
+        if letter == UInt8(ascii: "s") { machine.entities[player, shared] = amount }
     }
 }

@@ -23,6 +23,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var connection: ClientConnection?
     /// A request to join a server over the network, while it is answered.
     var connector: DatagramConnector?
+    /// Which video menu Options opens, as the app's renderer asks.
+    var videoMenu = VideoMenuKind.software
     /// Opens UDP sockets; `nil` when networking is off (`-nolan`), leaving only the loopback.
     var transport: (any DatagramNetwork)?
     /// Network settings: `maxplayers`, `listen` and `port`.
@@ -63,7 +65,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var menuContext: MenuContext {
         MenuContext(
             isConnected: connection != nil, isServerActive: server != nil,
-            canSave: server != nil && !client.isAtIntermission, saves: saves, isConsoleForcedUp: !client.isSignedOn)
+            canSave: server != nil && !client.isAtIntermission, saves: saves, isConsoleForcedUp: !client.isSignedOn,
+            videoMenu: videoMenu)
     }
 
     // MARK: Stages

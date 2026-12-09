@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 9 closed](https://img.shields.io/badge/roadmap-Phase%209%20closed-2ea043)](#roadmap)
+[![Phase 10 closed](https://img.shields.io/badge/roadmap-all%2011%20phases%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -71,7 +71,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15, Phase 8 has 14 of 14 and Phase 9 has 14 of 14; Phase 10 has none of its 12 ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15, Phase 8 has 14 of 14, Phase 9 has 14 of 14 and Phase 10 has 12 of 12: every phase is complete." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -91,7 +91,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5,P6,P7,P8,P9 done
+    class P0,P1,P2,P3,P4,P5,P6,P7,P8,P9,P10 done
 ```
 
 | Phase | Its exit gate |
@@ -106,7 +106,7 @@ flowchart LR
 | 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode ✅ |
 | 8 · Player experience | From the launcher: new game, save, quit, relaunch, load and change map, in both renderers ✅ |
 | 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a level change ✅ |
-| 10 · Mission packs and release | Every acceptance row has evidence |
+| 10 · Mission packs and release | Every map of *Quake*, *Hipnotic* and *Rogue* reaches its checkpoints as in C, in both renderers; a clean clone builds and passes every test ✅ |
 
 ## Building
 
@@ -164,7 +164,7 @@ Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if y
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame, that the mixer and saves match, and that Swift and C peers join each other's games over UDP:
+Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame, that every level of *Quake* and both mission packs reaches the same secrets, runes, exits and intermissions, that the mixer and saves match, and that Swift and C peers join each other's games over UDP:
 
 ```bash
 Scripts/parity.sh
@@ -208,12 +208,24 @@ Run a game in real time with no window, driven by console commands on standard i
 swift run --package-path Engine quaketool netpeer --data "../Game Files/id1"
 ```
 
+Walk a level's checkpoints headlessly: every secret, every rune, then the exit and through the intermission, printing the table `Reference/verify_campaign.py` compares with the C engine (add `--game hipnotic` or `--game rogue` for the mission packs):
+
+```bash
+swift run --package-path Engine quaketool campaign --data "../Game Files/id1" --map e1m1
+```
+
+Time every frame of the retail demos as a timedemo in both renderers at several sizes, and print p50, p95, p99 and the worst frame:
+
+```bash
+swift run -c release --package-path Engine quaketool benchmark --data "../Game Files/id1" --demo demo1,demo2,demo3 --repeats 3
+```
+
 ## Playing
 
 Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts/verify.sh` builds. A small launcher opens first:
 
 * **Game data.** Choose the folder that contains `id1`. It is only ever read, and it is remembered.
-* **Game.** *Quake*, or a mission pack (`hipnotic` or `rogue`) when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*.
+* **Game.** *Quake*, or a mission pack, *Scourge of Armagon* (`hipnotic`) or *Dissolution of Eternity* (`rogue`), when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*, and the engine switches on that pack's status bar, weapons and rules. Without a data folder the launcher says so and asks you to choose one.
 * **Renderer.** **Software** draws the original 320 × 200 picture and scales it by whole numbers with square pixels, so every pixel is the same size. The window resizes in whole steps. **Metal** draws on the GPU at the window's full resolution.
 * **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time.
 
@@ -388,6 +400,14 @@ Phase 9 makes SwiftQuake a NetQuake peer that plays with the original over UDP. 
 SwiftQuake in both directions, on the loopback and the LAN address. Each client signs on, chats,
 follows the server to `e1m2` and leaves.
 
+### Mission packs and the release
+
+Phase 10 finishes the game. The engine knows which mission pack it is running from the game folder, as Quakespasm does, and turns on what *WinQuake*'s `-hipnotic` and `-rogue` builds did: *Hipnotic*'s proximity gun, laser cannon and Mjolnir, *Rogue*'s lava nails, multi-rockets, plasma gun and power shields, their inventory bars, the team border and the `give` codes. The re-release's packs also send an achievement message when a secret is found; both engines read and ignore it.
+
+`quaketool campaign` walks every level of *Quake*, *Hipnotic* and *Rogue* (73 in all) to each secret, each rune and the exit, then through the intermission, and `Reference/verify_campaign.py` checks the same walk in the C engine row for row. A test draws every one of those checkpoints in both renderers.
+
+Performance is measured on a MacBook Pro with an M4 Pro: [`Docs/release/RELEASE.md`](Docs/release/RELEASE.md) has the p50, p95 and p99 frame times of the three demos in each renderer and size. The profile's top cost was a per-pixel closure in the Metal renderer's 2D layer; replacing it brought the Metal p50 at 1080p from 2.25 ms to 0.46 ms. The same folder keeps the release settings, the test logs of a clean-clone build and the hardware the numbers come from.
+
 ### Apple Silicon specifics
 
 | Concern | Approach |
@@ -425,6 +445,7 @@ timeline
     2024 : Swift 6 introduces data-race safety
     2026 : SwiftQuake, Phases 0 to 8 closed: the game is playable
          : Phase 9: Swift and C peers play together over UDP
+         : Phase 10: both mission packs and every level checked against C; release built from source
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -458,7 +479,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 27,600" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake about 29,400" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -499,7 +520,8 @@ SwiftQuake/
 │   └── Sources/quaketool/   the headless command-line tool
 ├── Reference/               the scalar C reference build, capture harness and pinned fixtures
 ├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
-└── Docs/                    design-doc snapshot, per-phase audit records, README images
+├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
+└── Docs/                    design-doc snapshot, per-phase audit records, release record, README images
 ```
 
 Engineering standards (from the [design document](Docs/DesignDoc.html)): Swift 6 mode everywhere; `ExistentialAny`, `MemberImportVisibility`, `InferIsolatedConformances` and `NonisolatedNonsendingByDefault` enabled; warnings are errors; `swift format lint --strict` is clean; no force unwraps, `try!` or `fatalError` outside tests; files stay under about 300 lines and functions under about 40; every file carries an SPDX header.
@@ -528,4 +550,4 @@ Images are linked from Wikipedia and Wikimedia Commons, not copied into the repo
 
 ## Licence
 
-SwiftQuake is free software under the **GNU General Public License, version 2 or later**, the same licence as the original *Quake* source release. See [COPYING](COPYING). You need your own copy of *Quake* to play.
+SwiftQuake is free software under the **GNU General Public License, version 2 or later**, the same licence as the original *Quake* source release. See [COPYING](COPYING) and [NOTICE](NOTICE). You need your own copy of *Quake* to play.

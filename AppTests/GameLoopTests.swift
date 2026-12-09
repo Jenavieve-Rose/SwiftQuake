@@ -40,7 +40,7 @@ struct GameLoopTests {
         func run(frames: Int) {
             for _ in 0..<frames {
                 time += 1.0 / 60
-                controller.tick(timestamp: time, target: target)
+                controller.tick(timestamp: time, target: target, isFullScreen: false)
             }
         }
 

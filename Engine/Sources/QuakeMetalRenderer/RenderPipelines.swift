@@ -20,6 +20,7 @@ public enum MetalRendererError: Error, Equatable, CustomStringConvertible {
 /// with the object that drew each pixel beside it.
 enum TargetFormat {
     static let index = MTLPixelFormat.r8Uint
+    static let veil = MTLPixelFormat.r16Uint
     static let object = MTLPixelFormat.r32Uint
     static let depth = MTLPixelFormat.depth32Float
     static let presentation = MTLPixelFormat.bgra8Unorm
@@ -55,6 +56,7 @@ struct RenderPipelines {
             device, library, vertex: "calibrationVertex", fragment: "calibrationFragment")
         compose = try Self.pipeline(device, library, vertex: "screenVertex", fragment: "composeFragment") {
             $0.colorAttachments[0].pixelFormat = TargetFormat.index
+            $0.colorAttachments[1].pixelFormat = TargetFormat.veil
         }
         present = try Self.pipeline(device, library, vertex: "screenVertex", fragment: "presentFragment") {
             $0.colorAttachments[0].pixelFormat = TargetFormat.presentation

@@ -18,6 +18,8 @@ public struct PlayerScore: Sendable, Equatable, Codable {
     public var frags = 0
     /// Shirt colour in the high four bits, pants in the low four.
     public var colors = 0
+
+    public init() {}
 }
 
 /// A tint blended over the palette (`cshift_t`).

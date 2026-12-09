@@ -137,7 +137,10 @@ extension GameClient {
         state.stats[.nails] = data.ammoCounts[1]
         state.stats[.rockets] = data.ammoCounts[2]
         state.stats[.cells] = data.ammoCounts[3]
-        state.stats[.activeWeapon] = data.activeWeapon
+        // CL_ParseClientdata: with a mission pack the byte is the weapon's bit number.
+        state.stats[.activeWeapon] =
+            assets.files.missionPack == nil
+            ? data.activeWeapon : Int(Int32(bitPattern: 1 << UInt32(data.activeWeapon & 31)))
     }
 
     /// A hit on the player: the face flinches, the screen flashes red and the view is kicked away from the source.

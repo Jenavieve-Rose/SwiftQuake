@@ -29,7 +29,7 @@ public struct GameHost: Sendable {
     private var lastWallTime: Double?
     private var pendingEvents: [InputEvent] = []
     private var keyboard = KeyboardState()
-    private var screen = HostScreen()
+    var screen = HostScreen()
 
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
         var interpreter = interpreter
@@ -137,6 +137,7 @@ public struct GameHost: Sendable {
             switch stage {
             case .input:
                 pointerMotion = processPendingEvents(output: &consoleOutput, context: runner.menuContext)
+                for command in screen.updateTimers(realTime: clock.realTime) { interpreter.enqueue(command) }
             case .commands:
                 consoleOutput += runCommands(forwardingTo: &runner, forwarded: &forwardedCommands)
             case .server:

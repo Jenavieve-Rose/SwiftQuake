@@ -3,14 +3,18 @@ import Foundation
 import QuakeAssets
 import QuakeClient
 import QuakeHost
+import QuakeMetalRenderer
+import QuakeServer
+import QuakeSoftwareRenderer
 import QuakeVM
 
 /// One parsed `quaketool` invocation.
 enum ToolCommand {
     /// `program --data <id1>`: the facts of the game's `progs.dat`.
     case program(data: URL)
-    /// `spawn --data <id1> --map <name> [--fields]`: the C reference's spawn trace for a map.
-    case spawn(data: URL, map: String, includesFields: Bool)
+    /// `spawn --data <id1> [--game <folder>] --map <name> [--fields]`: the C reference's spawn trace for a map,
+    /// with `--game` naming a mission pack folder beside `id1`.
+    case spawn(data: URL, game: String?, map: String, includesFields: Bool)
     /// `replay --data <id1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
     /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
     case replay(data: URL, options: ReplayCapture.Options)
@@ -19,6 +23,10 @@ enum ToolCommand {
     case render(data: URL, options: ReplayCapture.Options)
     /// `encounter --data <id1>`: the C reference's local-play encounter on `e1m1`, as a table.
     case encounter(data: URL)
+    /// `campaign --data <id1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
+    case campaign(data: URL, game: String?, map: String)
+    /// `benchmark --data <id1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
+    case benchmark(data: URL, demos: [String], repeats: Int)
     /// `route --data <id1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
     /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
     case route(data: URL, route: URL, output: URL)
@@ -34,10 +42,12 @@ enum ToolCommand {
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
-               quaketool spawn --data <id1 folder> --map <name> [--fields]
+               quaketool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields]
                quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                quaketool encounter --data <id1 folder>
+               quaketool campaign --data <id1 folder> [--game <folder>] --map <name>
+               quaketool benchmark --data <id1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
                quaketool route --data <id1 folder> --route <route table> --out <folder>
                quaketool mix --data <id1 folder> --script <scene> --output <file>
                quaketool save --data <id1 folder> --load <file.sav> --output <file.sav>
@@ -76,11 +86,18 @@ enum ToolCommand {
             return .program(data: directory)
         case "spawn":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
-            return .spawn(data: directory, map: map, includesFields: flags.contains("--fields"))
+            return .spawn(
+                data: directory, game: options["--game"], map: map, includesFields: flags.contains("--fields"))
         case "replay":
             return .replay(data: directory, options: try replayOptions(options, flags: flags))
         case "render":
             return .render(data: directory, options: try replayOptions(options, flags: flags))
+        case "benchmark":
+            let demos = (options["--demo"] ?? "demo1,demo2,demo3").split(separator: ",").map(String.init)
+            return .benchmark(data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3))
+        case "campaign":
+            guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+            return .campaign(data: directory, game: options["--game"], map: map)
         case "encounter":
             return .encounter(data: directory)
         case "route":
@@ -113,16 +130,31 @@ enum ToolCommand {
         case .program(let data):
             let program = try Self.loadProgram(GameAssets(directory: data))
             return Array(ProgramFacts(program).description.utf8)
-        case .spawn(let data, let map, let includesFields):
-            let assets = try GameAssets(directory: data)
-            var spawner = LevelSpawner(program: try Self.loadProgram(assets), resources: assets)
-            spawner.recordsTrace = includesFields
-            let level = try spawner.spawn(try assets.map(named: map), named: map)
+        case .spawn(let data, let game, let map, let includesFields):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            let level = try GameServer.spawnLevel(
+                named: map, map: try assets.map(named: map), program: try Self.loadProgram(assets),
+                resources: assets, recordsTrace: includesFields)
             return SpawnTrace(level, includesFields: includesFields).bytes
         case .replay(let data, let options):
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .render(let data, let options):
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
+        case .benchmark(let data, let demos, let repeats):
+            let assets = try GameAssets(directory: data)
+            return Array(
+                try MainActor.assumeIsolated {
+                    var table = Benchmark.header
+                    for demo in demos {
+                        for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats) {
+                            table += try Benchmark(configuration: configuration).run(assets: assets)
+                        }
+                    }
+                    return table
+                }.utf8)
+        case .campaign(let data, let game, let map):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            return Array(try ScriptedPlay.campaign(assets: assets, map: map).utf8)
         case .encounter(let data):
             return Array(try ScriptedPlay.encounter(assets: GameAssets(directory: data)).utf8)
         case .route(let data, let route, let output):
@@ -160,5 +192,22 @@ enum ToolCommand {
     private static func loadProgram(_ assets: GameAssets) throws -> QuakeProgram {
         let file = try assets.files.file("progs.dat")
         return try QuakeProgram(data: file.contents, file: file.path)
+    }
+
+    /// The software renderer at WinQuake's 320 by 200 and its largest modes, and Metal in a 1080p window and a
+    /// 14-inch Retina window, at classic and native resolution.
+    static func benchmarkConfigurations(demo: String, repeats: Int) -> [Benchmark.Configuration] {
+        let software = [(320, 200), (640, 480), (1280, 1024)].map { width, height in
+            Benchmark.Configuration(
+                demo: demo, backend: .software, screen: ScreenGeometry(width: width, height: height),
+                targetWidth: width * 2, targetHeight: height * 2, resolution: .classic, repeats: repeats)
+        }
+        let metal = [(1920, 1080, RenderResolution.classic), (1920, 1080, .native), (3024, 1964, .native)].map {
+            width, height, resolution in
+            Benchmark.Configuration(
+                demo: demo, backend: .metal, screen: .classic, targetWidth: width, targetHeight: height,
+                resolution: resolution, repeats: repeats)
+        }
+        return software + metal
     }
 }
