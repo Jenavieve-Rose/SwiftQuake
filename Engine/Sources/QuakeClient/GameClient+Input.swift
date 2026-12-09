@@ -62,7 +62,7 @@ extension GameClient {
         }
         if controls.isHeld(.speed) { move *= settings.moveSpeedKey }
         state.lastForwardMove = move.x
-        if mouse != .zero { applyMouse(mouse, to: &move, controls: controls, settings: settings) }
+        applyMouse(mouse, to: &move, controls: controls, settings: settings)
 
         var message = NetworkMessageWriter()
         message.write(ClientCommand.move.rawValue)
@@ -102,7 +102,8 @@ extension GameClient {
         state.viewAngles = angles
     }
 
-    /// IN_MouseMove: across turns, or strafes; down looks while mouse look is held, or moves.
+    /// IN_MouseMove: across turns, or strafes; down looks while mouse look is held, or moves. It runs every
+    /// frame, moved or not, so held mouse look keeps the pitch from drifting back while the mouse is still.
     private mutating func applyMouse(
         _ motion: SIMD2<Float>, to move: inout SIMD3<Float>, controls: some MoveControls, settings: MoveSettings
     ) {
