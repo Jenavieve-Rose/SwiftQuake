@@ -37,6 +37,8 @@ extension LocalGame {
             ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
             ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
             ("crosshair", "1", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
+            // An unbound mouse wheel picks weapons: down the next (impulse 10), up the previous (impulse 12).
+            ("cl_wheelweapons", "1", true),
             ("hostname", "UNNAMED", false),
             // vid_win.c: the mode in use (-1 until one is chosen) and the one to start in.
             ("vid_mode", "-1", false), ("_vid_default_mode_win", "\(VideoMode.defaultMode)", true),

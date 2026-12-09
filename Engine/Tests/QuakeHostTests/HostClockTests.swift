@@ -244,4 +244,26 @@ struct GameHostTests {
         let releasedFrame = try host.requireFrame(after: 0.02)
         #expect(releasedFrame.heldActions.isEmpty)
     }
+
+    @Test("cl_wheelweapons picks weapons with an unbound wheel, and a wheel binding wins")
+    func wheelWeapons() throws {
+        var host = GameHost()
+        host.interpreter.registerCommand("impulse")
+        host.interpreter.registerVariable(ConsoleVariable("cl_wheelweapons", defaultValue: "1", isArchived: true))
+        _ = try host.requireFrame(after: 0.02)
+        func impulses(_ key: Key) throws -> [String] {
+            host.enqueue(.key(KeyEvent(key: key, isPressed: true)))
+            host.enqueue(.key(KeyEvent(key: key, isPressed: false)))
+            return try host.requireFrame(after: 0.02).forwardedCommands
+                .filter { $0.name == "impulse" }.map { $0.arguments.joined(separator: " ") }
+        }
+        #expect(try impulses(.mouseWheelDown) == ["10"])
+        #expect(try impulses(.mouseWheelUp) == ["12"])
+        host.interpreter.enqueue("bind mwheelup \"impulse 7\"\n")
+        _ = try host.requireFrame(after: 0.02)
+        #expect(try impulses(.mouseWheelUp) == ["7"])
+        host.interpreter.enqueue("cl_wheelweapons 0\n")
+        _ = try host.requireFrame(after: 0.02)
+        #expect(try impulses(.mouseWheelDown).isEmpty)
+    }
 }

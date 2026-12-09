@@ -6,13 +6,15 @@ import QuakeCommands
 import QuakeFoundation
 
 extension MenuSystem {
-    /// The options menu's lines: customise controls, console, defaults, nine settings, the crosshair, then the
-    /// video menu. WinQuake's mouse line appears only in a Windows window; its crosshair had no menu line.
-    static let optionsCount = 14
+    /// The options menu's lines: customise controls, console, defaults, nine settings, wheel weapons, the
+    /// crosshair, then the video menu. WinQuake's mouse line appears only in a Windows window; its crosshair and
+    /// wheel weapons had no menu line.
+    static let optionsCount = 15
 
     /// `bindnames`: the actions the keys menu binds, and how it names them.
     static let bindableActions: [(command: String, name: String)] = [
-        ("+attack", "attack"), ("impulse 10", "change weapon"), ("+jump", "jump / swim up"),
+        ("+attack", "attack"), ("impulse 10", "next weapon"), ("impulse 12", "prev weapon"),
+        ("+jump", "jump / swim up"),
         ("+forward", "walk forward"), ("+back", "backpedal"), ("+left", "turn left"), ("+right", "turn right"),
         ("+speed", "run"), ("+moveleft", "step left"), ("+moveright", "step right"), ("+strafe", "sidestep"),
         ("+lookup", "look up"), ("+lookdown", "look down"), ("centerview", "center view"),
@@ -30,7 +32,7 @@ extension MenuSystem {
             case 0: open(.keys, context: context)
             case 1: effects.togglesConsole = true
             case 2: effects.commands = ["exec default.cfg\n"]
-            case 13: open(.video, context: context)
+            case 14: open(.video, context: context)
             default: adjustSetting(by: 1, interpreter: &interpreter, effects: &effects)
             }
         case .upArrow, .downArrow:
@@ -62,7 +64,8 @@ extension MenuSystem {
         case 9: set("m_pitch", -number("m_pitch"))
         case 10: set("lookspring", number("lookspring") == 0 ? 1 : 0)
         case 11: set("lookstrafe", number("lookstrafe") == 0 ? 1 : 0)
-        case 12: set("crosshair", number("crosshair") == 0 ? 1 : 0)
+        case 12: set("cl_wheelweapons", number("cl_wheelweapons") == 0 ? 1 : 0)
+        case 13: set("crosshair", number("crosshair") == 0 ? 1 : 0)
         default: break
         }
     }

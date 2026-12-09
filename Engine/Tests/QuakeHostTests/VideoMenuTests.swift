@@ -15,6 +15,7 @@ struct VideoMenuTests {
         ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
         ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true), ("vid_width", "1920", false),
         ("vid_height", "1080", false), ("crosshair", "0", true), ("sw_hudscale", "1", true),
+        ("cl_wheelweapons", "1", true),
     ]
 
     /// A host with the video variables, its menu open at Video Options.
@@ -42,7 +43,7 @@ struct VideoMenuTests {
         QuakeNumber.value(of: host.interpreter.variables.value(named: name) ?? "nan")
     }
 
-    @Test("Video Options is the thirteenth Options line and opens the mode list")
+    @Test("Video Options is the last Options line and opens the mode list")
     func opensFromOptions() {
         let host = Self.host()
         #expect(host.keyDestination == .menu)
@@ -142,7 +143,21 @@ struct VideoMenuTests {
         #expect(Self.value("crosshair", host) == 0)
         let menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
         let label = Array("Crosshair".utf8).enumerated().map {
-            MenuDrawing.character($1 ^ 128, x: 120 + 8 * $0, y: 128)
+            MenuDrawing.character($1 ^ 128, x: 120 + 8 * $0, y: 136)
+        }
+        #expect(label.allSatisfy(menu.contains))
+    }
+
+    @Test("The Options line above Crosshair turns the mouse wheel's weapon picking on and off")
+    func wheelWeaponsLine() {
+        var host = Self.host()
+        Self.press([.escape, .upArrow, .upArrow, .enter], on: &host)
+        #expect(Self.value("cl_wheelweapons", host) == 0)
+        Self.press([.rightArrow], on: &host)
+        #expect(Self.value("cl_wheelweapons", host) == 1)
+        let menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
+        let label = Array("Mouse Wheel Weapons".utf8).enumerated().map {
+            MenuDrawing.character($1 ^ 128, x: 40 + 8 * $0, y: 128)
         }
         #expect(label.allSatisfy(menu.contains))
     }

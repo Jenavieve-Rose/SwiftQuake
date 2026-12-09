@@ -218,6 +218,7 @@ public struct GameHost: Sendable {
                     isConsoleForcedUp: context.isConsoleForcedUp)
                 output += result.output
                 for command in result.commands { interpreter.enqueue(command) }
+                if let command = wheelWeaponCommand(for: key, result: result) { interpreter.enqueue(command) }
                 var screen = self.screen
                 if result.isEscape { screen.pressEscape(context: context, interpreter: &interpreter) }
                 if let typed = result.typed {
@@ -231,6 +232,20 @@ public struct GameHost: Sendable {
         }
         pendingEvents.removeAll(keepingCapacity: true)
         return motion
+    }
+
+    /// `cl_wheelweapons`: in the game, an unbound wheel turn picks the next weapon (down) or the previous (up).
+    /// A binding on the wheel always wins.
+    private func wheelWeaponCommand(for event: KeyEvent, result: KeyboardState.Result) -> String? {
+        guard event.isPressed, screen.destination == .game, result.commands.isEmpty, result.typed == nil,
+            interpreter.bindings[event.key] == nil,
+            QuakeNumber.value(of: interpreter.variables.value(named: "cl_wheelweapons") ?? "0") != 0
+        else { return nil }
+        switch event.key {
+        case .mouseWheelDown: return "impulse 10\n"
+        case .mouseWheelUp: return "impulse 12\n"
+        default: return nil
+        }
     }
 
     /// Registers `+button` and `-button` for every action, once per interpreter.
