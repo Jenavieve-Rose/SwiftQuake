@@ -1,0 +1,5 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/snd_dma.c
++++ b/snd_dma.c
+@@ -169,0 +170 @@
++	if (!Ref_SoundEnabled()) return;

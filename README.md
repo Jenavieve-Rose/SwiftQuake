@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 7 closed](https://img.shields.io/badge/roadmap-Phase%207%20closed-2ea043)](#roadmap)
+[![Phase 8 closed](https://img.shields.io/badge/roadmap-Phase%208%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -26,6 +26,7 @@
 - [Goals](#goals)
 - [Roadmap](#roadmap)
 - [Building](#building)
+- [Playing](#playing)
 - [How the engine works](#how-the-engine-works)
 - [History of the engine](#history-of-the-engine)
 - [The project in numbers](#the-project-in-numbers)
@@ -70,7 +71,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16 and Phase 7 has 15 of 15; Phases 8 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15 and Phase 8 has 15 of 15; Phases 9 and 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,7 +91,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5,P6,P7 done
+    class P0,P1,P2,P3,P4,P5,P6,P7,P8 done
 ```
 
 | Phase | Its exit gate |
@@ -103,7 +104,7 @@ flowchart LR
 | 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly ✅ |
 | 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 ✅ |
 | 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode ✅ |
-| 8 · Player experience | The full save-and-resume loop works in both renderers |
+| 8 · Player experience | From the launcher: new game, save, quit, relaunch, load and change map, in both renderers ✅ |
 | 9 · Networking | Mixed Swift and C peers sign on and survive a map change |
 | 10 · Mission packs and release | Every acceptance row has evidence |
 
@@ -201,7 +202,18 @@ swift run --package-path Engine quaketool encounter --data "../Game Files/id1"
 swift run --package-path Engine quaketool route --data "../Game Files/id1" --route Engine/Tests/QuakeHostTests/Fixtures/e1m1-route.tsv --out /tmp/e1m1-route
 ```
 
-Or open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**. Until the game view lands, the app window reports whether it found usable game data.
+## Playing
+
+Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts/verify.sh` builds. A small launcher opens first:
+
+* **Game data.** Choose the folder that contains `id1`. It is only ever read, and it is remembered.
+* **Game.** *Quake*, or a mission pack (`hipnotic` or `rogue`) when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*.
+* **Renderer.** **Software** draws the original 320 × 200 picture and scales it by whole numbers with square pixels, so every pixel is the same size. The window resizes in whole steps. **Metal** draws on the GPU at the window's full resolution.
+* **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time.
+
+**Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console, and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept per game in `~/Library/Application Support/SwiftQuake`, so the retail folder is never written to. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
+
+Music plays from `music/track02.wav` (or `.ogg`) onwards, in the mission pack's folder first. A missing track is silence.
 
 ## How the engine works
 
@@ -341,6 +353,10 @@ One file, `ClipSpace`, decides every convention where Quake meets Metal: axes, t
 
 Three frames can be in flight, each with its own upload buffer recycled when the GPU finishes it. The CPU never waits: a frame that finds no free slot is skipped. `GameDisplay` switches between the two renderers on any frame, so swapping mid-game swaps one value and leaves the game untouched. `GPUFrameCapture` records frames into a `.gputrace` that Xcode replays.
 
+### The player's side
+
+Phase 8 makes it a game. The host routes keys as `Key_Event` does, to the game's bindings, the console's line editor, the chat line or the menus, and the menus are `menu.c`'s, drawn into the same 2D layer by both renderers. The mixer is `snd_dma.c` and `snd_mix.c`, byte for byte against C over 512 frames of a scripted scene. Saves are version 5 text files that the C engine loads, and they load C's saves in turn. The numbers are written and read the same way under any locale. The app around them is a SwiftUI launcher and an AppKit game view on a display link, with the pointer captured only while the game has the keys. When the window loses focus every held key is released, and after sleep the lost time is not counted as game time.
+
 ### Apple Silicon specifics
 
 | Concern | Approach |
@@ -349,7 +365,7 @@ Three frames can be in flight, each with its own upload buffer recycled when the
 | Byte order | Every read goes through `BinaryReader`, so the code never depends on host byte order |
 | Floating point | No x87 80-bit intermediates. The C reference is built with `-ffp-contract=off`, so fused multiply-add cannot hide differences |
 | Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture, and the Metal renderer's per-frame uploads are written in place by the CPU and read by the GPU without a copy |
-| Audio | `AVAudioEngine` at 44.1 kHz stereo `Float32`, resampled from the original 11,025 Hz mixer |
+| Audio | The original 11,025 Hz mixer paints into a ring that an `AVAudioSourceNode` reads. `AVAudioEngine` resamples to the device, and the render callback never waits for the game |
 | Networking | Network.framework UDP on port 26000 |
 
 <p align="center">
@@ -376,7 +392,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 to 7 closed
+    2026 : SwiftQuake, Phases 0 to 8 closed: the game is playable
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -410,7 +426,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 22,200" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 25,700" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 

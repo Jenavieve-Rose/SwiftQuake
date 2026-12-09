@@ -4,7 +4,7 @@
 /// The buttons the client reads when it builds a move.
 public enum MoveButton: Sendable, CaseIterable {
     case moveUp, moveDown, turnLeft, turnRight, forward, back, lookUp, lookDown
-    case strafe, moveLeft, moveRight, speed, attack, jump, keyboardLook
+    case strafe, moveLeft, moveRight, speed, attack, jump, keyboardLook, mouseLook
 }
 
 /// Where the client reads its buttons. The host keeps them; reading one clears what happened
@@ -32,6 +32,13 @@ public struct MoveSettings: Sendable, Equatable {
     /// `v_centermove` and `v_centerspeed`: when and how fast the view recenters while running.
     public var centerMove: Float = 0.15
     public var centerSpeed: Float = 500
+    /// `sensitivity`, `m_yaw`, `m_pitch`, `m_forward`, `m_side` and `lookstrafe`: how the mouse turns and moves.
+    public var sensitivity: Float = 3
+    public var mouseYaw: Float = 0.022
+    public var mousePitch: Float = 0.022
+    public var mouseForward: Float = 1
+    public var mouseSide: Float = 0.8
+    public var looksStrafe = false
 
     public init() {}
 }

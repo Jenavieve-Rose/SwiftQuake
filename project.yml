@@ -41,6 +41,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.swiftquake.SwiftQuake
         GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
         INFOPLIST_KEY_NSHumanReadableCopyright: "GPL-2.0-or-later"
         INFOPLIST_KEY_MetalCaptureEnabled: YES
@@ -49,7 +50,19 @@ targets:
         ENABLE_APP_SANDBOX: NO
     dependencies:
       - package: SwiftQuakeEngine
+        product: QuakeFoundation
+      - package: SwiftQuakeEngine
+        product: QuakeCommands
+      - package: SwiftQuakeEngine
         product: QuakeAssets
+      - package: SwiftQuakeEngine
+        product: QuakeClient
+      - package: SwiftQuakeEngine
+        product: QuakeHost
+      - package: SwiftQuakeEngine
+        product: QuakeSoftwareRenderer
+      - package: SwiftQuakeEngine
+        product: QuakeMetalRenderer
   SwiftQuakeTests:
     type: bundle.unit-test
     platform: macOS
@@ -62,6 +75,18 @@ targets:
       - target: SwiftQuake
       - package: SwiftQuakeEngine
         product: QuakeTestSupport
+      - package: SwiftQuakeEngine
+        product: QuakeCommands
+      - package: SwiftQuakeEngine
+        product: QuakeHost
+      - package: SwiftQuakeEngine
+        product: QuakeMetalRenderer
+      - package: SwiftQuakeEngine
+        product: QuakeClient
+      - package: SwiftQuakeEngine
+        product: QuakeServer
+      - package: SwiftQuakeEngine
+        product: QuakeAssets
 schemes:
   SwiftQuake:
     build:

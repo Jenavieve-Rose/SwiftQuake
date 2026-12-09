@@ -104,12 +104,18 @@ extension GameClient {
             stats: state.stats)
     }
 
-    /// The console covers the screen until sign-on, then slides up at 300 lines a second.
+    /// SCR_SetUpToDrawConsole: the console covers the screen until sign-on, then reaches half way down while
+    /// it has the keyboard; it slides at `scr_conspeed`, 300 lines a second.
     private mutating func slideConsole(delta: Double) {
         guard isSignedOn else {
             consoleHeight = 200
             return
         }
-        if consoleHeight > 0 { consoleHeight = max(0, Float(Double(consoleHeight) - 300 * delta)) }
+        let target: Float = isConsoleOpen ? 100 : 0
+        if target < consoleHeight {
+            consoleHeight = max(target, Float(Double(consoleHeight) - 300 * delta))
+        } else if target > consoleHeight {
+            consoleHeight = min(target, Float(Double(consoleHeight) + 300 * delta))
+        }
     }
 }

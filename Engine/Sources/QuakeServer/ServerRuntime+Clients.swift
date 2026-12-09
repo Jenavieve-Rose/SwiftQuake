@@ -10,11 +10,17 @@ extension ServerRuntime {
     /// `SV_ConnectClient`: fills a slot for a new connection, asks QuakeC for fresh spawn
     /// parameters and sends the server info.
     mutating func connectClient(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        // A loaded game keeps the parameters the save gave the slot (SV_ConnectClient).
+        let loadedParameters = clients[index].spawnParameters
         clients[index] = ClientSlot()
         clients[index].name = "unconnected"
         clients[index].isActive = true
-        try run(machine.globals[globals.setNewParameters], machine: &machine)
-        clients[index].spawnParameters = globals.spawnParameters.map { machine.globals[$0] }
+        if isLoadedGame {
+            clients[index].spawnParameters = loadedParameters
+        } else {
+            try run(machine.globals[globals.setNewParameters], machine: &machine)
+            clients[index].spawnParameters = globals.spawnParameters.map { machine.globals[$0] }
+        }
         try sendServerInfo(to: index, machine: machine)
     }
 

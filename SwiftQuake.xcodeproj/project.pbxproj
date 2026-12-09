@@ -7,12 +7,36 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		009034DCB2AADA6BBFF2269F /* KeyMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85F7FD9E2813CBB417999309 /* KeyMapping.swift */; };
+		0260C91C1ABF7AF503745247 /* GameLoopTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1171FBB55D088C39BBEA986 /* GameLoopTests.swift */; };
+		08C99E9CF7A74902A89C4D1E /* QuakeMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 5935F3E32B7D94BD269A485C /* QuakeMetalRenderer */; };
+		1499F89A01EEC4FADE05950B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 309A5238E286CBD731ACD7CC /* Assets.xcassets */; };
+		1972E9523E207DD496737D4D /* MusicPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */; };
+		1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */; };
+		22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */ = {isa = PBXBuildFile; productRef = AD0DE69C84E3EBD1B70221E4 /* QuakeServer */; };
+		268C407A423C57ACF54CF3AA /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */; };
+		3B76628016A5F9618344D5BB /* LaunchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */; };
+		3D9CC84DC2B7DAE966AA2980 /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 11C148FE3D3257E75B06744C /* QuakeSoftwareRenderer */; };
+		4E917327E363C74AEC554780 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9316D93428F45C640DC85F43 /* QuakeHost */; };
+		4FD99E8264A37AA312242E79 /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = CAEC04870F340ED63B0F0510 /* QuakeAssets */; };
 		5168CA4B927249A40AB6E3FF /* GameDataLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE8F3A96D5A5784517B0B034 /* GameDataLibrary.swift */; };
+		55EEB9B8687528C7CF833629 /* QuakeClient in Frameworks */ = {isa = PBXBuildFile; productRef = 3304D1AD764CA5599CF78BA9 /* QuakeClient */; };
+		6DC3D5791E86C7CDC2D34FF9 /* ControllerInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC5BDB5485021431BA602D4 /* ControllerInput.swift */; };
+		74DA3B4649A7E90FA16BF8D5 /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E696F41B9FCEC5F880731D2C /* GameController.swift */; };
 		766BA0BAA982B1B8EFD99AF0 /* SwiftQuakeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */; };
 		82C48F3029B3F1D0195A2952 /* LaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFC545AEDECACB92B4FCA58 /* LaunchView.swift */; };
-		A0F3B7707F07E98B17C5FC77 /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = CAEC04870F340ED63B0F0510 /* QuakeAssets */; };
+		88A0BD48AB31FA48E342F476 /* QuakeClient in Frameworks */ = {isa = PBXBuildFile; productRef = C2BC4FA1054EB24D97DA9944 /* QuakeClient */; };
+		8C6F82FA536C607A1766B154 /* QuakeMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 67103A452A6110617FCD28A7 /* QuakeMetalRenderer */; };
+		9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C68667366DFB9CCFC9133D /* MusicPlayer.swift */; };
+		A0F3B7707F07E98B17C5FC77 /* QuakeFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F4896150B45A533E137DE5D6 /* QuakeFoundation */; };
+		A42234CE4F3EBAE2091DFF25 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 084436BA9A0A0852B08890D6 /* QuakeHost */; };
+		C38CBD85FC9A359F48F8AC87 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57994A31BE9832068FDBFCE6 /* GameView.swift */; };
 		C87020744B893EF5C8250F1B /* GameDataLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F264C8B36B7B21E638B2706D /* GameDataLibraryTests.swift */; };
 		CB2C1F4967DF143907444950 /* QuakeTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A030C542342BFA7A81FCBAED /* QuakeTestSupport */; };
+		D466F458CB1626A451B0C650 /* GameWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5A66445166E58DACFE2788 /* GameWindowView.swift */; };
+		D46AF876EF3718DECC762740 /* QuakeCommands in Frameworks */ = {isa = PBXBuildFile; productRef = 0215D13C0224EE2D54B6FE9F /* QuakeCommands */; };
+		D7B8FF67F16857F708F79EE2 /* LaunchSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E978FD88F0A2703FD0771658 /* LaunchSettingsTests.swift */; };
+		F5A48634EE2FCFC983C0C9BA /* QuakeCommands in Frameworks */ = {isa = PBXBuildFile; productRef = D591894E4D5404DDD1A35868 /* QuakeCommands */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,13 +50,25 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		309A5238E286CBD731ACD7CC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettings.swift; sourceTree = "<group>"; };
 		41D7F14B860E51AC3625B238 /* SwiftQuake.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftQuake.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EFC545AEDECACB92B4FCA58 /* LaunchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchView.swift; sourceTree = "<group>"; };
+		57994A31BE9832068FDBFCE6 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
+		66C68667366DFB9CCFC9133D /* MusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayer.swift; sourceTree = "<group>"; };
+		6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
+		85F7FD9E2813CBB417999309 /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
 		8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftQuakeApp.swift; sourceTree = "<group>"; };
 		A56F1753CFA927A43B5DD851 /* SwiftQuakeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftQuakeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3876D4C34901E06E8DD9DB7 /* Engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Engine; path = Engine; sourceTree = SOURCE_ROOT; };
 		CE8F3A96D5A5784517B0B034 /* GameDataLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibrary.swift; sourceTree = "<group>"; };
+		D1171FBB55D088C39BBEA986 /* GameLoopTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLoopTests.swift; sourceTree = "<group>"; };
+		DEC5BDB5485021431BA602D4 /* ControllerInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerInput.swift; sourceTree = "<group>"; };
+		E696F41B9FCEC5F880731D2C /* GameController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
+		E978FD88F0A2703FD0771658 /* LaunchSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettingsTests.swift; sourceTree = "<group>"; };
 		F264C8B36B7B21E638B2706D /* GameDataLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibraryTests.swift; sourceTree = "<group>"; };
+		FC5A66445166E58DACFE2788 /* GameWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameWindowView.swift; sourceTree = "<group>"; };
+		FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,7 +76,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A0F3B7707F07E98B17C5FC77 /* QuakeAssets in Frameworks */,
+				A0F3B7707F07E98B17C5FC77 /* QuakeFoundation in Frameworks */,
+				F5A48634EE2FCFC983C0C9BA /* QuakeCommands in Frameworks */,
+				4FD99E8264A37AA312242E79 /* QuakeAssets in Frameworks */,
+				55EEB9B8687528C7CF833629 /* QuakeClient in Frameworks */,
+				4E917327E363C74AEC554780 /* QuakeHost in Frameworks */,
+				3D9CC84DC2B7DAE966AA2980 /* QuakeSoftwareRenderer in Frameworks */,
+				8C6F82FA536C607A1766B154 /* QuakeMetalRenderer in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -49,6 +91,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				CB2C1F4967DF143907444950 /* QuakeTestSupport in Frameworks */,
+				D46AF876EF3718DECC762740 /* QuakeCommands in Frameworks */,
+				A42234CE4F3EBAE2091DFF25 /* QuakeHost in Frameworks */,
+				08C99E9CF7A74902A89C4D1E /* QuakeMetalRenderer in Frameworks */,
+				88A0BD48AB31FA48E342F476 /* QuakeClient in Frameworks */,
+				22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */,
+				268C407A423C57ACF54CF3AA /* QuakeAssets in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +134,9 @@
 			isa = PBXGroup;
 			children = (
 				F264C8B36B7B21E638B2706D /* GameDataLibraryTests.swift */,
+				D1171FBB55D088C39BBEA986 /* GameLoopTests.swift */,
+				E978FD88F0A2703FD0771658 /* LaunchSettingsTests.swift */,
+				FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -93,8 +144,17 @@
 		B0E688DDEDA4E19EAD678ACA /* App */ = {
 			isa = PBXGroup;
 			children = (
+				309A5238E286CBD731ACD7CC /* Assets.xcassets */,
+				6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */,
+				DEC5BDB5485021431BA602D4 /* ControllerInput.swift */,
+				E696F41B9FCEC5F880731D2C /* GameController.swift */,
 				CE8F3A96D5A5784517B0B034 /* GameDataLibrary.swift */,
+				57994A31BE9832068FDBFCE6 /* GameView.swift */,
+				FC5A66445166E58DACFE2788 /* GameWindowView.swift */,
+				85F7FD9E2813CBB417999309 /* KeyMapping.swift */,
+				3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */,
 				4EFC545AEDECACB92B4FCA58 /* LaunchView.swift */,
+				66C68667366DFB9CCFC9133D /* MusicPlayer.swift */,
 				8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */,
 			);
 			path = App;
@@ -108,6 +168,7 @@
 			buildConfigurationList = 4D8C3EC453B8E814F76E37C3 /* Build configuration list for PBXNativeTarget "SwiftQuake" */;
 			buildPhases = (
 				BFCCF9B7FE541BDD4A2777B5 /* Sources */,
+				51869BE6E3BE2424A45E9633 /* Resources */,
 				11C1F967E12D178CE1A4A929 /* Frameworks */,
 			);
 			buildRules = (
@@ -116,7 +177,13 @@
 			);
 			name = SwiftQuake;
 			packageProductDependencies = (
+				F4896150B45A533E137DE5D6 /* QuakeFoundation */,
+				D591894E4D5404DDD1A35868 /* QuakeCommands */,
 				CAEC04870F340ED63B0F0510 /* QuakeAssets */,
+				3304D1AD764CA5599CF78BA9 /* QuakeClient */,
+				9316D93428F45C640DC85F43 /* QuakeHost */,
+				11C148FE3D3257E75B06744C /* QuakeSoftwareRenderer */,
+				67103A452A6110617FCD28A7 /* QuakeMetalRenderer */,
 			);
 			productName = SwiftQuake;
 			productReference = 41D7F14B860E51AC3625B238 /* SwiftQuake.app */;
@@ -137,6 +204,12 @@
 			name = SwiftQuakeTests;
 			packageProductDependencies = (
 				A030C542342BFA7A81FCBAED /* QuakeTestSupport */,
+				0215D13C0224EE2D54B6FE9F /* QuakeCommands */,
+				084436BA9A0A0852B08890D6 /* QuakeHost */,
+				5935F3E32B7D94BD269A485C /* QuakeMetalRenderer */,
+				C2BC4FA1054EB24D97DA9944 /* QuakeClient */,
+				AD0DE69C84E3EBD1B70221E4 /* QuakeServer */,
+				B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */,
 			);
 			productName = SwiftQuakeTests;
 			productReference = A56F1753CFA927A43B5DD851 /* SwiftQuakeTests.xctest */;
@@ -184,12 +257,26 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		51869BE6E3BE2424A45E9633 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1499F89A01EEC4FADE05950B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		6B865D47FDA43D9F7F2E4046 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				C87020744B893EF5C8250F1B /* GameDataLibraryTests.swift in Sources */,
+				0260C91C1ABF7AF503745247 /* GameLoopTests.swift in Sources */,
+				D7B8FF67F16857F708F79EE2 /* LaunchSettingsTests.swift in Sources */,
+				1972E9523E207DD496737D4D /* MusicPlayerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,8 +284,16 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */,
+				6DC3D5791E86C7CDC2D34FF9 /* ControllerInput.swift in Sources */,
+				74DA3B4649A7E90FA16BF8D5 /* GameController.swift in Sources */,
 				5168CA4B927249A40AB6E3FF /* GameDataLibrary.swift in Sources */,
+				C38CBD85FC9A359F48F8AC87 /* GameView.swift in Sources */,
+				D466F458CB1626A451B0C650 /* GameWindowView.swift in Sources */,
+				009034DCB2AADA6BBFF2269F /* KeyMapping.swift in Sources */,
+				3B76628016A5F9618344D5BB /* LaunchSettings.swift in Sources */,
 				82C48F3029B3F1D0195A2952 /* LaunchView.swift in Sources */,
+				9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */,
 				766BA0BAA982B1B8EFD99AF0 /* SwiftQuakeApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -476,13 +571,61 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0215D13C0224EE2D54B6FE9F /* QuakeCommands */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeCommands;
+		};
+		084436BA9A0A0852B08890D6 /* QuakeHost */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeHost;
+		};
+		11C148FE3D3257E75B06744C /* QuakeSoftwareRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeSoftwareRenderer;
+		};
+		3304D1AD764CA5599CF78BA9 /* QuakeClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeClient;
+		};
+		5935F3E32B7D94BD269A485C /* QuakeMetalRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeMetalRenderer;
+		};
+		67103A452A6110617FCD28A7 /* QuakeMetalRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeMetalRenderer;
+		};
+		9316D93428F45C640DC85F43 /* QuakeHost */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeHost;
+		};
 		A030C542342BFA7A81FCBAED /* QuakeTestSupport */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = QuakeTestSupport;
 		};
+		AD0DE69C84E3EBD1B70221E4 /* QuakeServer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeServer;
+		};
+		B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeAssets;
+		};
+		C2BC4FA1054EB24D97DA9944 /* QuakeClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeClient;
+		};
 		CAEC04870F340ED63B0F0510 /* QuakeAssets */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = QuakeAssets;
+		};
+		D591894E4D5404DDD1A35868 /* QuakeCommands */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeCommands;
+		};
+		F4896150B45A533E137DE5D6 /* QuakeFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeFoundation;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

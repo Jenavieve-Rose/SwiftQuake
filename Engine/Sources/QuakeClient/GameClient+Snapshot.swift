@@ -40,7 +40,8 @@ extension GameClient {
         }
     }
 
-    private func hudState() -> HUDState {
+    /// The 2D layer's state, also when there is no level to draw (the console and menus at start-up).
+    public func hudState() -> HUDState {
         HUDState(
             time: state.time, stats: state.stats, items: state.items, itemPickupTimes: state.itemPickupTimes,
             faceFlinchTime: state.faceFlinchTime, scores: state.scores, gameType: state.gameType,

@@ -26,6 +26,8 @@ public struct HUDState: Sendable, Equatable {
     public var printedCount: Int
     /// The entity the camera follows: the local player's edict number.
     public var viewEntity: Int
+    /// What the host draws over the game: the console's input line, the chat line and the menu.
+    public var screen = ScreenInput()
 }
 
 /// One finished client frame: an immutable snapshot that renderers and audio read without touching game state.
@@ -50,10 +52,11 @@ public struct RenderFrame: Sendable {
     /// The brightness of each of the 64 light styles this frame; 256 is normal.
     public let lightStyleValues: [Int]
     /// 256 RGB triples with the damage, bonus, contents and powerup tints applied.
-    public let palette: [UInt8]
+    public var palette: [UInt8]
     /// How far between the last two server messages the entities were placed, 0 to 1.
     public let interpolationFraction: Float
-    public let hud: HUDState
+    /// The 2D layer's state. The host adds its console line and menu before the frame is drawn.
+    public var hud: HUDState
     public let sounds: [SoundEvent]
     public let staticSounds: [StaticSound]
     public let cdTrack: Int

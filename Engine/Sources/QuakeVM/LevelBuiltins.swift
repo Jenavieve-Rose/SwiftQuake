@@ -21,6 +21,11 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
     public internal(set) var soundPrecache: [String] = [""]
     /// `sv.lightstyles`: the QuakeC strings set for each style.
     public private(set) var lightStyles: [Int: StringReference] = [:]
+    /// Sets a style's pattern, as loading a saved game does.
+    public mutating func setLightStyle(_ style: Int, to pattern: StringReference) {
+        lightStyles[style] = pattern
+    }
+
     /// `sv.signon`: static entities and ambient sounds for clients joining the level.
     public var signon = NetworkMessageWriter()
     public var consoleVariables: [String: String]

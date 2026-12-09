@@ -11,6 +11,12 @@ extension SoftwareRenderer {
         drawOverlay(frame.hud, lineAdjust: projection.statusBarLineCount)
     }
 
+    /// The 2D layer alone over black: the console and menus while no level is shown.
+    public func renderScreen(_ hud: HUDState) {
+        framebuffer.fill(x: 0, y: 0, width: framebuffer.width, height: framebuffer.height, color: 0)
+        drawOverlay(hud, lineAdjust: 0)
+    }
+
     /// V_RenderView and R_RenderView: the 3D view only, reporting each stage to `stageObserver`.
     public func renderView(_ frame: RenderFrame) {
         prepareLevel(frame.world)

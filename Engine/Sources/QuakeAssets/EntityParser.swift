@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tokenizing follows id Software's WinQuake common.c (COM_Parse) as used by ED_LoadFromFile.
+import Foundation
 import QuakeFoundation
 
 /// Parses the entity lump: `{ "key" "value" … }` blocks with `//` comments.
@@ -82,5 +83,12 @@ enum EntityParser {
             }
             return String(decoding: text[start..<position], as: UTF8.self)
         }
+    }
+}
+
+extension BSPMap.Entity {
+    /// Parses text made of `{ "key" "value" … }` blocks, such as the entities and globals of a saved game.
+    public static func blocks(in text: [UInt8], file: String) throws -> [BSPMap.Entity] {
+        try EntityParser.parse(BinaryReader(Data(text), file: file, section: "entities"))
     }
 }

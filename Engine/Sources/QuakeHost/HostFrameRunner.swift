@@ -11,6 +11,13 @@ public protocol HostFrameRunner {
 
     /// Runs one stage of the frame.
     mutating func perform(_ stage: HostStage, controls: inout HostControls)
+
+    /// What the menus and console need to know of the game.
+    var menuContext: MenuContext { get }
+}
+
+extension HostFrameRunner {
+    public var menuContext: MenuContext { MenuContext() }
 }
 
 /// What a stage may use of the host: the buttons, which reading clears, the console variables,
@@ -23,6 +30,10 @@ public struct HostControls: Sendable {
     public let frameDuration: Double
     /// `Cbuf_AddText`: text such as the server's `localcmd` or the client's stuffed commands.
     public var queuedText = ""
+    /// `key_dest`: where typed keys go this frame.
+    public var keyDestination: KeyDestination = .game
+    /// Mouse movement since the last frame, in mouse counts; down is positive.
+    public var pointerMotion = SIMD2<Double>.zero
 
     public init(buttons: ButtonStates, variables: ConsoleVariables, frameDuration: Double) {
         self.buttons = buttons

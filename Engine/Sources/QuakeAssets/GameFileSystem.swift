@@ -13,11 +13,21 @@ public struct GameFile: Sendable {
 
 /// The game's search path: `pak0.pak`, `pak1.pak`, … then loose files in the game directory.
 ///
-/// Higher-numbered packs override lower ones, and any pack overrides a loose file.
+/// Higher-numbered packs override lower ones, and any pack overrides a loose file. A mission pack or other
+/// `-game` folder is searched before `id1`, as `COM_AddGameDirectory` puts each new directory at the head.
 public struct GameFileSystem: Sendable {
+    /// One directory of the search path and its packs.
+    struct Layer: Sendable {
+        let directory: URL
+        /// Highest number first.
+        let packs: [PackFile]
+    }
+
+    /// The game directory: the first on the search path, where WinQuake wrote saves and settings.
     public let directory: URL
-    /// Packs in search order, highest number first.
-    public let packs: [PackFile]
+    /// Packs in search order, highest number first, the game's before `id1`'s.
+    public var packs: [PackFile] { layers.flatMap(\.packs) }
+    private let layers: [Layer]
 
     public var packNames: [String] { packs.map(\.name) }
 
@@ -27,33 +37,84 @@ public struct GameFileSystem: Sendable {
 
     /// Opens the game directory. Either the `id1` folder or the folder that contains it is accepted.
     public init(directory selected: URL) throws {
-        let directory = try Self.gameDirectory(for: selected)
-        let listing = try Self.contents(of: directory)
+        let layer = try Self.layer(at: try Self.gameDirectory(for: selected))
+        directory = layer.directory
+        layers = [layer]
+    }
+
+    /// `-game`: the folder named `game` beside `id1`, searched first, then `id1`. `nil` or `id1` is the base game.
+    public init(directory selected: URL, game: String?) throws {
+        let base = try Self.layer(at: try Self.gameDirectory(for: selected))
+        guard let game, game.lowercased() != "id1" else {
+            self.directory = base.directory
+            layers = [base]
+            return
+        }
+        guard Self.isValidRelativePath(game), !game.contains("/"),
+            let folder = Self.file(
+                named: game.lowercased(), in: try Self.contents(of: base.directory.deletingLastPathComponent())),
+            Self.isDirectory(folder)
+        else {
+            throw MalformedDataError(file: game, section: "game directory", offset: 0, reason: "no such game folder")
+        }
+        let layer = try Self.layer(at: folder.resolvingSymlinksInPath().standardizedFileURL)
+        directory = layer.directory
+        layers = [layer, base]
+    }
+
+    /// The game folders beside `id1` that hold a `pak0.pak`, such as `hipnotic` and `rogue`; `id1` first.
+    public static func games(in selected: URL) -> [String] {
+        guard let base = try? gameDirectory(for: selected),
+            let siblings = try? contents(of: base.deletingLastPathComponent())
+        else { return [] }
+        let others = siblings.filter { folder in
+            isDirectory(folder) && folder.standardizedFileURL != base.standardizedFileURL
+                && (try? contents(of: folder)).flatMap { file(named: "pak0.pak", in: $0) } != nil
+        }
+        return ["id1"] + others.map { $0.lastPathComponent.lowercased() }
+    }
+
+    private static func layer(at directory: URL) throws -> Layer {
+        let listing = try contents(of: directory)
         var packs: [PackFile] = []
         // Packs must be numbered consecutively from 0. A gap ends the search, as in WinQuake.
-        while let url = Self.file(named: "pak\(packs.count).pak", in: listing) {
+        while let url = file(named: "pak\(packs.count).pak", in: listing) {
             packs.append(try PackFile(contentsOf: url))
         }
-        self.directory = directory
-        self.packs = packs.reversed()
+        return Layer(directory: directory, packs: packs.reversed())
     }
 
     public func file(_ path: String) throws -> GameFile {
         guard Self.isValidRelativePath(path) else {
             throw MalformedDataError(file: path, section: "game directory", offset: 0, reason: "invalid relative path")
         }
-        for pack in packs {
-            if let contents = pack.contents(of: path) {
-                return GameFile(path: path, contents: contents, source: pack.name)
+        for layer in layers {
+            for pack in layer.packs {
+                if let contents = pack.contents(of: path) {
+                    return GameFile(path: path, contents: contents, source: pack.name)
+                }
+            }
+            if let url = Self.looseFile(path, in: layer.directory) {
+                return GameFile(
+                    path: path, contents: try Data(contentsOf: url), source: layer.directory.lastPathComponent)
             }
         }
+        throw MalformedDataError(file: path, section: "game directory", offset: 0, reason: "file not found")
+    }
+
+    /// Where a loose file is on disk, searching the game's folder before `id1`: for files that are streamed
+    /// rather than read whole, such as music.
+    public func looseFileURL(_ path: String) -> URL? {
+        guard Self.isValidRelativePath(path) else { return nil }
+        return layers.lazy.compactMap { Self.looseFile(path, in: $0.directory) }.first
+    }
+
+    private static func looseFile(_ path: String, in directory: URL) -> URL? {
         let url = directory.appending(path: path).resolvingSymlinksInPath().standardizedFileURL
         guard url.pathComponents.starts(with: directory.pathComponents),
             FileManager.default.fileExists(atPath: url.path)
-        else {
-            throw MalformedDataError(file: path, section: "game directory", offset: 0, reason: "file not found")
-        }
-        return GameFile(path: path, contents: try Data(contentsOf: url), source: directory.lastPathComponent)
+        else { return nil }
+        return url
     }
 
     public func contains(_ path: String) -> Bool {

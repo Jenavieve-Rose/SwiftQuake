@@ -22,6 +22,12 @@ enum ToolCommand {
     /// `route --data <id1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
     /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
     case route(data: URL, route: URL, output: URL)
+    /// `mix --data <id1> --script <scene> --output <file>`: mixes a sound scene on `e1m1` into raw 16-bit
+    /// stereo for `Reference/verify_mix.py`.
+    case mix(data: URL, script: URL, output: URL)
+    /// `save --data <id1> --load <file.sav> --output <file.sav>`: loads a save and saves it again at once,
+    /// for `Reference/verify_save.py`.
+    case save(data: URL, input: URL, output: URL)
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
@@ -30,6 +36,8 @@ enum ToolCommand {
                quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                quaketool encounter --data <id1 folder>
                quaketool route --data <id1 folder> --route <route table> --out <folder>
+               quaketool mix --data <id1 folder> --script <scene> --output <file>
+               quaketool save --data <id1 folder> --load <file.sav> --output <file.sav>
 
         """
 
@@ -52,26 +60,42 @@ enum ToolCommand {
             }
         }
         guard let data = options["--data"] else { throw UsageError(description: "--data is required") }
-        let directory = URL(filePath: data, directoryHint: .isDirectory)
+        self = try Self.command(
+            named: name, data: URL(filePath: data, directoryHint: .isDirectory), options: options, flags: flags)
+    }
+
+    private static func command(
+        named name: String, data directory: URL, options: [String: String], flags: Set<String>
+    ) throws -> ToolCommand {
         switch name {
         case "program":
-            self = .program(data: directory)
+            return .program(data: directory)
         case "spawn":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
-            self = .spawn(data: directory, map: map, includesFields: flags.contains("--fields"))
+            return .spawn(data: directory, map: map, includesFields: flags.contains("--fields"))
         case "replay":
-            self = .replay(data: directory, options: try Self.replayOptions(options, flags: flags))
+            return .replay(data: directory, options: try replayOptions(options, flags: flags))
         case "render":
-            self = .render(data: directory, options: try Self.replayOptions(options, flags: flags))
+            return .render(data: directory, options: try replayOptions(options, flags: flags))
         case "encounter":
-            self = .encounter(data: directory)
+            return .encounter(data: directory)
         case "route":
             guard let route = options["--route"], let output = options["--out"] else {
                 throw UsageError(description: "--route and --out are required")
             }
-            self = .route(
+            return .route(
                 data: directory, route: URL(filePath: route),
                 output: URL(filePath: output, directoryHint: .isDirectory))
+        case "mix":
+            guard let script = options["--script"], let output = options["--output"] else {
+                throw UsageError(description: "--script and --output are required")
+            }
+            return .mix(data: directory, script: URL(filePath: script), output: URL(filePath: output))
+        case "save":
+            guard let input = options["--load"], let output = options["--output"] else {
+                throw UsageError(description: "--load and --output are required")
+            }
+            return .save(data: directory, input: URL(filePath: input), output: URL(filePath: output))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -102,6 +126,13 @@ enum ToolCommand {
             try Data(record.table.utf8).write(to: output.appending(path: "route.tsv"))
             try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))
             return []
+        case .mix(let data, let script, let output):
+            let text = try String(contentsOf: script, encoding: .utf8)
+            try Data(try ScriptedMix.mix(script: text, assets: GameAssets(directory: data))).write(to: output)
+            return []
+        case .save(let data, let input, let output):
+            return Array(
+                try ScriptedSave.resave(assets: GameAssets(directory: data), input: input, output: output).utf8)
         }
     }
 

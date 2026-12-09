@@ -22,3 +22,6 @@ void Ref_QCCall(int slot);
 void Ref_QCWrite(int op, int address, const int *value);
 void Ref_EncounterTouch(int function);
 void Ref_ConsolePrint(const char *text);
+int Ref_SoundEnabled(void);
+void Ref_SetSoundTime(int frames);
+const unsigned char *Ref_SoundBuffer(void);

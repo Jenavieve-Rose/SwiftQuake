@@ -55,6 +55,8 @@ public struct GameClient: Sendable {
     var outgoing = NetworkMessageWriter()
     /// How far down the console reaches, in 200-line screen units; it slides up once the game starts.
     public internal(set) var consoleHeight: Float = 200
+    /// `key_dest == key_console`: the player has the console down.
+    public var isConsoleOpen = false
 
     public init(assets: GameAssets, source: MessageSource) {
         self.assets = assets
@@ -74,6 +76,12 @@ public struct GameClient: Sendable {
     public var viewEntity: Int { state.viewEntity }
     /// The 64 light style patterns, one letter per tenth of a second.
     public var lightStyles: [String] { state.lightStyles }
+    /// `cl.stats`.
+    public var stats: ClientStats { state.stats }
+    /// `svc_cdtrack`: the music track the level asked for, and the one to loop after it (0 for none).
+    public var musicTrack: (track: Int, loop: Int) { (state.cdTrack, state.loopTrack) }
+    /// `cl.intermission != 0`.
+    public var isAtIntermission: Bool { state.intermission != nil }
 
     /// Starts a host frame: draws the per-frame random number, runs queued console commands and advances time.
     public mutating func beginFrame(delta: Double) {

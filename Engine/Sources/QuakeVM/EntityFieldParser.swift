@@ -36,7 +36,7 @@ struct EntityFieldParser {
     }
 
     /// ED_ParseEpair: decode a value as the field's type.
-    private func parse(
+    func parse(
         _ text: String, as type: QuakeCType, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> QuakeCValue {
         switch type {
@@ -70,9 +70,10 @@ struct EntityFieldParser {
         }
     }
 
-    /// The C library's `atof`, which the map parser uses (not Quake's own `Q_atof`).
+    /// The C library's `atof`, which the map and save parsers use (not Quake's own `Q_atof`), read in the
+    /// C locale whatever the process locale is, so a save written as `1.500000` never reads as 1.
     private static func cFloat(_ text: String) -> Float {
-        Float(atof(text))
+        Float(CLocaleNumbers.double(text))
     }
 
     /// ED_NewString: `\n` becomes a newline; a backslash before any other character becomes a

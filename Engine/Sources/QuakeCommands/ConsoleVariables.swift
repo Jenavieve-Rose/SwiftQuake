@@ -49,6 +49,9 @@ public struct ConsoleVariables: Sendable, Equatable {
         return true
     }
 
+    /// Every variable's name, newest first, as `cvar_vars` lists them.
+    public var namesNewestFirst: [String] { registrationOrder.reversed() }
+
     public func isRegistered(_ name: String) -> Bool {
         definitions[name] != nil
     }

@@ -46,6 +46,7 @@ public struct GameServer: Sendable {
         machine = level.machine
         runtime = host
         runtime.serverFlags = spawner.settings.serverFlags
+        runtime.skill = Int(skill)
         if let previous { runtime.clients = previous.runtime.clients }
         try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
             try server.start()

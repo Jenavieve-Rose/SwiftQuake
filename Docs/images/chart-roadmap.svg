@@ -54,7 +54,8 @@
 <text class="value" x="690" y="304">15/15</text>
 <text class="label" x="238" y="334" text-anchor="end">Phase 8 · Player experience</text>
 <rect class="track" x="250" y="322" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="334">0/14</text>
+<path d="M250,322 H676.0 Q680.0,322 680.0,326 V334 Q680.0,338 676.0,338 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="334">14/14</text>
 <text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking</text>
 <rect class="track" x="250" y="352" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="364">0/14</text>

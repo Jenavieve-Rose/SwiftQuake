@@ -22,8 +22,8 @@ d_edge d_fill d_init d_modech d_part d_polyse d_scan d_sky d_sprite d_surf d_var
 draw host host_cmd keys menu mathlib model net_loop net_main net_none net_vcr nonintel
 pr_cmds pr_edict pr_exec r_aclip r_alias r_bsp r_draw r_edge r_efrag r_light r_main
 r_misc r_part r_sky r_sprite r_surf r_vars sbar screen sv_main sv_move sv_phys sv_user
-view wad world zone cd_null in_null snd_mem snd_null sys_null vid_null""".split()
-HARNESS_SOURCES = ['capture.c', 'asset_probe.c']
+view wad world zone cd_null in_null snd_dma snd_mix snd_mem sys_null vid_null""".split()
+HARNESS_SOURCES = ['capture.c', 'asset_probe.c', 'snd_capture.c']
 
 
 def export_source(work):

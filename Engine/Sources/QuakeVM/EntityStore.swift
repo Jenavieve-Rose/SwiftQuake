@@ -106,6 +106,19 @@ public struct EntityStore: Sendable {
         return EntityID(count - 1)
     }
 
+    /// Sets `sv.num_edicts`, as loading a saved game does: added edicts are zeroed and in use.
+    mutating func setCount(_ newCount: Int) {
+        if newCount < count {
+            words.removeLast((count - newCount) * wordsPerEntity)
+            freeFlags.removeLast(count - newCount)
+            freeTimes.removeLast(count - newCount)
+        } else if newCount > count {
+            words += repeatElement(0, count: (newCount - count) * wordsPerEntity)
+            freeTimes += repeatElement(0, count: newCount - count)
+            freeFlags += repeatElement(false, count: newCount - count)
+        }
+    }
+
     /// WinQuake's `ED_ClearEdict`: zero every field and mark the edict in use.
     public mutating func clear(_ entity: EntityID) {
         let start = wordIndex(entity, 0)

@@ -66,6 +66,8 @@ public struct CommandInterpreter: Sendable {
         return true
     }
 
+    var registeredCommandNames: Set<String> { registeredCommands }
+
     public func isCommandRegistered(_ name: String) -> Bool {
         registeredCommands.contains(name.lowercased())
     }
@@ -155,8 +157,8 @@ public struct CommandInterpreter: Sendable {
         if !buffer.append(text) { output += "Cbuf_AddText: overflow\n" }
     }
 
-    mutating func bind(_ key: Key, to command: String) { bindings.bind(key, to: command) }
-    mutating func unbind(_ key: Key) { bindings.unbind(key) }
+    public mutating func bind(_ key: Key, to command: String) { bindings.bind(key, to: command) }
+    public mutating func unbind(_ key: Key) { bindings.unbind(key) }
     mutating func unbindAll() { bindings.unbindAll() }
 
     /// `Cvar_Command`: print a variable, or assign its first argument.

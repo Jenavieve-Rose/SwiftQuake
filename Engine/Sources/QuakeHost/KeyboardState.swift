@@ -3,10 +3,8 @@
 import QuakeCommands
 import QuakeFoundation
 
-/// Which keys are down, and the console text a key event queues.
-///
-/// Menus, the console's own line editing and the escape key's menu toggle arrive in Phase 8;
-/// until then every key goes to the game.
+/// Which keys are down, and where a key event goes: to its binding, to the screen as a typed key, or
+/// as escape, which can never be bound.
 struct KeyboardState: Sendable {
     /// The key number a `+button` typed at the console carries.
     static let consoleKey = -1
@@ -18,9 +16,15 @@ struct KeyboardState: Sendable {
     struct Result {
         var output = ""
         var commands: [String] = []
+        /// A key for the console, chat line or menu, already shifted.
+        var typed: Key?
+        var isEscape = false
     }
 
-    mutating func handle(_ event: KeyEvent, bindings: KeyBindings) -> Result {
+    /// Key_Event. With the console forced down (no level yet), console keys type at it even in the game.
+    mutating func handle(
+        _ event: KeyEvent, bindings: KeyBindings, destination: KeyDestination = .game, isConsoleForcedUp: Bool = false
+    ) -> Result {
         let index = Int(event.key.number)
         isDown[index] = event.isPressed
         guard event.isPressed else {
@@ -36,10 +40,41 @@ struct KeyboardState: Sendable {
             result.output = "\(event.key.name) is unbound, hit F4 to set.\n"
         }
         // Escape opens the menu and can never be bound.
-        guard event.key != .escape, let binding = bindings[event.key] else { return result }
+        if event.key == .escape {
+            result.isEscape = true
+            return result
+        }
+        let isConsoleKey = Self.isConsoleKey(event.key)
+        let toBindings =
+            switch destination {
+            case .menu: Self.isMenuBound(event.key)
+            case .console: !isConsoleKey
+            case .game: !isConsoleForcedUp || !isConsoleKey
+            case .message: false
+            }
+        guard toBindings else {
+            result.typed = isDown[Int(Key.shift.number)] ? event.key.shifted : event.key
+            return result
+        }
+        guard let binding = bindings[event.key] else { return result }
         // A button binding carries the key number, so the release can be matched to this key.
         result.commands = [binding.hasPrefix("+") ? "\(binding) \(event.key.number)\n" : binding + "\n"]
         return result
+    }
+
+    /// `consolekeys`: printable characters but the backquote and tilde, and the editing keys.
+    static func isConsoleKey(_ key: Key) -> Bool {
+        if key.number == UInt8(ascii: "`") || key.number == UInt8(ascii: "~") { return false }
+        if (32...127).contains(key.number) { return true }
+        return [
+            .enter, .tab, .leftArrow, .rightArrow, .upArrow, .downArrow, .backspace, .pageUp, .pageDown, .shift,
+            .mouseWheelUp, .mouseWheelDown,
+        ].contains(key)
+    }
+
+    /// `menubound`: the function keys still run their bindings in a menu.
+    static func isMenuBound(_ key: Key) -> Bool {
+        (135...146).contains(key.number)
     }
 
     /// Lets go of every key that is down and returns the commands their releases queue.

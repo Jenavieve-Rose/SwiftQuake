@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Frame flow follows id Software's WinQuake host.c (_Host_Frame), keys.c (Key_Event) and cl_input.c.
+import QuakeClient
 import QuakeCommands
 import QuakeFoundation
 
@@ -28,6 +29,7 @@ public struct GameHost: Sendable {
     private var lastWallTime: Double?
     private var pendingEvents: [InputEvent] = []
     private var keyboard = KeyboardState()
+    private var screen = HostScreen()
 
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
         var interpreter = interpreter
@@ -55,6 +57,35 @@ public struct GameHost: Sendable {
         for command in keyboard.releaseAll(bindings: interpreter.bindings) {
             interpreter.enqueue(command)
         }
+    }
+
+    /// Where typed keys go: the game, the console, the chat line or a menu.
+    public var keyDestination: KeyDestination { screen.destination }
+    /// The player chose to quit, from the quit menu or with `quit` at the console.
+    public var isQuitRequested: Bool { screen.isQuitRequested }
+
+    /// The menu sounds asked for since the last call.
+    public mutating func takeScreenSounds() -> [String] {
+        screen.takeSounds()
+    }
+
+    /// The console line, chat line and menu to draw over the game this frame.
+    public func screenInput(consoleIsDown: Bool, isConsoleForcedUp: Bool) -> ScreenInput {
+        screen.screenInput(
+            consoleIsDown: consoleIsDown, isConsoleForcedUp: isConsoleForcedUp, time: gameTime,
+            variables: interpreter.variables, bindings: interpreter.bindings)
+    }
+
+    /// Opens the console, as `toggleconsole` does when it is up.
+    public mutating func openConsole() {
+        if screen.destination != .console {
+            _ = screen.run(ConsoleCommand(name: "toggleconsole"), context: MenuContext())
+        }
+    }
+
+    /// Opens the main menu, as WinQuake's start-up does when there is no demo to play.
+    public mutating func openMainMenu() {
+        _ = screen.run(ConsoleCommand(name: "menu_main"), context: MenuContext())
     }
 
     /// Forgets the last wall time, so a long sleep does not count as elapsed game time.
@@ -105,7 +136,7 @@ public struct GameHost: Sendable {
         for stage in stages {
             switch stage {
             case .input:
-                pointerMotion = processPendingEvents(output: &consoleOutput)
+                pointerMotion = processPendingEvents(output: &consoleOutput, context: runner.menuContext)
             case .commands:
                 consoleOutput += runCommands(forwardingTo: &runner, forwarded: &forwardedCommands)
             case .server:
@@ -115,12 +146,7 @@ public struct GameHost: Sendable {
             default:
                 break
             }
-            var controls = HostControls(
-                buttons: buttons, variables: interpreter.variables, frameDuration: clock.frameDuration)
-            runner.perform(stage, controls: &controls)
-            buttons = controls.buttons
-            if controls.variables != interpreter.variables { takeAssignments(from: controls.variables) }
-            if !controls.queuedText.isEmpty { interpreter.enqueue(controls.queuedText) }
+            perform(stage, running: &runner, pointerMotion: pointerMotion)
         }
 
         let frame = HostFrame(
@@ -137,15 +163,35 @@ public struct GameHost: Sendable {
         return frame
     }
 
+    /// Hands one stage the buttons, variables and input, then takes back what it changed.
+    private mutating func perform(
+        _ stage: HostStage, running runner: inout some HostFrameRunner, pointerMotion: SIMD2<Double>
+    ) {
+        var controls = HostControls(
+            buttons: buttons, variables: interpreter.variables, frameDuration: clock.frameDuration)
+        controls.keyDestination = screen.destination
+        controls.pointerMotion = pointerMotion
+        runner.perform(stage, controls: &controls)
+        buttons = controls.buttons
+        if controls.variables != interpreter.variables { takeAssignments(from: controls.variables) }
+        if !controls.queuedText.isEmpty { interpreter.enqueue(controls.queuedText) }
+    }
+
     /// `Cbuf_Execute`: the host runs `+button` and `-button`; every other registered command
     /// goes to the runner when the console reaches it.
     private mutating func runCommands(
         forwardingTo runner: inout some HostFrameRunner, forwarded: inout [ConsoleCommand]
     ) -> String {
         var buttons = self.buttons
-        defer { self.buttons = buttons }
+        var screen = self.screen
+        defer {
+            self.buttons = buttons
+            self.screen = screen
+        }
+        let menuContext = runner.menuContext
         return interpreter.executeWithContext { command, context in
             if let output = Self.runButtonCommand(command, on: &buttons) { return output }
+            if let output = screen.run(command, context: menuContext) { return output }
             forwarded.append(command)
             return runner.run(command, context: &context)
         }
@@ -160,16 +206,25 @@ public struct GameHost: Sendable {
 
     // MARK: Input
 
-    private mutating func processPendingEvents(output: inout String) -> SIMD2<Double> {
+    private mutating func processPendingEvents(output: inout String, context: MenuContext) -> SIMD2<Double> {
         var motion = SIMD2<Double>.zero
         for event in pendingEvents {
             switch event {
             case .key(let key):
-                let result = keyboard.handle(key, bindings: interpreter.bindings)
+                let result = keyboard.handle(
+                    key, bindings: interpreter.bindings, destination: screen.destination,
+                    isConsoleForcedUp: context.isConsoleForcedUp)
                 output += result.output
                 for command in result.commands { interpreter.enqueue(command) }
+                var screen = self.screen
+                if result.isEscape { screen.pressEscape(context: context, interpreter: &interpreter) }
+                if let typed = result.typed {
+                    output += screen.type(typed, context: context, interpreter: &interpreter)
+                }
+                self.screen = screen
             case .pointerMotion(let delta):
-                motion += delta
+                // Only the game turns with the mouse (IN_Move runs while the keys go to the game).
+                if screen.destination == .game { motion += delta }
             }
         }
         pendingEvents.removeAll(keepingCapacity: true)
@@ -179,6 +234,7 @@ public struct GameHost: Sendable {
     /// Registers `+button` and `-button` for every action, once per interpreter.
     private static func registerButtonCommands(on interpreter: inout CommandInterpreter) {
         guard !interpreter.isCommandRegistered("+" + ButtonAction.forward.commandName) else { return }
+        for name in HostScreen.commands { interpreter.registerCommand(name) }
         for action in ButtonAction.allCases {
             interpreter.registerCommand("+" + action.commandName)
             interpreter.registerCommand("-" + action.commandName)

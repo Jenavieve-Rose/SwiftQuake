@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows id Software's WinQuake cl_input.c (CL_AdjustAngles, CL_BaseMove, CL_SendMove),
 // cl_main.c (CL_SignonReply, CL_SendCmd), cmd.c (Cmd_ForwardToServer) and view.c (V_DriftPitch,
-// V_StartPitchDrift, V_StopPitchDrift). `host_frametime` is a double.
+// V_StartPitchDrift, V_StopPitchDrift) and in_win.c (IN_MouseMove). `host_frametime` is a double.
 import QuakeCommands
 import QuakeFoundation
 
@@ -42,7 +42,8 @@ extension GameClient {
     /// frame's `clc_move`. Returns `nil` before sign-on and for the first two moves of a level,
     /// which WinQuake does not send.
     public mutating func makeMove(
-        controls: inout some MoveControls, settings: MoveSettings, impulse: UInt8, frameTime: Double
+        controls: inout some MoveControls, settings: MoveSettings, impulse: UInt8, frameTime: Double,
+        mouse: SIMD2<Float> = .zero
     ) -> [UInt8]? {
         guard isSignedOn else { return nil }
         adjustAngles(controls: &controls, settings: settings, frameTime: frameTime)
@@ -61,6 +62,7 @@ extension GameClient {
         }
         if controls.isHeld(.speed) { move *= settings.moveSpeedKey }
         state.lastForwardMove = move.x
+        if mouse != .zero { applyMouse(mouse, to: &move, controls: controls, settings: settings) }
 
         var message = NetworkMessageWriter()
         message.write(ClientCommand.move.rawValue)
@@ -98,6 +100,26 @@ extension GameClient {
         angles.x = min(max(angles.x, -70), 80)
         angles.z = min(max(angles.z, -50), 50)
         state.viewAngles = angles
+    }
+
+    /// IN_MouseMove: across turns, or strafes; down looks while mouse look is held, or moves.
+    private mutating func applyMouse(
+        _ motion: SIMD2<Float>, to move: inout SIMD3<Float>, controls: some MoveControls, settings: MoveSettings
+    ) {
+        let motion = motion * settings.sensitivity
+        let isStrafing = controls.isHeld(.strafe)
+        let isLooking = controls.isHeld(.mouseLook)
+        if isStrafing || (settings.looksStrafe && isLooking) {
+            move.y += settings.mouseSide * motion.x
+        } else {
+            state.viewAngles.y -= settings.mouseYaw * motion.x
+        }
+        if isLooking { stopPitchDrift() }
+        if isLooking && !isStrafing {
+            state.viewAngles.x = min(max(state.viewAngles.x + settings.mousePitch * motion.y, -70), 80)
+        } else {
+            move.x -= settings.mouseForward * motion.y
+        }
     }
 
     // MARK: View angles

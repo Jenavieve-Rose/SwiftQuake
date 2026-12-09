@@ -71,6 +71,21 @@ extension ServerRuntime {
     mutating func spawnPlayer(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard !clients[index].isSpawned else { return print("Spawn not valid -- allready spawned\n") }
         let entity = EntityID(index + 1)
+        if isLoadedGame {
+            // Loaded games are fully set up already; the last client to connect unpauses.
+            isPaused = false
+        } else {
+            try setUpPlayer(entity, index: index, machine: &machine)
+        }
+        clients[index].message = try spawnMessage(for: entity, machine: &machine)  // Anything queued is dropped.
+        clients[index].sendsSignon = true
+    }
+
+    /// Host_Spawn_f's new-player part: a fresh edict, the spawn parameters, `ClientConnect` and
+    /// `PutClientInServer`.
+    private mutating func setUpPlayer(_ entity: EntityID, index: Int, machine: inout VirtualMachine)
+        throws(VirtualMachineError.Fault)
+    {
         machine.entities.clear(entity)
         machine.entities[entity, fields.colormap] = Float(entity.index)
         machine.entities[entity, fields.team] = Float((clients[index].colors & 15) + 1)
@@ -83,8 +98,6 @@ extension ServerRuntime {
         try run(machine.globals[globals.clientConnect], machine: &machine)
         print("\(clients[index].name) entered the game\n")
         try run(machine.globals[globals.putClientInServer], machine: &machine)
-        clients[index].message = try spawnMessage(for: entity, machine: &machine)  // Anything queued is dropped.
-        clients[index].sendsSignon = true
     }
 
     /// What a newly spawned client is told: the time, everyone's name, frags and colors, the

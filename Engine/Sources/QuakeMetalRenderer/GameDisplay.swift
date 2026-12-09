@@ -37,6 +37,31 @@ public final class GameDisplay {
         }
     }
 
+    /// The 2D layer alone, over black, with the game's own palette: the console and menus before a level is
+    /// shown. Both backends show it the same way, through the software overlay.
+    @discardableResult
+    public func showScreen(_ hud: HUDState, palette: [UInt8], on target: any PresentationTarget) throws -> FrameOutcome
+    {
+        guard let slot = metal.slots.acquire() else { return .skippedBusy }
+        guard let commandBuffer = metal.queue.makeCommandBuffer() else {
+            metal.slots.release(slot)
+            throw MetalRendererError.unavailable("a command buffer")
+        }
+        commandBuffer.label = "Screen"
+        let slots = metal.slots
+        commandBuffer.addCompletedHandler { _ in slots.release(slot) }
+        defer {
+            commandBuffer.commit()
+            metal.track(commandBuffer)
+        }
+        software.renderScreen(hud)
+        presenter.upload(software.framebuffer, palette: palette)
+        guard let texture = target.nextTexture() else { return .noDrawable }
+        presenter.encode(into: commandBuffer, target: texture, layout: target.layout)
+        target.present(with: commandBuffer)
+        return .rendered
+    }
+
     /// Draws `frame` with the current backend and shows it on `target`.
     @discardableResult
     public func show(_ frame: RenderFrame, on target: any PresentationTarget) throws -> FrameOutcome {

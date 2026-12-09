@@ -15,6 +15,8 @@ import QuakeVM
 public struct GameSession: Sendable {
     public private(set) var host: GameHost
     var game: LocalGame
+    /// How much of the game's console output has been passed to the client's console.
+    private var consoleOutputShown = 0
 
     /// Loads `progs.dat` and registers the game's commands and variables on the console.
     public init(assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter()) throws {
@@ -44,6 +46,12 @@ public struct GameSession: Sendable {
         set { game.isMenuOpen = newValue }
     }
 
+    /// Where saved games are written and read.
+    public var saveDirectory: SaveDirectory? {
+        get { game.saves }
+        set { game.saves = newValue }
+    }
+
     /// Whether each level records the entities the player touches.
     public var recordsPlayerTouches: Bool {
         get { game.recordsPlayerTouches }
@@ -65,15 +73,67 @@ public struct GameSession: Sendable {
         host.enqueue(event)
     }
 
-    /// Adds elapsed wall time and runs a host frame if the clock accepts it.
+    /// Adds elapsed wall time and runs a host frame if the clock accepts it. What the frame printed also goes
+    /// to the console the player sees.
     @discardableResult
     public mutating func advance(by delta: Float) -> HostFrame? {
-        host.advance(by: delta, running: &game)
+        let frame = host.advance(by: delta, running: &game)
+        let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
+        consoleOutputShown = game.consoleOutput.count
+        if !printed.isEmpty { game.client.appendPrinted(printed) }
+        return frame
+    }
+
+    /// The latest level frame with the console line, chat line and menu added; `nil` before a level is shown.
+    public var displayFrame: RenderFrame? {
+        guard var frame = game.latestRenderFrame else { return nil }
+        frame.hud.screen = screenInput(consoleHeight: frame.hud.consoleHeight)
+        frame.palette = GammaTable.apply(gamma: gamma, to: frame.palette)
+        return frame
+    }
+
+    /// The 2D layer alone, for when there is no level to draw: the console and the menus.
+    public var displayHUD: HUDState {
+        var hud = game.client.hudState()
+        hud.screen = screenInput(consoleHeight: hud.consoleHeight)
+        return hud
+    }
+
+    /// The game palette with the brightness setting applied, for `displayHUD`.
+    public var screenPalette: [UInt8] {
+        GammaTable.apply(
+            gamma: gamma,
+            to: (0..<256).flatMap { index in
+                let color = game.assets.palette.colors[index]
+                return [color.x, color.y, color.z]
+            })
+    }
+
+    /// `gamma`, 0.5 to 1; lower is brighter.
+    private var gamma: Float {
+        min(max(QuakeNumber.value(of: host.interpreter.variables.value(named: "gamma") ?? "1"), 0.5), 1)
+    }
+
+    /// Where typed keys go.
+    public var keyDestination: KeyDestination { host.keyDestination }
+    /// The player chose to quit.
+    public var isQuitRequested: Bool { host.isQuitRequested }
+
+    /// Menu sounds to play, once each.
+    public mutating func takeMenuSounds() -> [String] {
+        host.takeScreenSounds()
+    }
+
+    private func screenInput(consoleHeight: Float) -> ScreenInput {
+        host.screenInput(consoleIsDown: consoleHeight > 0, isConsoleForcedUp: !game.client.isSignedOn)
     }
 
     /// The console text printed since the last call: the host's and the server's.
     public mutating func takeConsoleOutput() -> String {
-        defer { game.consoleOutput = "" }
+        defer {
+            game.consoleOutput = ""
+            consoleOutputShown = 0
+        }
         return game.consoleOutput
     }
 }
@@ -82,6 +142,21 @@ extension GameSession {
     /// Queues `exec quake.rc` and the launch command line, as WinQuake starts.
     public mutating func start(scripts: any ScriptSource, launchArguments: [String] = []) {
         host.start(scripts: scripts, launchArguments: launchArguments)
+    }
+
+    /// Opens the main menu, as WinQuake's start-up does once its demos are skipped.
+    public mutating func openMainMenu() {
+        host.openMainMenu()
+    }
+
+    /// Releases every key when the window loses focus, so nothing stays held on return.
+    public mutating func loseFocus() {
+        host.loseFocus()
+    }
+
+    /// After sleep or a long stall: the gap does not count as game time.
+    public mutating func resetWallClock() {
+        host.resetWallClock()
     }
 
     /// `Cvar_Set` from outside the console, as a driver script does.

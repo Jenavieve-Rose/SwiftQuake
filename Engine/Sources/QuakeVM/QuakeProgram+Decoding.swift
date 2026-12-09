@@ -151,8 +151,11 @@ extension QuakeProgram {
             body = .builtin(number: -firstStatement)
         } else {
             try reader.require(firstStatement < statementCount, "\(name) starts outside the program")
+            // PR_EnterFunction copies `parm_size` words per parameter, and parameters lie three words apart. The 2021
+            // re-release's progs declare engine extensions (`ex_bprint` and others) with widths of 0 and statement 0,
+            // which WinQuake runs as an immediate return.
             try reader.require(
-                parameterWidths.allSatisfy { $0 == 1 || $0 == 3 }
+                parameterWidths.allSatisfy { (0...3).contains($0) }
                     && firstLocal + parameterWidths.reduce(0, +) <= globalCount,
                 "\(name) has invalid parameters")
             body = .bytecode(firstStatement: firstStatement)

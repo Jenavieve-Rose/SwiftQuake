@@ -21,6 +21,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var channel: LoopbackChannel?
     /// `in_impulse`, sent with the next move.
     var impulse: UInt8 = 0
+    /// Mouse look was held last frame (for `lookspring`).
+    var wasMouseLooking = false
     /// `host_frametime` when a level spawned this frame: `SV_SpawnServer` sets it to 0.1.
     var frameTimeOverride: Double?
     var isMenuOpen = false
@@ -28,6 +30,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var latestRenderFrame: RenderFrame?
     var lastError: String?
     var consoleOutput = ""
+    /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
+    var saves: SaveDirectory?
 
     init(assets: GameAssets, program: QuakeProgram) {
         self.assets = assets
@@ -35,11 +39,21 @@ struct LocalGame: HostFrameRunner, Sendable {
         client = GameClient(assets: assets, source: .localServer)
     }
 
+    /// What the menus and console need to know of the game.
+    var menuContext: MenuContext {
+        MenuContext(
+            isConnected: channel != nil, isServerActive: server != nil,
+            canSave: server != nil && !client.isAtIntermission, saves: saves, isConsoleForcedUp: !client.isSignedOn)
+    }
+
     // MARK: Stages
 
     mutating func perform(_ stage: HostStage, controls: inout HostControls) {
         switch stage {
         case .input:
+            // Single player stops while the keys go to a menu or the console (Host_ServerFrame).
+            isMenuOpen = controls.keyDestination != .game
+            client.isConsoleOpen = controls.keyDestination == .console
             frameTimeOverride = nil
             client.startFrame()  // rand() at the top of `_Host_Frame`.
         case .sendClientCommand: sendCommand(controls: &controls)
@@ -59,9 +73,18 @@ struct LocalGame: HostFrameRunner, Sendable {
         guard var channel else { return }
         defer { self.channel = channel }
         if client.isSignedOn {
+            let settings = MoveSettings(controls.variables)
+            // IN_MLookUp: letting go of mouse look recentres the view when `lookspring` is on.
+            let isLooking = controls.buttons.isHeld(.mouseLook)
+            if wasMouseLooking, !isLooking,
+                QuakeNumber.value(of: controls.variables.value(named: "lookspring") ?? "0") != 0
+            {
+                client.startPitchDrift(settings: settings)
+            }
+            wasMouseLooking = isLooking
             let move = client.makeMove(
-                controls: &controls.buttons, settings: MoveSettings(controls.variables), impulse: impulse,
-                frameTime: frameTime(controls))
+                controls: &controls.buttons, settings: settings, impulse: impulse,
+                frameTime: frameTime(controls), mouse: SIMD2<Float>(controls.pointerMotion))
             impulse = 0
             if let move { channel.sendUnreliable(move, from: .client) }
         }
@@ -156,5 +179,11 @@ extension MoveSettings {
         angleSpeedKey = number("cl_anglespeedkey", angleSpeedKey)
         centerMove = number("v_centermove", centerMove)
         centerSpeed = number("v_centerspeed", centerSpeed)
+        sensitivity = number("sensitivity", sensitivity)
+        mouseYaw = number("m_yaw", mouseYaw)
+        mousePitch = number("m_pitch", mousePitch)
+        mouseForward = number("m_forward", mouseForward)
+        mouseSide = number("m_side", mouseSide)
+        looksStrafe = number("lookstrafe", 0) != 0
     }
 }

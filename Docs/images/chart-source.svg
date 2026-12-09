@@ -30,7 +30,7 @@
 <path d="M200,146 H237.697092905062 Q241.697092905062,146 241.697092905062,150 V164 Q241.697092905062,168 237.697092905062,168 H200 Z" style="fill:var(--s2)"/>
 <text class="value" x="249.697092905062" y="161.5">8,728</text>
 <text class="label" x="188" y="195.5" text-anchor="end">SwiftQuake so far</text>
-<path d="M200,180 H301.824049603578 Q305.824049603578,180 305.824049603578,184 V198 Q305.824049603578,202 301.824049603578,202 H200 Z" style="fill:var(--s2)"/>
-<text class="value" x="313.824049603578" y="195.5">22,151</text>
+<path d="M200,180 H318.6452531002236 Q322.6452531002236,180 322.6452531002236,184 V198 Q322.6452531002236,202 318.6452531002236,202 H200 Z" style="fill:var(--s2)"/>
+<text class="value" x="330.6452531002236" y="195.5">25,672</text>
 <text class="note" x="24" y="238">The assembly is not ported: Apple Silicon runs the portable C paths (nonintel.c), rewritten in Swift.</text>
 </svg>

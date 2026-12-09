@@ -32,6 +32,10 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var frameTime: Double = 0.1
     var isActive = false
     var isPaused = false
+    /// `current_skill`: the skill the level spawned with.
+    var skill = 0
+    /// `sv.loadgame`: the edicts came from a save, so the player spawns as saved.
+    var isLoadedGame = false
 
     var clients = [ClientSlot](repeating: ClientSlot(), count: Self.clientCount)
     /// `sv.datagram`: unreliable messages for every client this frame.

@@ -540,6 +540,50 @@ static void wire_fixtures(void) {
     fclose(file);
 }
 
+// T8.1: the scripted scene in e1m1-mix.tsv mixed by snd_dma.c and snd_mix.c into the capture DMA buffer.
+static sfx_t *mix_sound(const char *name) {
+    sfx_t *sound = S_PrecacheSound((char *)name);
+    if (!sound) Sys_Error("Cannot load %s", name);
+    return sound;
+}
+static void mix(void) {
+    FILE *script = fopen("e1m1-mix.tsv", "r");
+    char line[512], kind[16], name[64];
+    int frame, entity, channel, volume, attenuation;
+    vec3_t origin, angles, forward, right, up;
+    if (!script) Sys_Error("Missing e1m1-mix.tsv");
+    cl.worldmodel = Mod_ForName("maps/e1m1.bsp", true);
+    cl.viewentity = 1;
+    host_frametime = 1.0 / 60;
+    random_state = 1;
+    while (fgets(line, sizeof(line), script)) {
+        if (line[0] == '#' || sscanf(line, "%15s", kind) != 1) continue;
+        if (!strcmp(kind, "static")) {
+            sscanf(line, "%*s %d %63s %f %f %f %d %d", &frame, name, &origin[0], &origin[1], &origin[2],
+                   &volume, &attenuation);
+            S_StaticSound(mix_sound(name), origin, volume, attenuation);
+        } else if (!strcmp(kind, "start")) {
+            sscanf(line, "%*s %d %d %d %63s %f %f %f %d %d", &frame, &entity, &channel, name, &origin[0],
+                   &origin[1], &origin[2], &volume, &attenuation);
+            S_StartSound(entity, channel, mix_sound(name), origin, volume / 255.0, attenuation / 64.0);
+        } else if (!strcmp(kind, "stop")) {
+            sscanf(line, "%*s %d %d %d", &frame, &entity, &channel);
+            S_StopSound(entity, channel);
+        } else if (!strcmp(kind, "local")) {
+            sscanf(line, "%*s %d %63s", &frame, name);
+            S_LocalSound(name);
+        } else if (!strcmp(kind, "listener")) {
+            sscanf(line, "%*s %d %f %f %f %f %f %f", &frame, &origin[0], &origin[1], &origin[2], &angles[0],
+                   &angles[1], &angles[2]);
+            AngleVectors(angles, forward, right, up);
+            Ref_SetSoundTime(frame * 11025 / 60);
+            S_Update(origin, forward, right, up);
+        }
+    }
+    fclose(script);
+    blob("mix.raw", Ref_SoundBuffer(), (size_t)paintedtime * 4);
+}
+
 int main(int argc, char **argv) {
     quakeparms_t parms = {0};
     const char *mode = getenv("QUAKE_REFERENCE_MODE");
@@ -557,6 +601,7 @@ int main(int argc, char **argv) {
     else if (mode && !strcmp(mode, "room")) room();
     else if (mode && !strcmp(mode, "host")) host_fixtures();
     else if (mode && !strcmp(mode, "assets")) Ref_InspectAssets();
+    else if (mode && !strcmp(mode, "mix")) mix();
     else if (mode && !strcmp(mode,"spawn")) {
         spawn_trace=output("spawn.txt");
         if (getenv("QUAKE_SPAWN_FIELDS")) spawn_calls=tmpfile();

@@ -15,7 +15,8 @@ extension LocalGame {
     /// Commands the server runs for the player when the console forwards them.
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team"]
     static let gameCommands = [
-        "map", "changelevel", "restart", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift",
+        "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
+        "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift",
     ]
 
     /// Registers the game's commands and the variables the client and server read.
@@ -31,6 +32,9 @@ extension LocalGame {
             ("cl_anglespeedkey", "1.5", false), ("v_centermove", "0.15", false), ("v_centerspeed", "500", false),
             ("fraglimit", "0", false), ("timelimit", "0", false), ("noexit", "0", false),
             ("samelevel", "0", false), ("temp1", "0", false), ("registered", "1", false),
+            ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
+            ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
+            ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
         ]
         for (name, value, isArchived) in clientVariables {
             interpreter.registerVariable(ConsoleVariable(name, defaultValue: value, isArchived: isArchived))
@@ -43,6 +47,21 @@ extension LocalGame {
         switch name {
         case "map": return startMap(command, variables: &context.variables)
         case "changelevel": return changeLevel(command, variables: &context.variables)
+        case "save": return save(command)
+        case "disconnect":  // `CL_Disconnect_f`.
+            server = nil
+            channel = nil
+            client.reset()
+        case "maxplayers":
+            // Only single player until Phase 9; WinQuake's `Host_Maxplayers_f` keeps 1 without a network.
+            if command.arguments.isEmpty { return "\"maxplayers\" is \"1\"\n" }
+        case "sizeup", "sizedown":  // SCR_SizeUp_f and SCR_SizeDown_f.
+            let size = QuakeNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
+            let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
+            _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 120))))
+        case "startdemos", "stopdemo":
+            break  // The start-up demo loop is not played; the main menu opens instead.
+        case "load": return load(command, variables: &context.variables)
         case "restart":
             guard let level = server?.levelName else { return "" }
             return spawn(level, variables: &context.variables)
@@ -72,14 +91,18 @@ extension LocalGame {
         isMenuOpen = false
         let output = spawn(command.arguments.first ?? "", variables: &variables)
         guard server != nil else { return output }
-        // `connect local`: `CL_EstablishConnection` and `Host_Reconnect_f`.
+        connectLocally(spawnParameters: command.arguments.dropFirst().map { $0 + " " }.joined(), variables: variables)
+        return output
+    }
+
+    /// `connect local`: `CL_EstablishConnection` and `Host_Reconnect_f`.
+    mutating func connectLocally(spawnParameters: String, variables: ConsoleVariables) {
         client.connect()
         client.identity = PlayerIdentity(
             name: variables.value(named: "_cl_name") ?? "player",
             color: Int(Int32(saturating: QuakeNumber.value(of: variables.value(named: "_cl_color") ?? "0"))),
-            spawnParameters: command.arguments.dropFirst().map { $0 + " " }.joined())
+            spawnParameters: spawnParameters)
         channel = LoopbackChannel.connect()
-        return output
     }
 
     /// `Host_Changelevel_f`: the player's state is saved and the next level spawns.
@@ -99,7 +122,7 @@ extension LocalGame {
 
     /// `SV_SpawnServer`: clients of a running level are told to reconnect, the level loads, and
     /// the rest of this frame runs with a frame time of 0.1 seconds.
-    private mutating func spawn(_ level: String, variables: inout ConsoleVariables) -> String {
+    mutating func spawn(_ level: String, variables: inout ConsoleVariables) -> String {
         if server != nil, var channel {  // `SV_SendReconnect`.
             try? channel.sendReliable(GameServer.reconnectMessage, from: .server)
             self.channel = channel

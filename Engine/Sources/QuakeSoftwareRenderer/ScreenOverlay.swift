@@ -20,7 +20,7 @@ struct OverlayState: Sendable {
 /// The 2D layer over the 3D view: status bar, intermission and finale, pause picture, centred text and the
 /// console. Both renderers draw it with this one type, so their 2D pixels are the same.
 package struct ScreenOverlay: Sendable {
-    package private(set) var pictures: PictureLibrary
+    package internal(set) var pictures: PictureLibrary
     var state = OverlayState()
 
     package init(pictures: PictureLibrary) {
@@ -59,6 +59,7 @@ package struct ScreenOverlay: Sendable {
             if hud.consoleHeight != Float(ViewProjection.screenHeight) { bar.draw(into: &framebuffer) }
             drawConsoleOrNotify(hud, notifyTime: notifyTime, into: &framebuffer)
         }
+        drawMenu(hud.screen.menu, into: &framebuffer)
     }
 
     // Feeds the console every text printed since the last frame; a fresh client starts the count again.
@@ -109,10 +110,12 @@ package struct ScreenOverlay: Sendable {
         if hud.consoleHeight != 0 {
             framebuffer.drawConsole(
                 state.console, lines: Int(Int32(saturating: hud.consoleHeight)),
-                background: pictures.loadedPicture(at: PictureLibrary.consoleBackground), sheet: pictures.characters)
+                background: pictures.loadedPicture(at: PictureLibrary.consoleBackground), input: hud.screen,
+                sheet: pictures.characters)
         } else {
             framebuffer.drawNotifyLines(
-                state.console, time: hud.time, notifyTime: notifyTime, sheet: pictures.characters)
+                state.console, time: hud.time, notifyTime: notifyTime, input: hud.screen,
+                lineWidth: state.console.lineWidth, sheet: pictures.characters)
         }
     }
 }
