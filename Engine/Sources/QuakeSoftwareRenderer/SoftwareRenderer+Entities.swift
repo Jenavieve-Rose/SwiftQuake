@@ -23,15 +23,10 @@ extension SoftwareRenderer {
                 drawSprite(sprite, pose: entity)
             case .alias(let alias):
                 guard let acceptance = aliasAcceptance(alias, pose: entity) else { continue }
-                var lighting = AliasLighting(ambient: Int32(lightLevel(at: entity.origin)), shade: 0)
-                lighting.shade = lighting.ambient
-                for light in lights where Double(light.dieTime) >= time {
-                    let add = light.radius - CMath.length(entity.origin - light.origin)
-                    if add > 0 { lighting.ambient = Int32(saturating: Float(lighting.ambient) + add) }
-                }
-                drawAliasModel(
-                    alias, pose: entity, lighting: Self.clampedModelLight(lighting), acceptance: acceptance,
+                let lighting = Self.modelLighting(
+                    lightLevel: lightLevel(at: entity.origin), origin: entity.origin, lights: lights, time: time,
                     isViewModel: false)
+                drawAliasModel(alias, pose: entity, lighting: lighting, acceptance: acceptance, isViewModel: false)
             case .worldBrush, .brush:
                 continue
             }
@@ -42,14 +37,25 @@ extension SoftwareRenderer {
     func drawViewModel(_ weapon: EntityPose, fieldOfView: Float) {
         guard settings.drawsViewModel, fieldOfView <= 90 else { return }
         guard models.indices.contains(weapon.model), case .alias(let alias) = models[weapon.model] else { return }
-        var lighting = AliasLighting(ambient: max(Int32(lightLevel(at: weapon.origin)), 24), shade: 0)
+        let lighting = Self.modelLighting(
+            lightLevel: lightLevel(at: weapon.origin), origin: weapon.origin, lights: lights, time: time,
+            isViewModel: true)
+        drawAliasModel(alias, pose: weapon, lighting: lighting, acceptance: [], isViewModel: true)
+    }
+
+    /// The lighting R_DrawEntitiesOnList and R_DrawViewModel give a model: the light below it, at least 24 for
+    /// the weapon, plus every live dynamic light within reach, capped so models do not overbrighten.
+    package static func modelLighting(
+        lightLevel: Int, origin: SIMD3<Float>, lights: [DynamicLight], time: Double, isViewModel: Bool
+    ) -> AliasLighting {
+        let level = Int32(lightLevel)
+        var lighting = AliasLighting(ambient: isViewModel ? max(level, 24) : level, shade: 0)
         lighting.shade = lighting.ambient
-        for light in lights where light.radius != 0 && Double(light.dieTime) >= time {
-            let add = light.radius - CMath.length(weapon.origin - light.origin)
+        for light in lights where Double(light.dieTime) >= time && (!isViewModel || light.radius != 0) {
+            let add = light.radius - CMath.length(origin - light.origin)
             if add > 0 { lighting.ambient = Int32(saturating: Float(lighting.ambient) + add) }
         }
-        drawAliasModel(
-            alias, pose: weapon, lighting: Self.clampedModelLight(lighting), acceptance: [], isViewModel: true)
+        return clampedModelLight(lighting)
     }
 
     // Lighting is capped so models do not overbrighten.
@@ -72,7 +78,7 @@ extension SoftwareRenderer {
 
     /// CL_NewTranslation: the shirt and pants ranges of every light row replaced by the player's colours.
     /// Ranges above 128 run backwards in the palette, so they are copied reversed.
-    static func translation(of colormap: [UInt8], colors: Int) -> [UInt8] {
+    package static func translation(of colormap: [UInt8], colors: Int) -> [UInt8] {
         var table = colormap
         let shirt = colors & 0xF0
         let pants = (colors & 15) << 4

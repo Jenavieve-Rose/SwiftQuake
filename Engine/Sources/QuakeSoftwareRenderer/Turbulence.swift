@@ -5,21 +5,21 @@ import Foundation
 import QuakeFoundation
 
 /// The sine tables liquids and the underwater warp ripple by (`sintable`, `intsintable`).
-struct TurbulenceTables: Sendable {
+package struct TurbulenceTables: Sendable {
     /// Entries in one ripple cycle (`CYCLE`).
-    static let cycle = 128
+    package static let cycle = 128
     /// The ripple advances this many entries a second (`SPEED`).
-    static let speed = 20.0
+    package static let speed = 20.0
     /// Ripple amplitude on liquids in 16.16 texels (`AMP`), and on the warped screen in pixels (`AMP2`).
-    static let surfaceAmplitude = 8 * 0x10000
-    static let screenAmplitude = 3
+    package static let surfaceAmplitude = 8 * 0x10000
+    package static let screenAmplitude = 3
     /// The largest screen dimension the tables cover (`MAXDIMENSION`).
-    static let maximumDimension = 1280
+    package static let maximumDimension = 1280
 
-    let surface: [Int32]
-    let screen: [Int]
+    package let surface: [Int32]
+    package let screen: [Int]
 
-    init() {
+    package init() {
         let count = Self.maximumDimension + Self.cycle
         let angles = (0..<count).map { sin(Double($0) * 3.14159 * 2 / Double(Self.cycle)) }
         surface = angles.map {
@@ -29,15 +29,15 @@ struct TurbulenceTables: Sendable {
     }
 
     /// Where in the tables the ripple starts at `time`.
-    static func phase(time: Double) -> Int { Int(Int32(saturating: time * speed)) & (cycle - 1) }
+    package static func phase(time: Double) -> Int { Int(Int32(saturating: time * speed)) & (cycle - 1) }
 }
 
 /// Turbulent8: liquid spans, the texture rippled by the sine table, corrected every 16 pixels.
-enum TurbulentSpans {
-    static let step: Int32 = 16
-    static let stepShift: Int32 = 4
+package enum TurbulentSpans {
+    package static let step: Int32 = 16
+    package static let stepShift: Int32 = 4
     /// A liquid texture is read as 64 by 64 texels.
-    static let textureSize: Int32 = 64
+    package static let textureSize: Int32 = 64
 
     static func draw(
         spans: [Span], first: Int?, gradients: SpanGradients, texture: [UInt8], tables: TurbulenceTables,
@@ -82,7 +82,7 @@ enum TurbulentSpans {
 
 extension SoftwareRenderer {
     /// D_WarpScreen: the underwater view, each row and column displaced by the screen sine table.
-    func warpScreen() {
+    package func warpScreen() {
         let rect = projection.rect
         let amplitude = TurbulenceTables.screenAmplitude
         let width = rect.width

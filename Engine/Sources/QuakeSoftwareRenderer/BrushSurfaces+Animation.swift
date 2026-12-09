@@ -67,7 +67,7 @@ extension BrushSurfaces {
 
     /// R_TextureAnimation: the frame of a texture's cycle to show at `time`, using the alternate cycle when
     /// the entity's frame is not zero.
-    func animatedTexture(_ base: Int, time: Double, entityFrame: Int) -> Int {
+    package func animatedTexture(_ base: Int, time: Double, entityFrame: Int) -> Int {
         var current = base
         if entityFrame != 0, let alternate = textures[current].alternateAnimation { current = alternate }
         let total = textures[current].animationTotal

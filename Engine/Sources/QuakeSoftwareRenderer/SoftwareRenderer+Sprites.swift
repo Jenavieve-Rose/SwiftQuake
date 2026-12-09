@@ -19,12 +19,12 @@ struct SpriteScreenPoint {
 }
 
 /// The axes a sprite is drawn along and its frame (`spritedesc_t`).
-struct SpriteDescription {
-    var forward = SIMD3<Float>.zero
-    var right = SIMD3<Float>.zero
-    var up = SIMD3<Float>.zero
-    var origin = SIMD3<Float>.zero
-    var modelOrigin = SIMD3<Float>.zero
+package struct SpriteDescription: Sendable {
+    package var forward = SIMD3<Float>.zero
+    package var right = SIMD3<Float>.zero
+    package var up = SIMD3<Float>.zero
+    package var origin = SIMD3<Float>.zero
+    package var modelOrigin = SIMD3<Float>.zero
 }
 
 extension SoftwareRenderer {
@@ -39,7 +39,7 @@ extension SoftwareRenderer {
     func drawSprite(_ sprite: SpriteModel, pose entity: EntityPose) {
         let frameNumber = sprite.frames.indices.contains(entity.frame) ? entity.frame : 0
         let frame = sprite.frames[frameNumber].element(clientTime: time, syncBase: entity.syncBase)
-        guard var description = spriteAxes(sprite.orientation, entity: entity) else { return }
+        guard var description = Self.spriteAxes(sprite.orientation, entity: entity, view: view) else { return }
         description.origin = entity.origin
         description.modelOrigin = view.origin - entity.origin
         if sprite.beamLength != 0 {
@@ -50,7 +50,11 @@ extension SoftwareRenderer {
         drawSpriteFrame(frame, description: description)
     }
 
-    private func spriteAxes(_ orientation: SpriteModel.Orientation, entity: EntityPose) -> SpriteDescription? {
+    /// R_DrawSprite's axes for each orientation type, or nil for an upright sprite seen from straight above or
+    /// below.
+    package static func spriteAxes(
+        _ orientation: SpriteModel.Orientation, entity: EntityPose, view: ViewOrientation
+    ) -> SpriteDescription? {
         var description = SpriteDescription()
         switch orientation {
         case .facingUpright:

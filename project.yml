@@ -72,6 +72,9 @@ schemes:
     test:
       config: Debug
       gatherCoverageData: false
+      # T7.6 records a GPU capture; Metal allows that outside Xcode only with this set.
+      environmentVariables:
+        MTL_CAPTURE_ENABLED: "1"
       targets:
         - SwiftQuakeTests
         - package: SwiftQuakeEngine/QuakeTestSupportTests
@@ -82,6 +85,7 @@ schemes:
         - package: SwiftQuakeEngine/QuakeVMTests
         - package: SwiftQuakeEngine/QuakeClientTests
         - package: SwiftQuakeEngine/QuakeSoftwareRendererTests
+        - package: SwiftQuakeEngine/QuakeMetalRendererTests
         - package: SwiftQuakeEngine/QuakeServerTests
         - package: SwiftQuakeEngine/QuakeNetworkingTests
     archive:

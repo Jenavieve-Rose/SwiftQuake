@@ -12,7 +12,7 @@ extension BSPMap {
     }
 
     /// The non-solid world leaves a box touches, in front-first tree order.
-    func leaves(touching box: BSPBounds) -> [Int] {
+    package func leaves(touching box: BSPBounds) -> [Int] {
         var leaves: [Int] = []
         collectLeaves(from: world.pointHullRoot, touching: box, into: &leaves)
         return leaves

@@ -7,36 +7,36 @@ import QuakeClient
 import QuakeFoundation
 
 /// A plane of the view frustum in world space (`clipplane_t`).
-struct ClipPlane: Sendable {
-    var normal = SIMD3<Float>.zero
-    var distance: Float = 0
+package struct ClipPlane: Sendable {
+    package var normal = SIMD3<Float>.zero
+    package var distance: Float = 0
 }
 
 /// The camera axes the 3D view projects with, and the frustum they define.
 ///
 /// Brush entities rotate these axes in place while their faces are emitted, then restore the copies taken
 /// at the start of the frame, exactly as WinQuake's `vpn`, `vright`, `vup` and `modelorg` globals behave.
-struct ViewOrientation: Sendable {
+package struct ViewOrientation: Sendable {
     /// The camera position (`r_origin`).
-    var origin = SIMD3<Float>.zero
-    var forward = SIMD3<Float>.zero
-    var right = SIMD3<Float>.zero
-    var up = SIMD3<Float>.zero
+    package var origin = SIMD3<Float>.zero
+    package var forward = SIMD3<Float>.zero
+    package var right = SIMD3<Float>.zero
+    package var up = SIMD3<Float>.zero
     /// The camera position relative to the model being drawn (`modelorg`).
-    var modelOrigin = SIMD3<Float>.zero
-    var baseForward = SIMD3<Float>.zero
-    var baseRight = SIMD3<Float>.zero
-    var baseUp = SIMD3<Float>.zero
-    var baseModelOrigin = SIMD3<Float>.zero
+    package var modelOrigin = SIMD3<Float>.zero
+    package var baseForward = SIMD3<Float>.zero
+    package var baseRight = SIMD3<Float>.zero
+    package var baseUp = SIMD3<Float>.zero
+    package var baseModelOrigin = SIMD3<Float>.zero
     /// Left, right, top and bottom planes (`view_clipplanes`).
-    var clipPlanes: [4 of ClipPlane] = .init(repeating: ClipPlane())
+    package var clipPlanes: [4 of ClipPlane] = .init(repeating: ClipPlane())
     /// For each clip plane, which corner of a box (as indices into min-then-max bounds) is nearest and farthest.
-    var frustumIndexes: [4 of [6 of Int]] = .init(repeating: .init(repeating: 0))
+    package var frustumIndexes: [4 of [6 of Int]] = .init(repeating: .init(repeating: 0))
     /// The rows of the current brush entity's rotation (`entity_rotation`).
-    var entityRotation: [3 of SIMD3<Float>] = .init(repeating: .zero)
+    package var entityRotation: [3 of SIMD3<Float>] = .init(repeating: .zero)
 
     /// R_SetupFrame's part: the axes of the camera angles, the frustum and its saved copy.
-    init(camera: Camera, screenEdges: [4 of SIMD3<Float>]) {
+    package init(camera: Camera, screenEdges: [4 of SIMD3<Float>]) {
         let axes = AngleMath.axes(of: camera.angles)
         origin = camera.origin
         modelOrigin = camera.origin
@@ -53,12 +53,12 @@ struct ViewOrientation: Sendable {
 
     /// TransformVector: a world-space direction in camera space (right, up, forward).
     @inline(__always)
-    func transform(_ vector: SIMD3<Float>) -> SIMD3<Float> {
+    package func transform(_ vector: SIMD3<Float>) -> SIMD3<Float> {
         SIMD3(CMath.dot(vector, right), CMath.dot(vector, up), CMath.dot(vector, forward))
     }
 
     /// R_TransformFrustum: the screen edges rotated into the current axes.
-    mutating func transformFrustum(screenEdges: [4 of SIMD3<Float>]) {
+    package mutating func transformFrustum(screenEdges: [4 of SIMD3<Float>]) {
         for index in 0..<4 {
             let edge = screenEdges[index]
             let along = SIMD3<Float>(edge.z, -edge.x, edge.y)
@@ -71,7 +71,7 @@ struct ViewOrientation: Sendable {
     }
 
     /// R_SetUpFrustumIndexes: per plane and axis, the box corner furthest behind (reject) and in front (accept).
-    mutating func setUpFrustumIndexes() {
+    package mutating func setUpFrustumIndexes() {
         for plane in 0..<4 {
             var indexes: [6 of Int] = .init(repeating: 0)
             for axis in 0..<3 {
@@ -84,7 +84,7 @@ struct ViewOrientation: Sendable {
     }
 
     /// Puts back the axes and model origin saved at the start of the frame, and the frustum they give.
-    mutating func restoreBase(screenEdges: [4 of SIMD3<Float>]) {
+    package mutating func restoreBase(screenEdges: [4 of SIMD3<Float>]) {
         forward = baseForward
         up = baseUp
         right = baseRight
@@ -93,7 +93,7 @@ struct ViewOrientation: Sendable {
     }
 
     /// R_RotateBmodel: yaw, then pitch, then roll, applied to the model origin, the axes and the frustum.
-    mutating func rotate(by angles: SIMD3<Float>, screenEdges: [4 of SIMD3<Float>]) {
+    package mutating func rotate(by angles: SIMD3<Float>, screenEdges: [4 of SIMD3<Float>]) {
         let (sinYaw, cosYaw) = Self.sineAndCosine(angles.y)
         let yaw: [3 of SIMD3<Float>] = [SIMD3(cosYaw, sinYaw, 0), SIMD3(-sinYaw, cosYaw, 0), SIMD3(0, 0, 1)]
         let (sinPitch, cosPitch) = Self.sineAndCosine(angles.x)
@@ -113,7 +113,7 @@ struct ViewOrientation: Sendable {
 
     /// R_EntityRotate: a vector multiplied by the entity rotation.
     @inline(__always)
-    func rotated(_ vector: SIMD3<Float>) -> SIMD3<Float> {
+    package func rotated(_ vector: SIMD3<Float>) -> SIMD3<Float> {
         SIMD3(
             CMath.dot(entityRotation[0], vector), CMath.dot(entityRotation[1], vector),
             CMath.dot(entityRotation[2], vector))

@@ -10,7 +10,7 @@ extension SoftwareRenderer {
     static let backgroundDepth = Float(-0.9)
 
     /// D_MipLevelForScale.
-    static func mipLevel(forScale scale: Float) -> Int {
+    package static func mipLevel(forScale scale: Float) -> Int {
         if scale >= mipThresholds[0] { return 0 }
         if scale >= mipThresholds[1] { return 1 }
         if scale >= mipThresholds[2] { return 2 }

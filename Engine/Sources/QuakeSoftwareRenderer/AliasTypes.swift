@@ -34,9 +34,14 @@ struct FinalVertex: Sendable {
 typealias AffineRows = [3 of SIMD4<Float>]
 
 /// The lighting R_DrawEntitiesOnList passes to R_AliasDrawModel (`alight_t`).
-struct AliasLighting: Sendable {
-    var ambient: Int32
-    var shade: Int32
+package struct AliasLighting: Sendable, Equatable {
+    package var ambient: Int32
+    package var shade: Int32
+
+    package init(ambient: Int32, shade: Int32) {
+        self.ambient = ambient
+        self.shade = shade
+    }
 }
 
 /// Everything one alias model draw shares between setup, clipping and rasterizing.
@@ -76,16 +81,21 @@ struct AliasDrawState {
 extension AnimationSequence {
     /// R_AliasSetupSkin, R_AliasSetupFrame and R_GetSpriteframe: the item showing at the client time plus the
     /// entity's sync offset, computed in single precision. The last item covers any rounding past the end.
-    func element(clientTime: Double, syncBase: Float) -> Element {
+    package func element(clientTime: Double, syncBase: Float) -> Element {
         switch self {
         case .single(let element):
             return element
         case .sequence(let items):
-            let full = items[items.count - 1].endTime
-            let time = Float(clientTime + Double(syncBase))
-            let target = time - Float(Int32(saturating: time / full)) * full
-            for item in items.dropLast() where item.endTime > target { return item.element }
-            return items[items.count - 1].element
+            return items[elementIndex(clientTime: clientTime, syncBase: syncBase)].element
         }
+    }
+
+    /// Which item `element(clientTime:syncBase:)` picks: 0 for a single item.
+    package func elementIndex(clientTime: Double, syncBase: Float) -> Int {
+        guard case .sequence(let items) = self else { return 0 }
+        let full = items[items.count - 1].endTime
+        let time = Float(clientTime + Double(syncBase))
+        let target = time - Float(Int32(saturating: time / full)) * full
+        return items.dropLast().firstIndex(where: { $0.endTime > target }) ?? items.count - 1
     }
 }

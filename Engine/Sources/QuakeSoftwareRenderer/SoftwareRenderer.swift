@@ -31,9 +31,10 @@ public final class SoftwareRenderer {
     var warpsView = false
 
     let colormap: [UInt8]
+    /// The status bar, console and centred text, with the pictures they draw.
+    var screenOverlay: ScreenOverlay
     /// The 2D layer's pictures; menus draw from the same library.
-    public internal(set) var pictures: PictureLibrary
-    var overlay = OverlayState()
+    public var pictures: PictureLibrary { screenOverlay.pictures }
     /// The players' names, frags and colours, for colour translation and the scoreboard.
     var scores: [PlayerScore] = []
     /// Player colour translations of `colormap`, by shirt and pants colour byte.
@@ -89,7 +90,7 @@ public final class SoftwareRenderer {
 
     public init(assets: GameAssets) throws {
         colormap = assets.colormap.table
-        pictures = try PictureLibrary(assets: assets)
+        screenOverlay = ScreenOverlay(pictures: try PictureLibrary(assets: assets))
         framebuffer = IndexedFramebuffer(width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
         warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
         projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false)

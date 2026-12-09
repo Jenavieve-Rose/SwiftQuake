@@ -25,59 +25,59 @@ public struct PixelRect: Sendable, Equatable {
 
 /// The 3D view's place on screen and the constants that project camera space onto it (`r_refdef` plus the
 /// r_main.c globals `xcenter`, `xscale`, `screenedge`…).
-struct ViewProjection: Sendable {
+package struct ViewProjection: Sendable {
     /// The screen WinQuake renders: 320 by 200.
-    static let screenWidth = 320
-    static let screenHeight = 200
+    package static let screenWidth = 320
+    package static let screenHeight = 200
     /// Status bar heights for `sb_lines`: the bar alone, and the bar with the inventory row.
-    static let statusBarLines = 24
-    static let statusBarWithInventoryLines = 24 + 16 + 8
+    package static let statusBarLines = 24
+    package static let statusBarWithInventoryLines = 24 + 16 + 8
     /// The thinnest view the icons allow.
-    static let minimumViewWidth = 96
+    package static let minimumViewWidth = 96
 
-    let rect: PixelRect
+    package let rect: PixelRect
     /// Rows at the bottom of the screen kept for the status bar (`sb_lines`).
-    let statusBarLineCount: Int
-    let horizontalFieldOfView: Float
-    let fieldOfViewX: Float
-    let pixelAspect: Float
-    let xCenter: Float
-    let yCenter: Float
-    let xScale: Float
-    let yScale: Float
-    let xScaleInverse: Float
-    let yScaleInverse: Float
-    let xScaleShrink: Float
-    let yScaleShrink: Float
+    package let statusBarLineCount: Int
+    package let horizontalFieldOfView: Float
+    package let fieldOfViewX: Float
+    package let pixelAspect: Float
+    package let xCenter: Float
+    package let yCenter: Float
+    package let xScale: Float
+    package let yScale: Float
+    package let xScaleInverse: Float
+    package let yScaleInverse: Float
+    package let xScaleShrink: Float
+    package let yScaleShrink: Float
     /// Clamp limits for projected vertices, half a pixel outside the rectangle.
-    let leftLimit: Float
-    let rightLimit: Float
-    let topLimit: Float
-    let bottomLimit: Float
+    package let leftLimit: Float
+    package let rightLimit: Float
+    package let topLimit: Float
+    package let bottomLimit: Float
     /// The same horizontal limits in 12.20 fixed point.
-    let leftLimitFixed: Int32
-    let rightLimitFixed: Int32
+    package let leftLimitFixed: Int32
+    package let rightLimitFixed: Int32
     /// Normals of the four frustum sides in camera space: left, right, top, bottom.
-    let screenEdges: [4 of SIMD3<Float>]
+    package let screenEdges: [4 of SIMD3<Float>]
     /// Distances at which alias models switch to the recursive triangle drawer.
-    let aliasTransition: Float
-    let aliasResolutionFudge: Float
+    package let aliasTransition: Float
+    package let aliasResolutionFudge: Float
     /// The largest of the two scales, for choosing a mip level.
-    let scaleForMip: Float
+    package let scaleForMip: Float
     /// Particle size limits (`d_pix_min`, `d_pix_max`, `d_pix_shift`) and the extents they may start in.
-    let particleMinimumSize: Int32
-    let particleMaximumSize: Int32
-    let particleSizeShift: Int32
-    let particleRight: Int
-    let particleBottom: Int
+    package let particleMinimumSize: Int32
+    package let particleMaximumSize: Int32
+    package let particleSizeShift: Int32
+    package let particleRight: Int
+    package let particleBottom: Int
 
     /// `vid.aspect` for a 320 by 200 screen shown at 4:3.
-    static var screenAspect: Float {
+    package static var screenAspect: Float {
         Float(Double(Float(screenHeight) / Float(screenWidth)) * (320.0 / 240.0))
     }
 
     /// `sb_lines` for a view size, as SCR_CalcRefdef chooses it.
-    static func statusBarLines(viewSize: Float, intermission: Bool) -> Int {
+    package static func statusBarLines(viewSize: Float, intermission: Bool) -> Int {
         let size = intermission ? 120 : viewSize
         if size >= 120 { return 0 }
         if size >= 110 { return statusBarLines }
@@ -85,7 +85,7 @@ struct ViewProjection: Sendable {
     }
 
     /// R_SetVrect: the view rectangle inside the full screen, leaving `lineAdjust` rows for the status bar.
-    static func viewRect(viewSize: Float, lineAdjust: Int, intermission: Bool) -> PixelRect {
+    package static func viewRect(viewSize: Float, lineAdjust: Int, intermission: Bool) -> PixelRect {
         var size = viewSize > 100 ? 100 : viewSize
         var adjust = lineAdjust
         if intermission {
@@ -107,7 +107,7 @@ struct ViewProjection: Sendable {
     }
 
     /// R_ViewChanged and D_ViewChanged for a view size and horizontal field of view.
-    init(viewSize: Float, fieldOfView: Float, intermission: Bool) {
+    package init(viewSize: Float, fieldOfView: Float, intermission: Bool) {
         let lines = Self.statusBarLines(viewSize: viewSize, intermission: intermission)
         let rect = Self.viewRect(viewSize: viewSize, lineAdjust: lines, intermission: intermission)
         self.rect = rect
@@ -148,8 +148,8 @@ struct ViewProjection: Sendable {
     }
 
     /// `r_aliastransbase` and `r_aliastransadj`, the console variables' defaults.
-    static let aliasTransitionBase: Float = 200
-    static let aliasTransitionAdjust: Float = 100
+    package static let aliasTransitionBase: Float = 200
+    package static let aliasTransitionAdjust: Float = 100
 
     // screenedge[] with xOrigin and yOrigin at the centre, then VectorNormalize.
     private static func screenEdges(horizontal: Float, vertical: Float) -> [4 of SIMD3<Float>] {

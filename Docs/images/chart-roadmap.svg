@@ -50,7 +50,8 @@
 <text class="value" x="690" y="274">16/16</text>
 <text class="label" x="238" y="304" text-anchor="end">Phase 7 · Metal renderer</text>
 <rect class="track" x="250" y="292" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="304">0/15</text>
+<path d="M250,292 H676.0 Q680.0,292 680.0,296 V304 Q680.0,308 676.0,308 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="304">15/15</text>
 <text class="label" x="238" y="334" text-anchor="end">Phase 8 · Player experience</text>
 <rect class="track" x="250" y="322" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="334">0/14</text>

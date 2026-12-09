@@ -44,6 +44,9 @@ for configuration in Debug Release; do
         -destination "$destination" -derivedDataPath "$derived_data" build
 done
 
+# T7.6 records a GPU capture; Metal allows that outside Xcode only with this set.
+export MTL_CAPTURE_ENABLED=1
+
 step "Engine package tests"
 package_log="$build_root/package-tests.log"
 swift test --package-path Engine --scratch-path "$build_root/swiftpm-debug" 2>&1 | tee "$package_log"

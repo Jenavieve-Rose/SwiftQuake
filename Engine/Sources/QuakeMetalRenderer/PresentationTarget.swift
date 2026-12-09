@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import Metal
+import QuakeSoftwareRenderer
+import QuartzCore
+
+/// Where a finished frame is shown: a window's layer or an offscreen texture.
+///
+/// The renderer asks for the texture only after the 3D view and 2D layer are encoded (late acquisition),
+/// so a drawable is held for as short a time as possible.
+@MainActor
+public protocol PresentationTarget: AnyObject {
+    /// The drawable's size and where the 4:3 image sits inside it.
+    var layout: PresentationLayout { get }
+    /// The texture to draw into this frame, or nil when none is available (the frame is then skipped).
+    func nextTexture() -> (any MTLTexture)?
+    /// Schedules the texture `nextTexture` returned to be shown once `commandBuffer` completes.
+    func present(with commandBuffer: any MTLCommandBuffer)
+}
+
+/// A `CAMetalLayer`, as a game view hosts one. The layout follows the layer's bounds and scale.
+@MainActor
+public final class LayerPresentationTarget: PresentationTarget {
+    public let layer: CAMetalLayer
+    private var drawable: (any CAMetalDrawable)?
+
+    public init(layer: CAMetalLayer) {
+        self.layer = layer
+        layer.pixelFormat = TargetFormat.presentation
+        layer.framebufferOnly = true
+    }
+
+    public var layout: PresentationLayout {
+        PresentationLayout(
+            pointWidth: layer.bounds.width, pointHeight: layer.bounds.height, backingScale: layer.contentsScale)
+    }
+
+    public func nextTexture() -> (any MTLTexture)? {
+        let size = layout
+        let wanted = CGSize(width: size.drawableWidth, height: size.drawableHeight)
+        if layer.drawableSize != wanted { layer.drawableSize = wanted }
+        drawable = layer.nextDrawable()
+        return drawable?.texture
+    }
+
+    public func present(with commandBuffer: any MTLCommandBuffer) {
+        if let drawable { commandBuffer.present(drawable) }
+        drawable = nil
+    }
+}
+
+/// A texture of fixed size the CPU can read back: for tests, captures and tools.
+@MainActor
+public final class OffscreenPresentationTarget: PresentationTarget {
+    public let texture: any MTLTexture
+    public let layout: PresentationLayout
+
+    public init(device: any MTLDevice, width: Int, height: Int) throws(MetalRendererError) {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: TargetFormat.presentation, width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .shared
+        descriptor.usage = [.renderTarget, .shaderRead]
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            throw .unavailable("a \(width) by \(height) offscreen target")
+        }
+        texture.label = "Offscreen target"
+        self.texture = texture
+        layout = PresentationLayout(pointWidth: Double(width), pointHeight: Double(height), backingScale: 1)
+    }
+
+    public func nextTexture() -> (any MTLTexture)? { texture }
+
+    public func present(with commandBuffer: any MTLCommandBuffer) {}
+
+    /// The target's pixels as BGRA words, row after row. Read after the frame's command buffer completes.
+    public func pixels() -> [UInt32] {
+        var pixels = [UInt32](repeating: 0, count: texture.width * texture.height)
+        pixels.withUnsafeMutableBytes { bytes in
+            guard let base = bytes.baseAddress else { return }
+            texture.getBytes(
+                base, bytesPerRow: texture.width * 4,
+                from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        }
+        return pixels
+    }
+}

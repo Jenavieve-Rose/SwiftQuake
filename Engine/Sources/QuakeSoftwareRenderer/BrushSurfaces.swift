@@ -6,38 +6,39 @@ import QuakeAssets
 import QuakeFoundation
 
 /// How a face is drawn (`msurface_t.flags`).
-struct SurfaceFlags: OptionSet, Sendable {
-    let rawValue: UInt8
-    static let planeBack = SurfaceFlags(rawValue: 1 << 0)
-    static let sky = SurfaceFlags(rawValue: 1 << 1)
-    static let turbulent = SurfaceFlags(rawValue: 1 << 2)
+package struct SurfaceFlags: OptionSet, Sendable {
+    package let rawValue: UInt8
+    package init(rawValue: UInt8) { self.rawValue = rawValue }
+    package static let planeBack = SurfaceFlags(rawValue: 1 << 0)
+    package static let sky = SurfaceFlags(rawValue: 1 << 1)
+    package static let turbulent = SurfaceFlags(rawValue: 1 << 2)
     /// No lightmap: sky and liquids.
-    static let tiled = SurfaceFlags(rawValue: 1 << 3)
+    package static let tiled = SurfaceFlags(rawValue: 1 << 3)
     /// The background behind every face, drawn in the clear colour.
-    static let background = SurfaceFlags(rawValue: 1 << 4)
+    package static let background = SurfaceFlags(rawValue: 1 << 4)
 }
 
 /// A texture ready to light, with its place in an animation cycle (`texture_t`).
-struct BrushTexture: Sendable {
+package struct BrushTexture: Sendable {
     /// A texture animates in steps of this many tenths of a second (`ANIM_CYCLE`).
-    static let animationStep = 2
+    package static let animationStep = 2
 
-    let name: String
-    let width: Int
-    let height: Int
+    package let name: String
+    package let width: Int
+    package let height: Int
     /// Mip levels 0 to 3, each half the size of the one before.
-    let mipLevels: [[UInt8]]
-    var animationTotal = 0
-    var animationMinimum = 0
-    var animationMaximum = 0
-    var animationNext: Int?
-    var alternateAnimation: Int?
+    package let mipLevels: [[UInt8]]
+    package var animationTotal = 0
+    package var animationMinimum = 0
+    package var animationMaximum = 0
+    package var animationNext: Int?
+    package var alternateAnimation: Int?
 
-    var isSky: Bool { name.hasPrefix("sky") }
-    var isTurbulent: Bool { name.hasPrefix("*") }
+    package var isSky: Bool { name.hasPrefix("sky") }
+    package var isTurbulent: Bool { name.hasPrefix("*") }
 
     /// The 16 by 16 checkerboard of indices 0 and 255 drawn where a texture is missing (`r_notexture_mip`).
-    static let missing: BrushTexture = {
+    package static let missing: BrushTexture = {
         let fullSize = 16
         let levels = (0..<BSPMap.Texture.mipLevelCount).map { level in
             let size = fullSize >> level
@@ -51,34 +52,34 @@ struct BrushTexture: Sendable {
 }
 
 /// One face prepared for drawing (`msurface_t`).
-struct BrushSurface: Sendable {
-    let planeIndex: Int
-    let flags: SurfaceFlags
-    let surfaceEdgeRange: Range<Int>
-    let textureInfoIndex: Int
+package struct BrushSurface: Sendable {
+    package let planeIndex: Int
+    package let flags: SurfaceFlags
+    package let surfaceEdgeRange: Range<Int>
+    package let textureInfoIndex: Int
     /// Index into `BrushSurfaces.textures`.
-    let textureIndex: Int
+    package let textureIndex: Int
     /// The texture-space corner of the lightmap and its size, both in texels.
-    let textureMinimum: SIMD2<Int32>
-    let extents: SIMD2<Int32>
-    let lightStyles: [4 of UInt8]
-    let lightmapOffset: Int?
+    package let textureMinimum: SIMD2<Int32>
+    package let extents: SIMD2<Int32>
+    package let lightStyles: [4 of UInt8]
+    package let lightmapOffset: Int?
 }
 
 /// Everything about a brush model's faces that WinQuake's model loader computes for the renderer.
-struct BrushSurfaces: Sendable {
-    let surfaces: [BrushSurface]
-    let textures: [BrushTexture]
+package struct BrushSurfaces: Sendable {
+    package let surfaces: [BrushSurface]
+    package let textures: [BrushTexture]
     /// For each texture info, the mip-level bias its texel density earns (`mipadjust`).
-    let mipAdjust: [Float]
+    package let mipAdjust: [Float]
     /// Texture vectors of each texture info, copied for the span drawers.
-    let textureVectors: [[2 of SIMD4<Float>]]
+    package let textureVectors: [[2 of SIMD4<Float>]]
 
     /// Liquids use a fixed 16384-texel extent starting at -8192.
-    static let turbulentExtent: Int32 = 16384
-    static let turbulentMinimum: Int32 = -8192
+    package static let turbulentExtent: Int32 = 16384
+    package static let turbulentMinimum: Int32 = -8192
 
-    init(map: BSPMap) {
+    package init(map: BSPMap) {
         var textures = map.textures.map { texture -> BrushTexture? in
             texture.map {
                 BrushTexture(name: $0.name, width: $0.width, height: $0.height, mipLevels: $0.mipLevels.elements)
@@ -114,7 +115,7 @@ struct BrushSurfaces: Sendable {
     }
 
     /// Mod_LoadTexinfo: denser texture mapping lets a face drop to a smaller mip level sooner.
-    static func mipAdjust(of info: BSPMap.TextureInfo) -> Float {
+    package static func mipAdjust(of info: BSPMap.TextureInfo) -> Float {
         let sLength = CMath.length(SIMD3(info.sAxis.x, info.sAxis.y, info.sAxis.z))
         let tLength = CMath.length(SIMD3(info.tAxis.x, info.tAxis.y, info.tAxis.z))
         let average = (sLength + tLength) / 2
@@ -125,7 +126,7 @@ struct BrushSurfaces: Sendable {
     }
 
     /// RadiusFromBounds: the distance from the origin to the furthest corner of a model's bounds.
-    static func radius(of bounds: BSPBounds) -> Float {
+    package static func radius(of bounds: BSPBounds) -> Float {
         let corner = SIMD3<Float>(
             max(abs(bounds.minimum.x), abs(bounds.maximum.x)), max(abs(bounds.minimum.y), abs(bounds.maximum.y)),
             max(abs(bounds.minimum.z), abs(bounds.maximum.z)))

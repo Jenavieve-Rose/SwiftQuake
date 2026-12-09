@@ -16,11 +16,6 @@ struct AliasAcceptance: OptionSet {
 extension SoftwareRenderer {
     /// `ALIAS_Z_CLIP_PLANE`: vertices nearer than this are clipped.
     static let aliasNearPlane: Float = 5
-    /// `LIGHT_MIN`, so no vertex needs clamping at the dark end.
-    static let minimumModelLight: Int32 = 5
-    /// `VID_CBITS` and `VID_GRADES`: the colormap's 64 light rows.
-    static let colormapShift: Int32 = 6
-    static let colormapRows: Float = 64
     /// `(float)0x8000 * 0x10000`: inverse depth fills 31 bits.
     static let inverseDepthScale: Float = 2_147_483_648
 
@@ -163,16 +158,12 @@ extension SoftwareRenderer {
         }
     }
 
-    // R_AliasSetupLighting: ambient and shading clamped so no vertex needs clamping later.
+    // R_AliasSetupLighting, through the shading both renderers share.
     private func setAliasLighting(_ lighting: AliasLighting, angles: SIMD3<Float>, into setup: inout AliasDrawSetup) {
-        var ambient = max(lighting.ambient, Self.minimumModelLight)
-        ambient = (255 - ambient) << Self.colormapShift
-        setup.ambient = max(ambient, Self.minimumModelLight)
-        setup.shade = max(Float(lighting.shade), 0) * Self.colormapRows
-        let axes = AngleMath.axes(of: SIMD3(-angles.x, angles.y, angles.z))
-        let light = SIMD3<Float>(-1, 0, 0)
-        setup.lightVector = SIMD3(
-            CMath.dot(light, axes.forward), -CMath.dot(light, axes.right), CMath.dot(light, axes.up))
+        let shading = AliasVertexShading(lighting: lighting, angles: angles)
+        setup.ambient = shading.ambient
+        setup.shade = shading.shade
+        setup.lightVector = shading.lightVector
     }
 }
 

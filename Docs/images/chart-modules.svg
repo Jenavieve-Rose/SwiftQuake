@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 492" width="760" height="492" role="img" aria-label="Engine code by module">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 526" width="760" height="526" role="img" aria-label="Engine code by module">
 
 <style>
   svg { --surface:#ffffff; --text:#191919; --muted:#666666; --grid:#e4e4e4; --track:#ececec;
@@ -17,41 +17,44 @@
   .track { fill: var(--track); }
   .grid { stroke: var(--grid); stroke-width: 1; }
 </style>
-<rect class="bg" width="760" height="492" rx="12"/>
+<rect class="bg" width="760" height="526" rx="12"/>
 <text class="title" x="24" y="34">Engine code by module</text>
 <text class="subtitle" x="24" y="54">Lines of Swift, excluding blank and comment-only lines</text>
 <text class="label" x="178" y="93.5" text-anchor="end">QuakeSoftwareRenderer</text>
 <path d="M190,78 H666.0 Q670.0,78 670.0,82 V96 Q670.0,100 666.0,100 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="678.0" y="93.5">4,303  · 45 files</text>
+<text class="value" x="678.0" y="93.5">4,368  · 47 files</text>
 <text class="label" x="178" y="127.5" text-anchor="end">QuakeServer</text>
-<path d="M190,112 H516.1882407622588 Q520.1882407622588,112 520.1882407622588,116 V130 Q520.1882407622588,134 516.1882407622588,134 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="528.1882407622588" y="127.5">2,960  · 32 files</text>
+<path d="M190,112 H511.27472527472526 Q515.2747252747253,112 515.2747252747253,116 V130 Q515.2747252747253,134 511.27472527472526,134 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="523.2747252747253" y="127.5">2,960  · 32 files</text>
 <text class="label" x="178" y="161.5" text-anchor="end">QuakeClient</text>
-<path d="M190,146 H457.06669765280037 Q461.06669765280037,146 461.06669765280037,150 V164 Q461.06669765280037,168 457.06669765280037,168 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="469.06669765280037" y="161.5">2,430  · 31 files</text>
-<text class="label" x="178" y="195.5" text-anchor="end">QuakeVM</text>
-<path d="M190,180 H384.0013943760167 Q388.0013943760167,180 388.0013943760167,184 V198 Q388.0013943760167,202 384.0013943760167,202 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="396.0013943760167" y="195.5">1,775  · 25 files</text>
-<text class="label" x="178" y="229.5" text-anchor="end">QuakeAssets</text>
-<path d="M190,214 H346.40901696490823 Q350.40901696490823,214 350.40901696490823,218 V232 Q350.40901696490823,236 346.40901696490823,236 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="358.40901696490823" y="229.5">1,438  · 17 files</text>
-<text class="label" x="178" y="263.5" text-anchor="end">QuakeHost</text>
-<path d="M190,248 H295.98838019986056 Q299.98838019986056,248 299.98838019986056,252 V266 Q299.98838019986056,270 295.98838019986056,270 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="307.98838019986056" y="263.5">986  · 14 files</text>
-<text class="label" x="178" y="297.5" text-anchor="end">QuakeFoundation</text>
-<path d="M190,282 H251.25679758308155 Q255.25679758308155,282 255.25679758308155,286 V300 Q255.25679758308155,304 251.25679758308155,304 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="263.25679758308155" y="297.5">585  · 10 files</text>
-<text class="label" x="178" y="331.5" text-anchor="end">QuakeCommands</text>
-<path d="M190,316 H248.69114571229375 Q252.69114571229375,316 252.69114571229375,320 V334 Q252.69114571229375,338 248.69114571229375,338 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="260.69114571229375" y="331.5">562  · 9 files</text>
-<text class="label" x="178" y="365.5" text-anchor="end">quaketool</text>
-<path d="M190,350 H220.0227748082733 Q224.0227748082733,350 224.0227748082733,354 V368 Q224.0227748082733,372 220.0227748082733,372 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="232.0227748082733" y="365.5">305  · 6 files</text>
-<text class="label" x="178" y="399.5" text-anchor="end">SwiftQuake app</text>
-<path d="M190,384 H193.36230536834768 Q197.36230536834768,384 197.36230536834768,388 V402 Q197.36230536834768,406 193.36230536834768,406 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="205.36230536834768" y="399.5">66  · 3 files</text>
-<text class="label" x="178" y="433.5" text-anchor="end">QuakeNetworking</text>
-<path d="M190,418 H192.91610504299325 Q196.91610504299325,418 196.91610504299325,422 V436 Q196.91610504299325,440 192.91610504299325,440 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="204.91610504299325" y="433.5">62  · 1 file</text>
-<text class="note" x="24" y="476">The Metal renderer arrives in Phase 7, and UDP joins the loopback channel in Phase 9.</text>
+<path d="M190,146 H453.032967032967 Q457.032967032967,146 457.032967032967,150 V164 Q457.032967032967,168 453.032967032967,168 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="465.032967032967" y="161.5">2,430  · 31 files</text>
+<text class="label" x="178" y="195.5" text-anchor="end">QuakeMetalRenderer</text>
+<path d="M190,180 H406.989010989011 Q410.989010989011,180 410.989010989011,184 V198 Q410.989010989011,202 406.989010989011,202 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="418.989010989011" y="195.5">2,011  · 24 files</text>
+<text class="label" x="178" y="229.5" text-anchor="end">QuakeVM</text>
+<path d="M190,214 H381.05494505494505 Q385.05494505494505,214 385.05494505494505,218 V232 Q385.05494505494505,236 381.05494505494505,236 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="393.05494505494505" y="229.5">1,775  · 25 files</text>
+<text class="label" x="178" y="263.5" text-anchor="end">QuakeAssets</text>
+<path d="M190,248 H344.02197802197804 Q348.02197802197804,248 348.02197802197804,252 V266 Q348.02197802197804,270 344.02197802197804,270 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="356.02197802197804" y="263.5">1,438  · 17 files</text>
+<text class="label" x="178" y="297.5" text-anchor="end">QuakeHost</text>
+<path d="M190,282 H294.35164835164835 Q298.35164835164835,282 298.35164835164835,286 V300 Q298.35164835164835,304 294.35164835164835,304 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="306.35164835164835" y="297.5">986  · 14 files</text>
+<text class="label" x="178" y="331.5" text-anchor="end">QuakeFoundation</text>
+<path d="M190,316 H250.28571428571428 Q254.28571428571428,316 254.28571428571428,320 V334 Q254.28571428571428,338 250.28571428571428,338 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="262.2857142857143" y="331.5">585  · 10 files</text>
+<text class="label" x="178" y="365.5" text-anchor="end">QuakeCommands</text>
+<path d="M190,350 H247.75824175824175 Q251.75824175824175,350 251.75824175824175,354 V368 Q251.75824175824175,372 247.75824175824175,372 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="259.75824175824175" y="365.5">562  · 9 files</text>
+<text class="label" x="178" y="399.5" text-anchor="end">quaketool</text>
+<path d="M190,384 H219.5164835164835 Q223.5164835164835,384 223.5164835164835,388 V402 Q223.5164835164835,406 219.5164835164835,406 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="231.5164835164835" y="399.5">305  · 6 files</text>
+<text class="label" x="178" y="433.5" text-anchor="end">SwiftQuake app</text>
+<path d="M190,418 H193.25274725274724 Q197.25274725274724,418 197.25274725274724,422 V436 Q197.25274725274724,440 193.25274725274724,440 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="205.25274725274724" y="433.5">66  · 3 files</text>
+<text class="label" x="178" y="467.5" text-anchor="end">QuakeNetworking</text>
+<path d="M190,452 H192.8131868131868 Q196.8131868131868,452 196.8131868131868,456 V470 Q196.8131868131868,474 192.8131868131868,474 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="204.8131868131868" y="467.5">62  · 1 file</text>
+<text class="note" x="24" y="510">The Metal renderer arrives in Phase 7, and UDP joins the loopback channel in Phase 9.</text>
 </svg>

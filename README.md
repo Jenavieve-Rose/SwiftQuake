@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 6 closed](https://img.shields.io/badge/roadmap-Phase%206%20closed-2ea043)](#roadmap)
+[![Phase 7 closed](https://img.shields.io/badge/roadmap-Phase%207%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -70,7 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15 and Phase 6 has 16 of 16; Phases 7 to 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16 and Phase 7 has 15 of 15; Phases 8 to 10 have none ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5,P6 done
+    class P0,P1,P2,P3,P4,P5,P6,P7 done
 ```
 
 | Phase | Its exit gate |
@@ -102,7 +102,7 @@ flowchart LR
 | 4 · Client and demos | 80,232 opcode boundaries per mode and 18 checkpoints match C ✅ |
 | 5 · Software renderer | Nine retail checkpoints and 45 intermediate stages match C exactly ✅ |
 | 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 ✅ |
-| 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode |
+| 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode ✅ |
 | 8 · Player experience | The full save-and-resume loop works in both renderers |
 | 9 · Networking | Mixed Swift and C peers sign on and survive a map change |
 | 10 · Mission packs and release | Every acceptance row has evidence |
@@ -145,10 +145,10 @@ Run every step of the phase gate (lint, project freshness, Debug and Release bui
 Scripts/verify.sh
 ```
 
-Run only the engine package tests:
+Run only the engine package tests (the live-switch test records a GPU capture, which Metal allows outside Xcode only with `MTL_CAPTURE_ENABLED=1`; `verify.sh` sets it):
 
 ```bash
-swift test --package-path Engine
+MTL_CAPTURE_ENABLED=1 swift test --package-path Engine
 ```
 
 Run the app and engine tests through Xcode:
@@ -333,7 +333,13 @@ Phase 6 brings the other half of the loopback. `GameServer` in `QuakeServer` loa
 
 ### The Metal renderer
 
-The second renderer draws the same `RenderFrame` on the GPU. It triangulates BSP faces once at map load into shared buffers on unified memory, keeps the palette and indexed mip textures in MSL, and animates light styles on the GPU. You can switch between the two renderers at any moment, because switching swaps one value and leaves the game untouched.
+Phase 7 adds `QuakeMetalRenderer`, which draws the same `RenderFrame` on the GPU. It draws it the way *WinQuake* does, in palette indices: the 3D view goes into an 8-bit index target, with the depth and the ID of the face, model, sprite, particle or weapon that drew each pixel beside it. A compose pass lays the status bar and console over the view and ripples it under water. A present pass looks every index up in the frame's palette and letterboxes the picture to 4:3.
+
+At map load every BSP face loop becomes triangles in shared buffers on unified memory, each vertex carrying its face number. Each frame the CPU picks the faces in leaves the PVS reaches and the frustum touches, gives each face its mip level, animated texture and dynamic-light bits, and the fragment shader does the rest. It runs `R_BuildLightMap` and `R_DrawSurfaceBlock8` per pixel in the same wrapping 32-bit integer arithmetic as the C, then looks up the colormap, so a lit wall has the same light steps as the surface cache. Alias models, sprites, the view weapon, particles, sky and water follow the software renderer's rules, and many of them run the very same Swift: model lighting, light sampling, sprite axes, the sky tile and the 2D layer are shared types.
+
+One file, `ClipSpace`, decides every convention where Quake meets Metal: axes, the projection (each pixel centre sees *WinQuake*'s ray for that pixel), depth range, winding and texture origin. A calibration room of flat panels checks it: the GPU's picture of every pixel matches a CPU ray cast, and its depth matches to within 0.00001. On the retail demos the status bar is identical to the software renderer's, flat regions of the view agree at 99.5% or more, and the whole view at 91% to 97%. The rest is texel edges landing a pixel apart, because *WinQuake* interpolates textures affinely across 16-pixel spans where the GPU samples every pixel exactly.
+
+Three frames can be in flight, each with its own upload buffer recycled when the GPU finishes it. The CPU never waits: a frame that finds no free slot is skipped. `GameDisplay` switches between the two renderers on any frame, so swapping mid-game swaps one value and leaves the game untouched. `GPUFrameCapture` records frames into a `.gputrace` that Xcode replays.
 
 ### Apple Silicon specifics
 
@@ -342,7 +348,7 @@ The second renderer draws the same `RenderFrame` on the GPU. It triangulates BSP
 | Architecture | arm64 only. The x86 assembly in *WinQuake* (`*.s`) is replaced by the Swift form of its portable `nonintel.c` and C paths |
 | Byte order | Every read goes through `BinaryReader`, so the code never depends on host byte order |
 | Floating point | No x87 80-bit intermediates. The C reference is built with `-ffp-contract=off`, so fused multiply-add cannot hide differences |
-| Memory | Metal buffers use `.storageModeShared`, so the software renderer writes straight into a shared texture |
+| Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture, and the Metal renderer's per-frame uploads are written in place by the CPU and read by the GPU without a copy |
 | Audio | `AVAudioEngine` at 44.1 kHz stereo `Float32`, resampled from the original 11,025 Hz mixer |
 | Networking | Network.framework UDP on port 26000 |
 
@@ -370,7 +376,7 @@ timeline
     2020 : Apple M1 brings Apple Silicon to the Mac
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
-    2026 : SwiftQuake, Phases 0 to 6 closed
+    2026 : SwiftQuake, Phases 0 to 7 closed
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -404,7 +410,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 19,500" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 22,200" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -429,6 +435,9 @@ All four charts are generated from the repository by [`Docs/images/make_images.p
 | `e1m1` encounter | 120 frames of running and firing, identical to *WinQuake* | T6.4 |
 | `e1m1` route | 92 waypoints, 2,452 frames, buttons 13, 25, 63, 61, 62, exit on entity 144 | T6.5 |
 | `e1m2` arrival | 50 health, 25 shells, item bits 4097 | T6.6 |
+| Metal calibration room | all 64,000 pixels show the panel a CPU ray cast finds; depth within 0.00001 | T7.1, T7.2 |
+| Metal palette | all 256 entries read back from the drawable in their exact colour | T7.3 |
+| Metal status bar | 15,360 pixels identical to the software renderer in nine retail frames | T7.4 |
 
 ## Repository layout
 

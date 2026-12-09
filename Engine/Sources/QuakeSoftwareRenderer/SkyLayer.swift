@@ -5,30 +5,32 @@ import QuakeAssets
 import QuakeFoundation
 
 /// Two cloud layers combined into one 128 by 128 tile (`newsky`), and the screen spans that show it.
-struct SkyLayer: Sendable {
-    static let size = 128
-    static let mask = size - 1
+package struct SkyLayer: Sendable {
+    package init() {}
+
+    package static let size = 128
+    package static let mask = size - 1
     /// Rows of the lower layer are 131 bytes so four-byte reads near the end stay inside it.
-    static let lowerRowLength = 131
+    package static let lowerRowLength = 131
     /// The layer scrolls 8 texels a second (`iskyspeed`).
-    static let speed: Float = 8
+    package static let speed: Float = 8
     /// Pixels between perspective corrections (`SKY_SPAN_MAX`).
-    static let spanStep: Int32 = 32
-    static let spanShift: Int32 = 5
+    package static let spanStep: Int32 = 32
+    package static let spanShift: Int32 = 5
     /// The sky times repeat every 512 seconds: 128 texels × 8 / gcd(8, 2) × 2 / gcd(8, 2).
-    static let period: Float = 512
+    package static let period: Float = 512
 
     /// Columns 128 to 255 of each row: the upper layer, fixed; columns 0 to 127 are made each frame.
-    var tile = [UInt8](repeating: 0, count: size * size * 2)
-    var lower = [UInt8](repeating: 0, count: size * lowerRowLength)
-    var lowerMask = [UInt8](repeating: 0, count: size * lowerRowLength)
+    package var tile = [UInt8](repeating: 0, count: size * size * 2)
+    package var lower = [UInt8](repeating: 0, count: size * lowerRowLength)
+    package var lowerMask = [UInt8](repeating: 0, count: size * lowerRowLength)
     /// Sky time this frame, in seconds within the period (`skytime`).
-    var time: Float = 0
+    package var time: Float = 0
     /// Whether this frame's tile is built (`r_skymade`).
-    var isMade = false
+    package var isMade = false
 
     /// R_InitSky: splits a 256 by 128 sky texture into its two layers; index 0 in the lower one is clear.
-    mutating func load(_ texture: BrushTexture) {
+    package mutating func load(_ texture: BrushTexture) {
         let source = texture.mipLevels.first ?? []
         let rowLength = Self.size * 2
         guard source.count >= rowLength * Self.size else { return }
@@ -45,14 +47,14 @@ struct SkyLayer: Sendable {
     }
 
     /// R_SetSkyFrame: the sky time for a client time.
-    mutating func setFrame(clientTime: Double) {
+    package mutating func setFrame(clientTime: Double) {
         let wraps = Float(Int32(saturating: clientTime / Double(Self.period))) * Self.period
         time = Float(clientTime - Double(wraps))
         isMade = false
     }
 
     /// R_MakeSky: the lower layer, scrolled, laid over the upper one.
-    mutating func make() {
+    package mutating func make() {
         isMade = true
         let shift = Int(Int32(saturating: time * Self.speed))
         let rowLength = Self.size * 2
@@ -67,7 +69,9 @@ struct SkyLayer: Sendable {
     }
 
     /// D_Sky_uv_To_st: the tile coordinates in 16.16 under a screen pixel.
-    func textureCoordinates(u: Int32, v: Int32, view: ViewOrientation, projection: ViewProjection) -> (Int32, Int32) {
+    package func textureCoordinates(u: Int32, v: Int32, view: ViewOrientation, projection: ViewProjection) -> (
+        Int32, Int32
+    ) {
         let rect = projection.rect
         let span = Float(rect.width >= rect.height ? rect.width : rect.height)
         let halfWidth = Int32(ViewProjection.screenWidth >> 1)

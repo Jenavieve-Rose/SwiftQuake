@@ -113,13 +113,8 @@ extension SoftwareRenderer {
     // Lambert shading against the fixed light direction; only the dark side is shaded.
     @inline(__always)
     private func vertexLight(_ normalIndex: UInt8, setup: AliasDrawSetup) -> Int32 {
-        let normal = VertexNormals.table[Int(normalIndex)]
-        let cosine = CMath.dot(normal, setup.lightVector)
-        var light = setup.ambient
-        if cosine < 0 {
-            light &+= Int32(saturating: setup.shade * cosine)
-            if light < 0 { light = 0 }
-        }
-        return light
+        AliasVertexShading.light(
+            normal: VertexNormals.table[Int(normalIndex)], ambient: setup.ambient, shade: setup.shade,
+            lightVector: setup.lightVector)
     }
 }

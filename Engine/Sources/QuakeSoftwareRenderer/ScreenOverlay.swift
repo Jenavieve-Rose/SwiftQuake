@@ -6,7 +6,7 @@ import QuakeClient
 import QuakeFoundation
 
 /// The 2D layer's state carried between frames: console text and the centre-print countdown.
-struct OverlayState {
+struct OverlayState: Sendable {
     var console = ConsoleText()
     /// How many of the client's printed texts are already in `console`.
     var printedConsumed = 0
@@ -17,21 +17,32 @@ struct OverlayState {
     var previousTime: Double?
 }
 
-extension SoftwareRenderer {
+/// The 2D layer over the 3D view: status bar, intermission and finale, pause picture, centred text and the
+/// console. Both renderers draw it with this one type, so their 2D pixels are the same.
+package struct ScreenOverlay: Sendable {
+    package private(set) var pictures: PictureLibrary
+    var state = OverlayState()
+
+    package init(pictures: PictureLibrary) {
+        self.pictures = pictures
+    }
+
     /// `scr_centertime`: seconds a centred message stays up.
     static let centerTime: Float = 2
     /// `scr_printspeed`: finale characters revealed per second.
     static let finalePrintSpeed: Double = 8
 
-    /// The status bar, console and centred text over the finished 3D view.
-    func drawOverlay(_ hud: HUDState, lineAdjust: Int) {
+    /// The status bar, console and centred text over the finished 3D view, `lineAdjust` rows of bar high.
+    package mutating func draw(
+        _ hud: HUDState, lineAdjust: Int, notifyTime: Double, into framebuffer: inout IndexedFramebuffer
+    ) {
         consumePrintedText(hud)
-        let frameTime = hud.time - (overlay.previousTime ?? hud.time)
-        overlay.previousTime = hud.time
-        if hud.centerPrintTime != overlay.centerPrintTime || hud.centerText != overlay.centerText {
-            overlay.centerPrintTime = hud.centerPrintTime
-            overlay.centerText = hud.centerText
-            overlay.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
+        let frameTime = hud.time - (state.previousTime ?? hud.time)
+        state.previousTime = hud.time
+        if hud.centerPrintTime != state.centerPrintTime || hud.centerText != state.centerText {
+            state.centerPrintTime = hud.centerPrintTime
+            state.centerText = hud.centerText
+            state.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
         }
         let bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
         switch hud.intermission {
@@ -39,29 +50,29 @@ extension SoftwareRenderer {
             bar.drawIntermission(into: &framebuffer)
         case .finale:
             bar.drawFinale(into: &framebuffer)
-            drawCenterText(hud, frameTime: frameTime)
+            drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
         case .cutscene:
-            drawCenterText(hud, frameTime: frameTime)
+            drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
         case nil:
-            drawPause(hud)
-            drawCenterText(hud, frameTime: frameTime)
+            drawPause(hud, into: &framebuffer)
+            drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
             if hud.consoleHeight != Float(ViewProjection.screenHeight) { bar.draw(into: &framebuffer) }
-            drawConsoleOrNotify(hud)
+            drawConsoleOrNotify(hud, notifyTime: notifyTime, into: &framebuffer)
         }
     }
 
     // Feeds the console every text printed since the last frame; a fresh client starts the count again.
-    private func consumePrintedText(_ hud: HUDState) {
-        if hud.printedCount < overlay.printedConsumed { overlay.printedConsumed = 0 }
-        let newCount = min(hud.printedCount - overlay.printedConsumed, hud.printedText.count)
+    private mutating func consumePrintedText(_ hud: HUDState) {
+        if hud.printedCount < state.printedConsumed { state.printedConsumed = 0 }
+        let newCount = min(hud.printedCount - state.printedConsumed, hud.printedText.count)
         for text in hud.printedText.suffix(newCount) {
-            overlay.console.print(text.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }, time: hud.time)
+            state.console.print(text.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }, time: hud.time)
         }
-        overlay.printedConsumed = hud.printedCount
+        state.printedConsumed = hud.printedCount
     }
 
     // SCR_DrawPause: centred in the area above the status bar.
-    private func drawPause(_ hud: HUDState) {
+    private func drawPause(_ hud: HUDState, into framebuffer: inout IndexedFramebuffer) {
         guard hud.isPaused, let pause = pictures.loadedPicture(at: "gfx/pause.lmp") else { return }
         framebuffer.drawPicture(
             pause, x: (framebuffer.width - pause.width) / 2, y: (framebuffer.height - 48 - pause.height) / 2)
@@ -69,9 +80,11 @@ extension SoftwareRenderer {
 
     // SCR_CheckDrawCenterString and SCR_DrawCenterString: lines of up to 40 characters, centred; during an
     // intermission the text types itself out.
-    private func drawCenterText(_ hud: HUDState, frameTime: Double) {
-        overlay.centerTimeRemaining = Float(Double(overlay.centerTimeRemaining) - frameTime)
-        guard overlay.centerTimeRemaining > 0 || hud.intermission != nil else { return }
+    private mutating func drawCenterText(
+        _ hud: HUDState, frameTime: Double, into framebuffer: inout IndexedFramebuffer
+    ) {
+        state.centerTimeRemaining = Float(Double(state.centerTimeRemaining) - frameTime)
+        guard state.centerTimeRemaining > 0 || hud.intermission != nil else { return }
         let text = hud.centerText.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
         let lineCount = text.count { $0 == UInt8(ascii: "\n") } + 1
         var remaining =
@@ -92,14 +105,21 @@ extension SoftwareRenderer {
     }
 
     // SCR_DrawConsole: the console while it is down, otherwise the notify lines.
-    private func drawConsoleOrNotify(_ hud: HUDState) {
+    private func drawConsoleOrNotify(_ hud: HUDState, notifyTime: Double, into framebuffer: inout IndexedFramebuffer) {
         if hud.consoleHeight != 0 {
             framebuffer.drawConsole(
-                overlay.console, lines: Int(Int32(saturating: hud.consoleHeight)),
+                state.console, lines: Int(Int32(saturating: hud.consoleHeight)),
                 background: pictures.loadedPicture(at: PictureLibrary.consoleBackground), sheet: pictures.characters)
         } else {
             framebuffer.drawNotifyLines(
-                overlay.console, time: hud.time, notifyTime: settings.notifyTime, sheet: pictures.characters)
+                state.console, time: hud.time, notifyTime: notifyTime, sheet: pictures.characters)
         }
+    }
+}
+
+extension SoftwareRenderer {
+    /// The 2D layer drawn straight onto the finished 3D view.
+    func drawOverlay(_ hud: HUDState, lineAdjust: Int) {
+        screenOverlay.draw(hud, lineAdjust: lineAdjust, notifyTime: settings.notifyTime, into: &framebuffer)
     }
 }
