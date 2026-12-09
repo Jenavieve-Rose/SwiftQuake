@@ -121,7 +121,7 @@ final class GameController {
         settings.viewSize = min(max(number("viewsize", 100), 30), 120)
         settings.notifyTime = Double(number("con_notifytime", 3))
         settings.crosshair =
-            number("crosshair", 0) != 0
+            number("crosshair", 1) != 0
             ? CrosshairPlacement(x: number("cl_crossx", 0), y: number("cl_crossy", 0)) : nil
         if settings != display.settings { display.settings = settings }
     }

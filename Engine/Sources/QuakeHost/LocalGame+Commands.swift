@@ -36,7 +36,7 @@ extension LocalGame {
             ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
             ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
             ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
-            ("crosshair", "0", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
+            ("crosshair", "1", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
             ("hostname", "UNNAMED", false),
             // vid_win.c: the mode in use (-1 until one is chosen) and the one to start in.
             ("vid_mode", "-1", false), ("_vid_default_mode_win", "\(VideoMode.defaultMode)", true),
