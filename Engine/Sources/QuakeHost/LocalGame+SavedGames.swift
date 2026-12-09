@@ -11,6 +11,7 @@ extension LocalGame {
     /// `Host_Savegame_f`.
     mutating func save(_ command: ConsoleCommand) -> String {
         guard let server else { return "Not playing a local game.\n" }
+        guard server.maximumClients == 1 else { return "Can't save multiplayer games.\n" }
         guard !client.isAtIntermission else { return "Can't save in intermission.\n" }
         guard command.arguments.count == 1 else { return "save <savename> : save a game\n" }
         let name = command.arguments[0]
@@ -52,8 +53,7 @@ extension LocalGame {
             return output + "\(error)\n"
         }
         variables.set("skill", to: String(format: "%f", Double(saved.skill)))
-        server = nil  // `CL_Disconnect_f`.
-        channel = nil
+        disconnect()  // `CL_Disconnect_f`.
         isMenuOpen = false
         output += spawn(saved.levelName, variables: &variables)
         guard server != nil else { return output + "Couldn't load map\n" }

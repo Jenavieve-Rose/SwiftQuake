@@ -17,8 +17,18 @@ struct LocalGame: HostFrameRunner, Sendable {
     let program: QuakeProgram
     var client: GameClient
     var server: GameServer?
-    /// The loopback connection, present while the client is connected (`cls.state == ca_connected`).
-    var channel: LoopbackChannel?
+    /// The server's connections: the loopback channel to this client and any network players.
+    var network = ServerNetwork()
+    /// The client's connection, present while it is connected (`cls.state == ca_connected`).
+    var connection: ClientConnection?
+    /// A request to join a server over the network, while it is answered.
+    var connector: DatagramConnector?
+    /// Opens UDP sockets; `nil` when networking is off (`-nolan`), leaving only the loopback.
+    var transport: (any DatagramNetwork)?
+    /// Network settings: `maxplayers`, `listen` and `port`.
+    var multiplayer = MultiplayerSettings()
+    /// `realtime` as of this frame, the clock network connections run on.
+    var realTime = 0.0
     /// `in_impulse`, sent with the next move.
     var impulse: UInt8 = 0
     /// Mouse look was held last frame (for `lookspring`).
@@ -33,16 +43,26 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
     var saves: SaveDirectory?
 
-    init(assets: GameAssets, program: QuakeProgram) {
+    init(assets: GameAssets, program: QuakeProgram, transport: (any DatagramNetwork)? = UDPTransport()) {
         self.assets = assets
         self.program = program
+        self.transport = transport
         client = GameClient(assets: assets, source: .localServer)
+    }
+
+    /// The stage order. A client of a server over the network sends its move after the console
+    /// runs; otherwise the host runs every stage, which does nothing while it has no server.
+    var hostRole: HostRole {
+        guard server == nil, connector != nil || (connection != nil && connection != .loopback) else {
+            return HostRole()
+        }
+        return HostRole(runsLocalServer: false, isConnected: true)
     }
 
     /// What the menus and console need to know of the game.
     var menuContext: MenuContext {
         MenuContext(
-            isConnected: channel != nil, isServerActive: server != nil,
+            isConnected: connection != nil, isServerActive: server != nil,
             canSave: server != nil && !client.isAtIntermission, saves: saves, isConsoleForcedUp: !client.isSignedOn)
     }
 
@@ -55,7 +75,10 @@ struct LocalGame: HostFrameRunner, Sendable {
             isMenuOpen = controls.keyDestination != .game
             client.isConsoleOpen = controls.keyDestination == .console
             frameTimeOverride = nil
+            realTime = controls.realTime
+            network.time = realTime
             client.startFrame()  // rand() at the top of `_Host_Frame`.
+        case .networkPoll: pollConnector()
         case .sendClientCommand: sendCommand(controls: &controls)
         case .server: runServer(controls: &controls)
         case .readServer: readServer(controls: &controls)
@@ -70,8 +93,7 @@ struct LocalGame: HostFrameRunner, Sendable {
 
     /// `CL_SendCmd`: the move once signed on, then any reliable text the far end is ready for.
     private mutating func sendCommand(controls: inout HostControls) {
-        guard var channel else { return }
-        defer { self.channel = channel }
+        guard connection != nil else { return }
         if client.isSignedOn {
             let settings = MoveSettings(controls.variables)
             // IN_MLookUp: letting go of mouse look recentres the view when `lookspring` is on.
@@ -86,24 +108,24 @@ struct LocalGame: HostFrameRunner, Sendable {
                 controls: &controls.buttons, settings: settings, impulse: impulse,
                 frameTime: frameTime(controls), mouse: SIMD2<Float>(controls.pointerMotion))
             impulse = 0
-            if let move { channel.sendUnreliable(move, from: .client) }
+            if let move { sendUnreliable(move) }
         }
-        guard !client.pendingMessage.isEmpty, channel.canSendReliable(from: .client) else { return }
+        guard !client.pendingMessage.isEmpty, canSendReliable() else { return }
         do {
-            try channel.sendReliable(client.pendingMessage, from: .client)
+            try sendReliable(client.pendingMessage)
         } catch {
-            return fail("CL_SendCmd: message overflow")
+            return fail("CL_WriteToServer: lost server connection")
         }
         client.clearPendingMessage()
     }
 
     /// `Host_ServerFrame`, with the shared random generator lent to the server.
     private mutating func runServer(controls: inout HostControls) {
-        guard var server, var channel else { return }
+        guard var server else { return }
         server.updateConsoleVariables(controls.variables.assignments)
         server.random = client.random
         do {
-            try server.runFrame(frameTime: frameTime(controls), channel: &channel, runsWorld: !isMenuOpen)
+            try server.runFrame(frameTime: frameTime(controls), network: &network, runsWorld: runsWorld)
         } catch {
             return fail(error.description)
         }
@@ -112,31 +134,44 @@ struct LocalGame: HostFrameRunner, Sendable {
         consoleOutput += server.takeConsoleOutput()
         Self.copy(server.consoleVariables, into: &controls.variables)
         self.server = server
-        self.channel = channel
     }
+
+    /// Single player stops while the keys go to a menu or the console; a game with other
+    /// players does not (`Host_ServerFrame` with `svs.maxclients > 1`).
+    private var runsWorld: Bool { !isMenuOpen || (server?.maximumClients ?? 1) > 1 }
 
     /// `CL_ReadFromServer`: the client clock advances and every waiting message is parsed; text
     /// the server stuffed into the client goes to the command buffer.
     private mutating func readServer(controls: inout HostControls) {
-        guard var channel else { return }
+        guard connection != nil else { return }
         client.advanceTime(by: frameTime(controls))
-        while let message = channel.receive(at: .client) {
+        while true {
+            let message: ChannelMessage
+            switch receive() {
+            case .idle:
+                controls.queuedText += client.takeStuffedText()
+                return
+            case .closed: return fail("CL_ReadFromServer: lost server connection")
+            case .message(let received): message = received
+            }
             // `CL_GetMessage` skips a lone `svc_nop`, the keepalive.
             if message.bytes == [ServerCommand.nop.rawValue] { continue }
             do {
                 try client.receive(message.bytes)
             } catch {
-                self.channel = channel
                 return fail("CL_ParseServerMessage: \(error)")
             }
+            if client.isDisconnected {
+                // `Host_EndGame`.
+                consoleOutput += "Host_EndGame: Server disconnected\n"
+                return disconnect()
+            }
         }
-        self.channel = channel
-        controls.queuedText += client.takeStuffedText()
     }
 
     /// `SCR_UpdateScreen`: entities are relinked and the view, with its pitch drift, is placed.
     private mutating func updateScreen(controls: HostControls) {
-        guard channel != nil else { return }
+        guard connection != nil else { return }
         do {
             latestRenderFrame = try client.makeFrame(
                 delta: frameTime(controls), pitchDrift: MoveSettings(controls.variables))
@@ -145,13 +180,11 @@ struct LocalGame: HostFrameRunner, Sendable {
         }
     }
 
-    /// `Host_Error` in a local game: the level stops and the console says why.
+    /// `Host_Error`: the game stops, the server shuts down and the console says why.
     mutating func fail(_ message: String) {
         lastError = message
         consoleOutput += "Host_Error: \(message)\n"
-        server = nil
-        channel = nil
-        client.connect()
+        disconnect()
     }
 
     /// Copies the values the level changed back to the console's variables of the same name.

@@ -49,10 +49,12 @@ public enum ScriptedPlay {
         return session
     }
 
-    struct PackScriptsOnly: ScriptSource {
+    public struct PackScriptsOnly: ScriptSource {
         let files: GameFileSystem
 
-        func script(named name: String) -> String? {
+        public init(files: GameFileSystem) { self.files = files }
+
+        public func script(named name: String) -> String? {
             guard let file = try? files.file(name), file.source.lowercased().hasSuffix(".pak") else { return nil }
             return PackedScripts(files: files).script(named: name)
         }

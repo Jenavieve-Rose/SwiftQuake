@@ -214,11 +214,15 @@ extension GameClient {
         signOn = 0
     }
 
-    /// `CL_Disconnect` and `CL_EstablishConnection`: a new connection to a local server, with
-    /// nothing left over from the last one.
-    public mutating func connect() {
+    /// `CL_Disconnect` and `CL_EstablishConnection`: a new connection, to a server in this
+    /// process or over the network, with nothing left over from the last one.
+    public mutating func connect(to server: MessageSource = .localServer) {
         reset()
         outgoing.clear()
+        isDisconnected = false
+        source = server
+        // `CL_EstablishConnection` starts the new connection with a reliable `clc_nop`.
+        if server == .remoteServer { outgoing.write(ClientCommand.nop.rawValue) }
     }
 }
 

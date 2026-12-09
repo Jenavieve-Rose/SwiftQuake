@@ -112,8 +112,8 @@ let package = Package(
         .testTarget(
             name: "QuakeHostTests",
             dependencies: [
-                "QuakeHost", "QuakeServer", "QuakeClient", "QuakeVM", "QuakeAssets", "QuakeCommands",
-                "QuakeFoundation", "QuakeTestSupport",
+                "QuakeHost", "QuakeServer", "QuakeClient", "QuakeNetworking", "QuakeVM", "QuakeAssets",
+                "QuakeCommands", "QuakeFoundation", "QuakeTestSupport",
             ],
             resources: [.copy("Fixtures")],
             swiftSettings: strictSwiftSettings
@@ -146,6 +146,7 @@ let package = Package(
         .testTarget(
             name: "QuakeNetworkingTests",
             dependencies: ["QuakeNetworking", "QuakeFoundation", "QuakeTestSupport"],
+            resources: [.copy("Fixtures")],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

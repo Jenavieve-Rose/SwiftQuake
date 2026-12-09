@@ -7,6 +7,7 @@ import QuakeCommands
 import QuakeHost
 import QuakeMetalRenderer
 import QuakeServer
+import QuakeSoftwareRenderer
 import QuakeTestSupport
 import QuartzCore
 import Testing
@@ -88,6 +89,11 @@ struct GameLoopTests {
         #expect(first.level == "start")
         #expect(first.controller.keyDestination == .game)
         first.run(frames: 120)
+        if renderer == .metal {
+            // Metal draws the view at the window's resolution: the 4:3 image in a 960 by 600 layer is 800 by 600.
+            let drawn = try first.controller.display.metal.readTargets()
+            #expect(drawn.width == 800 && drawn.height == 600)
+        }
 
         // Escape, Single Player, down twice to Save, the first slot.
         first.press(.escape, .enter, .downArrow, .downArrow, .enter, .enter)
@@ -114,6 +120,28 @@ struct GameLoopTests {
         second.press(.enter, Key(number: UInt8(ascii: "`")))
         #expect(second.run { second.level == "e1m1" && second.isPlaying })
         #expect(second.controller.keyDestination == .game)
+    }
+
+    @Test(
+        "Metal full screen keeps 4:3 at the display's own pixels",
+        arguments: [(2560.0, 1440.0, 1.0, 1920, 1440), (1512.0, 982.0, 2.0, 2619, 1964)])
+    func metalFullScreen(points: (Double, Double, Double, Int, Int)) throws {
+        let (width, height, scale, imageWidth, imageHeight) = points
+        let support = try Self.temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let harness = try Harness(renderer: .metal, support: support)
+        harness.run(frames: 10)
+        harness.press(.enter, .enter)
+        #expect(harness.run { harness.isPlaying })
+        // A full-screen window covers the display; the layer's pixels are its points times the backing scale.
+        harness.target.layer.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        harness.target.layer.contentsScale = scale
+        harness.run(frames: 5)
+        let layout = harness.target.layout
+        #expect(layout.drawableWidth == Int(width * scale) && layout.drawableHeight == Int(height * scale))
+        #expect(layout.imageRect.width == imageWidth && layout.imageRect.height == imageHeight)
+        let drawn = try harness.controller.display.metal.readTargets()
+        #expect(drawn.width == imageWidth && drawn.height == imageHeight)
     }
 
     @Test("A key held as focus is lost is released, and stays released on return (T8.4)")

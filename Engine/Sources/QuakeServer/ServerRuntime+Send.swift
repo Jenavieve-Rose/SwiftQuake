@@ -6,37 +6,57 @@ import QuakeNetworking
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_SendClientMessages`: the unreliable update to each spawned client, then any reliable
-    /// message the channel can take.
-    mutating func sendClientMessages(channel: inout LoopbackChannel, machine: inout VirtualMachine)
+    /// `SV_SendNop` and the sign-on keepalive: a client still loading hears from the server at
+    /// least this often, in seconds.
+    static let keepaliveInterval = 5.0
+
+    /// `SV_SendClientMessages`: the unreliable update to each spawned client, a keepalive to one
+    /// still signing on, then any reliable message the connection can take.
+    mutating func sendClientMessages(network: inout ServerNetwork, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
         updateToReliableMessages(machine: machine)
         for index in clients.indices where clients[index].isActive {
+            guard let connection = clients[index].connection else { continue }
             if clients[index].isSpawned {
-                try sendDatagram(to: index, channel: &channel, machine: &machine)
+                guard try sendDatagram(to: index, over: connection, network: &network, machine: &machine) else {
+                    dropCrashedClient(index, network: &network)
+                    continue
+                }
             } else if !clients[index].sendsSignon {
-                continue  // Waiting for the client; no keepalive is needed on a loopback.
+                if network.time - clients[index].lastMessageTime > Self.keepaliveInterval {
+                    network.sendUnreliable([ServerCommand.nop.rawValue], to: connection)
+                    clients[index].lastMessageTime = network.time
+                }
+                continue
             }
-            guard !clients[index].message.isEmpty, channel.canSendReliable(from: .server) else { continue }
+            guard !clients[index].message.isEmpty, network.canSendReliable(to: connection) else { continue }
             do {
-                try channel.sendReliable(clients[index].message.bytes, from: .server)
+                try network.sendReliable(clients[index].message.bytes, to: connection)
             } catch {
                 print("Client message overflowed; dropping the client\n")
-                clients[index] = ClientSlot()
+                dropCrashedClient(index, network: &network)
                 continue
             }
             clients[index].message.clear()
+            clients[index].lastMessageTime = network.time
             clients[index].sendsSignon = false
         }
         clearMuzzleFlashes(&machine.entities)
     }
 
+    /// `SV_DropClient(true)` from inside the send loop: the connection is closed without goodbyes.
+    private mutating func dropCrashedClient(_ index: Int, network: inout ServerNetwork) {
+        if let connection = clients[index].connection { network.close(connection) }
+        clients[index] = ClientSlot()
+        clients[index].oldFrags = -999_999
+    }
+
     /// `SV_SendClientDatagram`: the time, the player's status and every visible entity, then
-    /// the frame's sounds and particles if they fit.
-    private mutating func sendDatagram(to index: Int, channel: inout LoopbackChannel, machine: inout VirtualMachine)
-        throws(VirtualMachineError.Fault)
-    {
+    /// the frame's sounds and particles if they fit. Returns `false` when the connection is gone.
+    private mutating func sendDatagram(
+        to index: Int, over connection: ConnectionID, network: inout ServerNetwork, machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) -> Bool {
         var message = NetworkMessageWriter()
         message.write(ServerCommand.time.rawValue)
         message.writeFloat(Float(time))
@@ -44,7 +64,9 @@ extension ServerRuntime {
         try writeClientData(entity, to: &message, machine: &machine)
         try writeEntities(for: entity, to: &message, machine: machine)
         if message.count + datagram.count < QuakeProtocol.maximumDatagram { message.writeBytes(datagram.bytes) }
-        _ = channel.sendUnreliable(message.bytes, from: .server)
+        // A loopback queue that is full drops the update, as WinQuake's does; only a closed
+        // network connection fails.
+        return network.sendUnreliable(message.bytes, to: connection) || connection == .loopback
     }
 
     /// `SV_UpdateToReliableMessages`: announces frag changes, then copies the broadcast

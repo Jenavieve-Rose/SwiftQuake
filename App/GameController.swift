@@ -41,6 +41,8 @@ final class GameController {
         session = try GameSession(assets: assets)
         session.saveDirectory = SaveDirectory(profile: profile)
         display = try GameDisplay(assets: assets, backend: GameDisplay.Backend(rawValue: choice.renderer) ?? .software)
+        // The software renderer keeps WinQuake's 320 by 200; the Metal renderer draws one pixel per window pixel.
+        display.metal.resolution = .native
         audio = GameAudio(assets: assets)
         music = MusicPlayer(files: files)
         let launchArguments = choice.game == "id1" ? [] : ["-game", choice.game]
@@ -145,8 +147,15 @@ final class GameController {
         try? profile.saveConfiguration(of: session.host.interpreter)
     }
 
-    private func quit() {
+    /// `Host_Shutdown`: the configuration is written, a server tells its players it is going, the
+    /// client tells its server it is leaving, and every socket closes.
+    func shutDown() {
         saveConfiguration()
+        session.shutDown()
+    }
+
+    private func quit() {
+        shutDown()
         music.stop()
         output.pause()
         onQuit()

@@ -96,7 +96,7 @@ def module_chart():
     rows.sort(key=lambda row: -row[1])
     horizontal_bars('chart-modules', 'Engine code by module',
                     'Lines of Swift, excluding blank and comment-only lines', rows,
-                    note='The Metal renderer arrives in Phase 7, and UDP joins the loopback channel in Phase 9.')
+                    note='QuakeNetworking carries the loopback channel and, since Phase 9, NetQuake datagrams over UDP.')
 
 
 def module_is_built(name):

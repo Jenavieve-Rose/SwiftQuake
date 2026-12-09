@@ -16,7 +16,8 @@ extension LocalGame {
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team"]
     static let gameCommands = [
         "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
-        "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift",
+        "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
+        "port", "status",
     ]
 
     /// Registers the game's commands and the variables the client and server read.
@@ -34,7 +35,7 @@ extension LocalGame {
             ("samelevel", "0", false), ("temp1", "0", false), ("registered", "1", false),
             ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
             ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
-            ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
+            ("scr_conspeed", "300", false), ("con_notifytime", "3", false), ("hostname", "UNNAMED", false),
         ]
         for (name, value, isArchived) in clientVariables {
             interpreter.registerVariable(ConsoleVariable(name, defaultValue: value, isArchived: isArchived))
@@ -48,13 +49,14 @@ extension LocalGame {
         case "map": return startMap(command, variables: &context.variables)
         case "changelevel": return changeLevel(command, variables: &context.variables)
         case "save": return save(command)
-        case "disconnect":  // `CL_Disconnect_f`.
-            server = nil
-            channel = nil
-            client.reset()
-        case "maxplayers":
-            // Only single player until Phase 9; WinQuake's `Host_Maxplayers_f` keeps 1 without a network.
-            if command.arguments.isEmpty { return "\"maxplayers\" is \"1\"\n" }
+        case "disconnect": disconnect()  // `CL_Disconnect_f`.
+        case "maxplayers": return setMaximumPlayers(command, variables: &context.variables)
+        case "listen": return setListening(command)
+        case "port": return setPort(command)
+        case "connect": return connect(command, variables: context.variables)
+        case "status":
+            guard server != nil else { return forward(command) }
+            return status()
         case "sizeup", "sizedown":  // SCR_SizeUp_f and SCR_SizeDown_f.
             let size = QuakeNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
             let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
@@ -76,9 +78,17 @@ extension LocalGame {
         return ""
     }
 
+    /// `CL_Connect_f`: `local` joins the server running here; anything else is a network address.
+    private mutating func connect(_ command: ConsoleCommand, variables: ConsoleVariables) -> String {
+        guard let address = command.arguments.first else { return "" }
+        guard address.lowercased() == "local" else { return connect(to: address) }
+        if server != nil { connectLocally(spawnParameters: "", variables: variables) }
+        return ""
+    }
+
     /// `Cmd_ForwardToServer`.
     private mutating func forward(_ command: ConsoleCommand) -> String {
-        guard channel != nil else { return "Can't \"\(command.name)\", not connected\n" }
+        guard connection != nil else { return "Can't \"\(command.name)\", not connected\n" }
         let arguments = command.arguments.isEmpty ? "\n" : command.arguments.joined(separator: " ")
         client.forwardToServer(command.name + " " + arguments)
         return ""
@@ -86,8 +96,7 @@ extension LocalGame {
 
     /// `Host_Map_f`: ends any game, spawns the level and connects to it.
     private mutating func startMap(_ command: ConsoleCommand, variables: inout ConsoleVariables) -> String {
-        server = nil  // `CL_Disconnect` and `Host_ShutdownServer`.
-        channel = nil
+        disconnect()  // `CL_Disconnect` and `Host_ShutdownServer`.
         isMenuOpen = false
         let output = spawn(command.arguments.first ?? "", variables: &variables)
         guard server != nil else { return output }
@@ -97,12 +106,13 @@ extension LocalGame {
 
     /// `connect local`: `CL_EstablishConnection` and `Host_Reconnect_f`.
     mutating func connectLocally(spawnParameters: String, variables: ConsoleVariables) {
-        client.connect()
+        client.connect(to: .localServer)
         client.identity = PlayerIdentity(
             name: variables.value(named: "_cl_name") ?? "player",
             color: Int(Int32(saturating: QuakeNumber.value(of: variables.value(named: "_cl_color") ?? "0"))),
             spawnParameters: spawnParameters)
-        channel = LoopbackChannel.connect()
+        network.loopback = LoopbackChannel.connect()
+        connection = .loopback
     }
 
     /// `Host_Changelevel_f`: the player's state is saved and the next level spawns.
@@ -123,10 +133,9 @@ extension LocalGame {
     /// `SV_SpawnServer`: clients of a running level are told to reconnect, the level loads, and
     /// the rest of this frame runs with a frame time of 0.1 seconds.
     mutating func spawn(_ level: String, variables: inout ConsoleVariables) -> String {
-        if server != nil, var channel {  // `SV_SendReconnect`.
-            try? channel.sendReliable(GameServer.reconnectMessage, from: .server)
-            self.channel = channel
-            client.reconnect()
+        if let server {  // `SV_SendReconnect`.
+            server.sendReconnect(network: &network)
+            if connection == .loopback { client.reconnect() }
         }
         let previous = server
         server = nil
@@ -135,13 +144,15 @@ extension LocalGame {
             let map = try assets.map(named: level)
             var next = try GameServer(
                 level: level, map: map, program: program, resources: assets,
-                consoleVariables: variables.assignments, random: client.random, previous: previous)
+                consoleVariables: variables.assignments, random: client.random,
+                maximumClients: multiplayer.maximumClients, previous: previous)
             next.recordsPlayerTouches = recordsPlayerTouches
             client.random = next.random
             Self.copy(next.consoleVariables, into: &variables)
             consoleOutput += next.takeConsoleOutput()
             server = next
         } catch {
+            if var previous { try? previous.shutDown(network: &network) }
             fail("SV_SpawnServer \(level): \(error)")
             return ""
         }
@@ -157,7 +168,7 @@ extension LocalGame {
         guard name != current else { return "" }
         variables.set("_cl_name", to: name)
         client.identity.name = name
-        return channel == nil ? "" : forward(command)
+        return connection == nil ? "" : forward(command)
     }
 
     /// `Host_Color_f` from the console.
@@ -171,6 +182,6 @@ extension LocalGame {
         let bottom = min(Int(QuakeNumber.leadingInteger(of: arguments.count > 1 ? arguments[1] : first)) & 15, 13)
         variables.set("_cl_color", to: String(format: "%f", Double(top * 16 + bottom)))
         client.identity.color = top * 16 + bottom
-        return channel == nil ? "" : forward(command)
+        return connection == nil ? "" : forward(command)
     }
 }

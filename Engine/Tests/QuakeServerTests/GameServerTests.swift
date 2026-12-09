@@ -35,7 +35,7 @@ struct GameServerTests {
         var level = try RetailServer()
         try level.signOn()
         _ = level.server.takeConsoleOutput()
-        level.channel.sendUnreliable(bytes, from: .client)
+        level.network.loopback?.sendUnreliable(bytes, from: .client)
         try level.frame()
         #expect(!level.server.runtime.clients[0].isActive)
         #expect(level.server.takeConsoleOutput() == message + "Client player removed\n")

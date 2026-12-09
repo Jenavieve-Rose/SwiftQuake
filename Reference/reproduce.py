@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build the C reference, run its synthetic capture modes and check the nine pinned fixtures.
+"""Build the C reference, run its synthetic capture modes and check the ten pinned fixtures.
 
 The engine still needs the retail packs to start (Host_Init reads gfx.wad and default.cfg),
 so they are hash-checked and linked read-only into a private run directory. Nothing is
@@ -36,8 +36,9 @@ PINNED_OUTPUTS = {
     'room.traces.tsv': HERE / 'Fixtures/room.traces.tsv',
     'ramp.idx': HERE / 'Fixtures/ramp.idx',
     'ramp.pal': HERE / 'Fixtures/ramp.pal',
+    'wire.tsv': ENGINE_TESTS / 'QuakeNetworkingTests/Fixtures/wire.tsv',
 }
-MODES = ('host', 'room')
+MODES = ('host', 'room', 'wire')
 
 
 def sha256(path):

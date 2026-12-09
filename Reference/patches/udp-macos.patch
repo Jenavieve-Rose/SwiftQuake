@@ -1,0 +1,51 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+UDP on macOS: BSD socket address layout, an unresolvable host name, FIONREAD's int result, and the
+system's sockaddr_in for the ban check.
+--- a/net.h
++++ b/net.h
+@@ -21,7 +21,13 @@
+ 
+ struct qsockaddr
+ {
++#ifdef __APPLE__
++	// BSD sockets lead with a length byte; the family is the second byte.
++	unsigned char sa_len;
++	unsigned char sa_family;
++#else
+ 	short sa_family;
++#endif
+ 	unsigned char sa_data[14];
+ };
+ 
+--- a/net_dgrm.c
++++ b/net_dgrm.c
+@@ -25,7 +25,7 @@
+ #ifdef BAN_TEST
+ #if defined(_WIN32)
+ #include <windows.h>
+-#elif defined (NeXT)
++#elif defined (NeXT) || defined (__APPLE__)
+ #include <sys/socket.h>
+ #include <arpa/inet.h>
+ #else
+--- a/net_udp.c
++++ b/net_udp.c
+@@ -66,7 +66,8 @@
+ 	// determine my name & address
+ 	gethostname(buff, MAXHOSTNAMELEN);
+ 	local = gethostbyname(buff);
+-	myAddr = *(int *)local->h_addr_list[0];
++	// macOS host names often do not resolve; fall back to the loopback address.
++	myAddr = local ? *(int *)local->h_addr_list[0] : htonl(INADDR_LOOPBACK);
+ 
+ 	// if the quake hostname isn't set, set it to the machine name
+ 	if (Q_strcmp(hostname.string, "UNNAMED") == 0)
+@@ -228,7 +229,7 @@
+ 
+ int UDP_CheckNewConnections (void)
+ {
+-	unsigned long	available;
++	unsigned long	available = 0;
+ 
+ 	if (net_acceptsocket == -1)
+ 		return -1;

@@ -34,6 +34,8 @@ public struct HostControls: Sendable {
     public var keyDestination: KeyDestination = .game
     /// Mouse movement since the last frame, in mouse counts; down is positive.
     public var pointerMotion = SIMD2<Double>.zero
+    /// `realtime`: seconds of wall time the host has run, the clock connections time out by.
+    public var realTime = 0.0
 
     public init(buttons: ButtonStates, variables: ConsoleVariables, frameDuration: Double) {
         self.buttons = buttons

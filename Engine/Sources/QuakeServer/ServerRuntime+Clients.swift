@@ -32,7 +32,7 @@ extension ServerRuntime {
         message.writeString(bytes: [2] + Array("\nVERSION 1.09 SERVER (\(programCRC) CRC)".utf8))
         message.write(ServerCommand.serverInfo.rawValue)
         message.write(QuakeProtocol.version)
-        message.write(UInt8(Self.clientCount))
+        message.write(UInt8(maxClients))
         let isDeathmatch = settings[.coop] == 0 && settings[.deathmatch] != 0
         message.write(isDeathmatch ? QuakeProtocol.deathmatchGame : QuakeProtocol.cooperativeGame)
         message.writeString(bytes: try machine.strings.bytes(of: machine.entities[.world, fields.message]))
@@ -67,9 +67,18 @@ extension ServerRuntime {
     /// `SV_ReadClientMessage`: runs every message the client sent since the last frame.
     /// Returns `false` when the client disconnected or sent something unreadable.
     mutating func readMessages(
-        from index: Int, channel: inout LoopbackChannel, machine: inout VirtualMachine
+        from index: Int, network: inout ServerNetwork, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
-        while let received = channel.receive(at: .server) {
+        guard let connection = clients[index].connection else { return false }
+        while true {
+            let received: ChannelMessage
+            switch network.receive(from: connection) {
+            case .idle: return true
+            case .closed:
+                print("SV_ReadClientMessage: NET_GetMessage failed\n")
+                return false
+            case .message(let message): received = message
+            }
             var reader = NetworkMessageReader(received.bytes)
             while !reader.isAtEnd {
                 guard clients[index].isActive else { return false }
@@ -92,7 +101,6 @@ extension ServerRuntime {
                 }
             }
         }
-        return true
     }
 
     private mutating func badRead() -> Bool {

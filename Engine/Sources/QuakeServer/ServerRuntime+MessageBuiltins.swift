@@ -96,7 +96,7 @@ extension ServerRuntime {
     mutating func clientPrint(command: ServerCommand, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let number = machine.globals.argument(0, as: EntityID.self).index
         let text = try variableBytes(from: 1, machine: machine)
-        guard (1...Self.clientCount).contains(number) else { return print("tried to sprint to a non-client\n") }
+        guard (1...maxClients).contains(number) else { return print("tried to sprint to a non-client\n") }
         clients[number - 1].message.write(command.rawValue)
         clients[number - 1].message.writeString(bytes: text)
     }
@@ -104,7 +104,7 @@ extension ServerRuntime {
     /// PF_stuffcmd through `Host_ClientCommands`: console text for one client to run.
     mutating func stuffCommand(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let number = machine.globals.argument(0, as: EntityID.self).index
-        guard (1...Self.clientCount).contains(number) else { throw .programError("Parm 0 not a client") }
+        guard (1...maxClients).contains(number) else { throw .programError("Parm 0 not a client") }
         let text = try machine.strings.bytes(of: machine.globals.argument(1))
         clients[number - 1].message.write(ServerCommand.stuffText.rawValue)
         clients[number - 1].message.writeString(bytes: text)
@@ -113,7 +113,7 @@ extension ServerRuntime {
     /// PF_setspawnparms: copies a client's spawn parameters into `parm1`–`parm16`.
     mutating func setSpawnParameters(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let number = machine.globals.argument(0, as: EntityID.self).index
-        guard (1...Self.clientCount).contains(number) else { throw .programError("Entity is not a client") }
+        guard (1...maxClients).contains(number) else { throw .programError("Entity is not a client") }
         for (variable, value) in zip(globals.spawnParameters, clients[number - 1].spawnParameters) {
             machine.globals[variable] = value
         }

@@ -128,8 +128,8 @@ extension ServerRuntime {
         for index in 0..<entities.count {
             let entity = EntityID(index)
             guard !entities.isFree(entity) else { continue }
-            let isClient = index > 0 && index <= Self.clientCount
-            if index > Self.clientCount && entities[entity, fields.modelIndex] == 0 { continue }
+            let isClient = index > 0 && index <= maxClients
+            if index > maxClients && entities[entity, fields.modelIndex] == 0 { continue }
             var baseline = EntityBaseline()
             baseline.origin = entities[entity, fields.origin]
             baseline.angles = entities[entity, fields.angles]

@@ -35,7 +35,7 @@ public struct GameClient: Sendable {
     }
 
     let assets: GameAssets
-    public let source: MessageSource
+    public internal(set) var source: MessageSource
     var state = ClientState()
     var effects = EffectsSystem()
     var view = ViewCalculator()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows id Software's WinQuake server.h (client_t) and quakedef.h (usercmd_t).
 import QuakeFoundation
+import QuakeNetworking
 import QuakeVM
 
 /// The movement a client asked for in its latest `clc_move` (`usercmd_t`).
@@ -31,4 +32,10 @@ struct ClientSlot: Sendable {
     /// The reliable message being built for this client (`client->message`).
     var message = NetworkMessageWriter()
     var spawnParameters = [Float](repeating: 0, count: ServerGlobals.spawnParameterCount)
+    /// The connection the player uses (`netconnection`).
+    var connection: ConnectionID?
+    /// When a reliable message or keepalive last went to the player, in real time (`last_message`).
+    var lastMessageTime: Double = 0
+    /// Seconds into the level the player connected, for `status` and the player query.
+    var connectTime: Double = 0
 }

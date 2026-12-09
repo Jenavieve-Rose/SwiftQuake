@@ -58,7 +58,8 @@
 <text class="value" x="690" y="334">14/14</text>
 <text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking</text>
 <rect class="track" x="250" y="352" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="364">0/14</text>
+<path d="M250,352 H676.0 Q680.0,352 680.0,356 V364 Q680.0,368 676.0,368 H250 Z" style="fill:var(--s1)"/>
+<text class="value" x="690" y="364">14/14</text>
 <text class="label" x="238" y="394" text-anchor="end">Phase 10 · Mission packs and release</text>
 <rect class="track" x="250" y="382" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="394">0/12</text>

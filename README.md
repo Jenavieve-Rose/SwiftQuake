@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 8 closed](https://img.shields.io/badge/roadmap-Phase%208%20closed-2ea043)](#roadmap)
+[![Phase 9 closed](https://img.shields.io/badge/roadmap-Phase%209%20closed-2ea043)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -71,7 +71,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15 and Phase 8 has 15 of 15; Phases 9 and 10 have none ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15, Phase 8 has 14 of 14 and Phase 9 has 14 of 14; Phase 10 has none of its 12 ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -91,7 +91,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5,P6,P7,P8 done
+    class P0,P1,P2,P3,P4,P5,P6,P7,P8,P9 done
 ```
 
 | Phase | Its exit gate |
@@ -105,7 +105,7 @@ flowchart LR
 | 6 · Server and playable map | Both engines enter `e1m2` with 50 health, 25 shells and item bits 4097 ✅ |
 | 7 · Metal renderer | Swap renderers during live `e1m1` and capture a frame that replays in Xcode ✅ |
 | 8 · Player experience | From the launcher: new game, save, quit, relaunch, load and change map, in both renderers ✅ |
-| 9 · Networking | Mixed Swift and C peers sign on and survive a map change |
+| 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a level change ✅ |
 | 10 · Mission packs and release | Every acceptance row has evidence |
 
 ## Building
@@ -164,7 +164,7 @@ Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if y
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, and that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame:
+Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame, that the mixer and saves match, and that Swift and C peers join each other's games over UDP:
 
 ```bash
 Scripts/parity.sh
@@ -202,6 +202,12 @@ swift run --package-path Engine quaketool encounter --data "../Game Files/id1"
 swift run --package-path Engine quaketool route --data "../Game Files/id1" --route Engine/Tests/QuakeHostTests/Fixtures/e1m1-route.tsv --out /tmp/e1m1-route
 ```
 
+Run a game in real time with no window, driven by console commands on standard input. It prints the console and an `@state <sign-on> <level>` line at each sign-on stage, and it is what `Reference/verify_network.py` plays against the C engine:
+
+```bash
+swift run --package-path Engine quaketool netpeer --data "../Game Files/id1"
+```
+
 ## Playing
 
 Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts/verify.sh` builds. A small launcher opens first:
@@ -212,6 +218,8 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 * **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time.
 
 **Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console, and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept per game in `~/Library/Application Support/SwiftQuake`, so the retail folder is never written to. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
+
+**Multiplayer** works from the console, as it did in *WinQuake*, and with *WinQuake* itself. To host, type `maxplayers 4` (deathmatch turns on; add `coop 1` for co-op) and `map e1m1`; other players reach you on UDP port 26000, which `port` changes. To join, type `connect` and the host's address, such as `connect 192.168.1.20`. The port comes from `port`, not from the address, because Quake reads `:` as a separator. `status` lists the players, `say` chats, and `disconnect` leaves. The multiplayer menu still says *No Communications Available*.
 
 Music plays from `music/track02.wav` (or `.ogg`) onwards, in the mission pack's folder first. A missing track is silence.
 
@@ -339,7 +347,7 @@ Each host frame ends in a `RenderFrame`: an immutable `Sendable` snapshot of the
 
 Phase 6 brings the other half of the loopback. `GameServer` in `QuakeServer` loads a map, spawns its entities through QuakeC and runs `sv_phys.c`'s physics: players walk, climb 18-unit steps and slide along walls; monsters step and chase; grenades toss and bounce; doors, plats and trains push whatever rides them and undo the push when something blocks. Collision runs through `CollisionWorld`, which links every entity into an area tree and traces boxes through the map's three clipping hulls and through every other solid entity. It reads only server state, so the client can't change what the server sees. The physics returns `MoveContacts`, an option set of floor, wall and dead end, where C returned the codes 1, 2 and 4. An entity removed by its own touch, or by a trigger it touched, leaves the area tree safely in the middle of the walk.
 
-`GameSession` in `QuakeHost` runs a whole game: the command buffer, the client's move, the server frame, the client reading the server's messages and the view, in `_Host_Frame`'s exact order, with one random sequence lent from client to server as WinQuake shares `rand()`. `map`, `changelevel`, `restart`, `kill`, `god` and the rest are real console commands, so `+map e1m1` in the launch arguments starts a game as it does in *WinQuake*. `QuakeNetworking`'s `LoopbackChannel` carries the messages between them, reliable and unreliable, as WinQuake's loopback driver does; UDP follows in Phase 9. No client module imports the server.
+`GameSession` in `QuakeHost` runs a whole game: the command buffer, the client's move, the server frame, the client reading the server's messages and the view, in `_Host_Frame`'s exact order, with one random sequence lent from client to server as WinQuake shares `rand()`. `map`, `changelevel`, `restart`, `kill`, `god` and the rest are real console commands, so `+map e1m1` in the launch arguments starts a game as it does in *WinQuake*. `QuakeNetworking`'s `LoopbackChannel` carries the messages between them, reliable and unreliable, as WinQuake's loopback driver does. No client module imports the server.
 
 `Reference/verify_encounter.py` drives both engines through the same input. The C reference plays 120 frames of running and firing, then walks a 92-waypoint route through `e1m1`, pressing five buttons on the way, into the exit on frame 2,452. The Swift session reproduces every frame's position, health and ammunition exactly, presses the same five buttons in the same order, and arrives on `e1m2` with the same 50 health, 25 shells and item bits 4097.
 
@@ -357,6 +365,29 @@ Three frames can be in flight, each with its own upload buffer recycled when the
 
 Phase 8 makes it a game. The host routes keys as `Key_Event` does, to the game's bindings, the console's line editor, the chat line or the menus, and the menus are `menu.c`'s, drawn into the same 2D layer by both renderers. The mixer is `snd_dma.c` and `snd_mix.c`, byte for byte against C over 512 frames of a scripted scene. Saves are version 5 text files that the C engine loads, and they load C's saves in turn. The numbers are written and read the same way under any locale. The app around them is a SwiftUI launcher and an AppKit game view on a display link, with the pointer captured only while the game has the keys. When the window loses focus every held key is released, and after sleep the lost time is not counted as game time.
 
+### Networking
+
+Phase 9 makes SwiftQuake a NetQuake peer that plays with the original over UDP. The work is in
+`QuakeNetworking`, in layers:
+
+* **Packets.** `Datagram` and `ControlMessage` are `net_dgrm.c`'s packets as values: a big-endian
+  header word of flags and length, a sequence number, and protocol 3's connect, accept, reject and
+  server-info messages. The seven packet kinds match packets the C engine writes, byte for byte.
+* **Delivery.** `ReliableChannel` is the stop-and-wait protocol as a pure state machine. Reliable
+  messages of up to 8 KB go out in 1 KB fragments, each acknowledged and resent after a second.
+  Unreliable updates carry their own sequence so stale ones are dropped. Its tests run it over a
+  link that drops, duplicates and reorders packets, and across sequence-number wraparound.
+* **Sockets.** Network.framework has no unconnected UDP socket, so `UDPTransport` builds one: an
+  `NWListener` on the port, plus one `NWConnection` per peer bound to the same port. A
+  `SimulatedNetwork` stands in for it in deterministic tests.
+* **Game.** The server listens and admits players as `net_main.c` does. Each player gets a port of
+  its own, a full server refuses, and a player back after a crash replaces their old connection.
+  Level changes, keepalives, drops and shutdowns follow `sv_main.c` and `host.c`.
+
+`Reference/verify_network.py` builds *WinQuake* with id's own UDP driver and plays it against
+SwiftQuake in both directions, on the loopback and the LAN address. Each client signs on, chats,
+follows the server to `e1m2` and leaves.
+
 ### Apple Silicon specifics
 
 | Concern | Approach |
@@ -366,7 +397,7 @@ Phase 8 makes it a game. The host routes keys as `Key_Event` does, to the game's
 | Floating point | No x87 80-bit intermediates. The C reference is built with `-ffp-contract=off`, so fused multiply-add cannot hide differences |
 | Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture, and the Metal renderer's per-frame uploads are written in place by the CPU and read by the GPU without a copy |
 | Audio | The original 11,025 Hz mixer paints into a ring that an `AVAudioSourceNode` reads. `AVAudioEngine` resamples to the device, and the render callback never waits for the game |
-| Networking | Network.framework UDP on port 26000 |
+| Networking | Network.framework UDP on port 26000, IPv4, as `net_udp.c`. Datagram headers are converted to big-endian and payloads to little-endian explicitly, never by casting memory |
 
 <p align="center">
 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/KL_Intel_Pentium_P54C_200.jpg/960px-KL_Intel_Pentium_P54C_200.jpg" alt="Intel Pentium P54C 200 MHz processor" height="260">
@@ -393,6 +424,7 @@ timeline
     2021 : The Quake rerelease
     2024 : Swift 6 introduces data-race safety
     2026 : SwiftQuake, Phases 0 to 8 closed: the game is playable
+         : Phase 9: Swift and C peers play together over UDP
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -426,7 +458,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 25,700" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake so far about 27,600" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 

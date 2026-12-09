@@ -26,7 +26,7 @@ extension ServerRuntime {
         case .broadcast: datagram.writeBytes(bytes)
         case .one:
             let number = machine.globals[globals.messageEntity].index
-            guard (1...Self.clientCount).contains(number) else { throw .programError("WriteDest: not a client") }
+            guard (1...maxClients).contains(number) else { throw .programError("WriteDest: not a client") }
             clients[number - 1].message.writeBytes(bytes)
         case .all: reliableDatagram.writeBytes(bytes)
         case .initial: levelBuiltins.signon.writeBytes(bytes)

@@ -51,10 +51,10 @@ extension ServerRuntime {
     private mutating func newCheckClient(after previous: Int, machine: VirtualMachine)
         throws(VirtualMachineError.Fault) -> Int
     {
-        let check = min(max(previous, 1), Self.clientCount)
-        var index = check == Self.clientCount ? 1 : check + 1
+        let check = min(max(previous, 1), maxClients)
+        var index = check == maxClients ? 1 : check + 1
         while true {
-            if index == Self.clientCount + 1 { index = 1 }
+            if index == maxClients + 1 { index = 1 }
             let entity = EntityID(index)
             if index == check { break }
             if machine.entities.isFree(entity) || machine.entities[entity, fields.health] <= 0

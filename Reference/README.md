@@ -6,12 +6,13 @@ arm64 executable, with small capture hooks.
 
 | File | Purpose |
 | --- | --- |
-| `build.py` | Exports `Quake/WinQuake` at the pinned Git revision `bf4ac42`, applies `patches/`, and compiles with `-ffp-contract=off` into `Reference/build/quake-reference` (links only `libSystem`) |
+| `build.py` | Exports `Quake/WinQuake` at the pinned Git revision `bf4ac42`, applies `patches/`, and compiles with `-ffp-contract=off` into `Reference/build/quake-reference` (links only `libSystem`); with `network=True`, `quake-netpeer` swaps `net_none.c` for id's UDP drivers (`net_bsd.c`, `net_dgrm.c`, `net_udp.c`) |
 | `reproduce.py` | Builds, runs the `host` and `room` capture modes in a private directory, and checks the nine pinned fixtures byte for byte |
 | `capture.c`, `asset_probe.c`, `reference.h` | Capture modes, the injected clock and the seeded random generator |
-| `patches/` | arm64 fixes (pointer-width offsets, a restored prototype) and capture hooks |
+| `patches/` | arm64 fixes (pointer-width offsets, a restored prototype), capture hooks, and `udp-macos.patch` (BSD socket address layout for `net_udp.c` and `net_dgrm.c`) |
 | `Fixtures/` | Pinned outputs whose Swift consumers arrive later: `room.idx`/`.pal`, `ramp.idx`/`.pal` (Phase 5) and `room.traces.tsv` (Phase 6) |
 | `verify_spawn.py`, `verify_replay.py`, `verify_software.py`, `verify_encounter.py` | Run a capture mode in C and the matching `quaketool` command, and compare: level spawns (Phase 3), demo playback (Phase 4), software-rendered images (Phase 5), and local play on `e1m1` (Phase 6) |
+| `verify_network.py` | Runs `quake-netpeer` and `quaketool netpeer` in real time against each other over UDP, Swift client to C server and C client to Swift server, on the loopback and the LAN address: both sign on, chat, survive `changelevel e1m2` and leave (Phase 9) |
 
 The other three pinned fixtures live in the test targets that use them: `room.bsp`
 (`QuakeAssetsTests`), `commands.txt` (`QuakeCommandsTests`) and `host-time.tsv` (`QuakeHostTests`).

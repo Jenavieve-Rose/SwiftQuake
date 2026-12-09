@@ -5,6 +5,7 @@ import QuakeAssets
 import QuakeClient
 import QuakeCommands
 import QuakeFoundation
+import QuakeNetworking
 import QuakeServer
 import QuakeVM
 
@@ -19,7 +20,11 @@ public struct GameSession: Sendable {
     private var consoleOutputShown = 0
 
     /// Loads `progs.dat` and registers the game's commands and variables on the console.
-    public init(assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter()) throws {
+    /// `transport` opens UDP sockets for network play; pass `nil` to play only locally (`-nolan`).
+    public init(
+        assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter(),
+        transport: (any DatagramNetwork)? = UDPTransport()
+    ) throws {
         let file = try assets.files.file("progs.dat")
         let program = try QuakeProgram(data: file.contents, file: file.path)
         var interpreter = interpreter
@@ -28,7 +33,7 @@ public struct GameSession: Sendable {
         let isRegistered = (try? assets.files.file("gfx/pop.lmp")) != nil
         interpreter.setVariable(named: "registered", to: isRegistered ? "1" : "0")
         host = GameHost(interpreter: interpreter)
-        game = LocalGame(assets: assets, program: program)
+        game = LocalGame(assets: assets, program: program, transport: transport)
     }
 
     public var client: GameClient { game.client }
@@ -77,11 +82,20 @@ public struct GameSession: Sendable {
     /// to the console the player sees.
     @discardableResult
     public mutating func advance(by delta: Float) -> HostFrame? {
+        host.role = game.hostRole
         let frame = host.advance(by: delta, running: &game)
         let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
         consoleOutputShown = game.consoleOutput.count
         if !printed.isEmpty { game.client.appendPrinted(printed) }
         return frame
+    }
+
+    /// `Host_Shutdown`'s network part: the server (if any) tells its players it is going, the
+    /// client tells its server it is leaving, and every socket closes. Call it before quitting.
+    public mutating func shutDown() {
+        game.disconnect()
+        game.network.closeAll()
+        game.multiplayer.isListening = false
     }
 
     /// The latest level frame with the console line, chat line and menu added; `nil` before a level is shown.

@@ -86,6 +86,8 @@ targets:
       - package: SwiftQuakeEngine
         product: QuakeServer
       - package: SwiftQuakeEngine
+        product: QuakeSoftwareRenderer
+      - package: SwiftQuakeEngine
         product: QuakeAssets
 schemes:
   SwiftQuake:

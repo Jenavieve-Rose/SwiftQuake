@@ -12,7 +12,11 @@ struct RetailServer {
     let assets: GameAssets
     let program: QuakeProgram
     var server: GameServer
-    var channel = LoopbackChannel.connect()
+    var network: ServerNetwork = {
+        var network = ServerNetwork()
+        network.loopback = LoopbackChannel.connect()
+        return network
+    }()
     /// Reliable and unreliable messages the client end has received, oldest first.
     var received: [ChannelMessage] = []
 
@@ -31,10 +35,10 @@ struct RetailServer {
             var message = NetworkMessageWriter()
             message.write(ClientCommand.stringCommand.rawValue)
             message.writeString(bytes: Array(command.utf8))
-            try channel.sendReliable(message.bytes, from: .client)
+            try network.loopback?.sendReliable(message.bytes, from: .client)
         }
-        try server.runFrame(frameTime: Double(Float(1.0 / 60)), channel: &channel, runsWorld: runsWorld)
-        while let message = channel.receive(at: .client) { received.append(message) }
+        try server.runFrame(frameTime: Double(Float(1.0 / 60)), network: &network, runsWorld: runsWorld)
+        while let message = network.loopback?.receive(at: .client) { received.append(message) }
     }
 
     /// The sign-on exchange a WinQuake client makes, one stage per frame.

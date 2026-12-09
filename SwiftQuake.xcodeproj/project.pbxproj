@@ -14,7 +14,7 @@
 		1972E9523E207DD496737D4D /* MusicPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */; };
 		1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */; };
 		22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */ = {isa = PBXBuildFile; productRef = AD0DE69C84E3EBD1B70221E4 /* QuakeServer */; };
-		268C407A423C57ACF54CF3AA /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */; };
+		268C407A423C57ACF54CF3AA /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = A1AE43EA0360FE40E55D6512 /* QuakeSoftwareRenderer */; };
 		3B76628016A5F9618344D5BB /* LaunchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9BC6A7F5CFF87F9AC9BACF /* LaunchSettings.swift */; };
 		3D9CC84DC2B7DAE966AA2980 /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 11C148FE3D3257E75B06744C /* QuakeSoftwareRenderer */; };
 		4E917327E363C74AEC554780 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9316D93428F45C640DC85F43 /* QuakeHost */; };
@@ -27,6 +27,7 @@
 		82C48F3029B3F1D0195A2952 /* LaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFC545AEDECACB92B4FCA58 /* LaunchView.swift */; };
 		88A0BD48AB31FA48E342F476 /* QuakeClient in Frameworks */ = {isa = PBXBuildFile; productRef = C2BC4FA1054EB24D97DA9944 /* QuakeClient */; };
 		8C6F82FA536C607A1766B154 /* QuakeMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 67103A452A6110617FCD28A7 /* QuakeMetalRenderer */; };
+		922B94EB02B6B3F039CA1594 /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */; };
 		9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C68667366DFB9CCFC9133D /* MusicPlayer.swift */; };
 		A0F3B7707F07E98B17C5FC77 /* QuakeFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F4896150B45A533E137DE5D6 /* QuakeFoundation */; };
 		A42234CE4F3EBAE2091DFF25 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 084436BA9A0A0852B08890D6 /* QuakeHost */; };
@@ -96,7 +97,8 @@
 				08C99E9CF7A74902A89C4D1E /* QuakeMetalRenderer in Frameworks */,
 				88A0BD48AB31FA48E342F476 /* QuakeClient in Frameworks */,
 				22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */,
-				268C407A423C57ACF54CF3AA /* QuakeAssets in Frameworks */,
+				268C407A423C57ACF54CF3AA /* QuakeSoftwareRenderer in Frameworks */,
+				922B94EB02B6B3F039CA1594 /* QuakeAssets in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -209,6 +211,7 @@
 				5935F3E32B7D94BD269A485C /* QuakeMetalRenderer */,
 				C2BC4FA1054EB24D97DA9944 /* QuakeClient */,
 				AD0DE69C84E3EBD1B70221E4 /* QuakeServer */,
+				A1AE43EA0360FE40E55D6512 /* QuakeSoftwareRenderer */,
 				B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */,
 			);
 			productName = SwiftQuakeTests;
@@ -602,6 +605,10 @@
 		A030C542342BFA7A81FCBAED /* QuakeTestSupport */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = QuakeTestSupport;
+		};
+		A1AE43EA0360FE40E55D6512 /* QuakeSoftwareRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuakeSoftwareRenderer;
 		};
 		AD0DE69C84E3EBD1B70221E4 /* QuakeServer */ = {
 			isa = XCSwiftPackageProductDependency;

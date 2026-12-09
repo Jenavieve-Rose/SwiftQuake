@@ -11,8 +11,10 @@ import QuakeVM
 /// Methods that may run QuakeC take the machine as an `inout` parameter and pass the runtime back
 /// to it, so touch and think functions can call builtins in turn.
 struct ServerRuntime: LevelBuiltinHost, Sendable {
-    /// `svs.maxclients`. SwiftQuake's local game has one player.
-    static let clientCount = 1
+    /// `MAX_SCOREBOARD`: the most players a server can take.
+    static let maximumClientLimit = 16
+    /// `svs.maxclients`: the player slots, and the edicts after the world reserved for them.
+    let maxClients: Int
 
     var levelBuiltins: LevelBuiltins
     var world: CollisionWorld
@@ -37,7 +39,7 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     /// `sv.loadgame`: the edicts came from a save, so the player spawns as saved.
     var isLoadedGame = false
 
-    var clients = [ClientSlot](repeating: ClientSlot(), count: Self.clientCount)
+    var clients: [ClientSlot]
     /// `sv.datagram`: unreliable messages for every client this frame.
     var datagram = NetworkMessageWriter()
     /// `sv.reliable_datagram`: reliable messages for every client.
@@ -60,9 +62,11 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var recordsPlayerTouches = false
     var playerTouches: [EntityID] = []
 
-    init(levelBuiltins: LevelBuiltins, map: BSPMap, levelName: String, program: QuakeProgram)
+    init(levelBuiltins: LevelBuiltins, map: BSPMap, levelName: String, program: QuakeProgram, maxClients: Int)
         throws(VirtualMachineError.Fault)
     {
+        self.maxClients = maxClients
+        clients = Array(repeating: ClientSlot(), count: maxClients)
         self.levelBuiltins = levelBuiltins
         fields = try ServerFields(program)
         globals = try ServerGlobals(program)

@@ -24,6 +24,8 @@ pr_cmds pr_edict pr_exec r_aclip r_alias r_bsp r_draw r_edge r_efrag r_light r_m
 r_misc r_part r_sky r_sprite r_surf r_vars sbar screen sv_main sv_move sv_phys sv_user
 view wad world zone cd_null in_null snd_dma snd_mix snd_mem sys_null vid_null""".split()
 HARNESS_SOURCES = ['capture.c', 'asset_probe.c', 'snd_capture.c']
+# The network peer (T9.5) swaps the null driver for net_bsd.c's loopback, datagram and UDP drivers.
+NETWORK_SOURCES = [name for name in ENGINE_SOURCES if name != 'net_none'] + ['net_bsd', 'net_dgrm', 'net_udp']
 
 
 def export_source(work):
@@ -38,13 +40,14 @@ def export_source(work):
     return source
 
 
-def build(destination):
+def build(destination, network=False):
+    """Builds `quake-reference`, or with `network` the UDP-capable `quake-netpeer`."""
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as work:
         work = Path(work)
         source = export_source(work)
         compiler = subprocess.check_output(['xcrun', '--find', 'clang'], text=True).strip()
-        files = [source / (name + '.c') for name in ENGINE_SOURCES]
+        files = [source / (name + '.c') for name in (NETWORK_SOURCES if network else ENGINE_SOURCES)]
         files += [HERE / name for name in HARNESS_SOURCES]
 
         def compile_file(file):
@@ -58,10 +61,10 @@ def build(destination):
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             objects = list(pool.map(compile_file, files))
-        binary = work / 'quake-reference'
+        binary = work / ('quake-netpeer' if network else 'quake-reference')
         subprocess.run([compiler, *FLAGS, *objects, '-o', binary], check=True)
         binary.replace(destination / binary.name)
-    return destination / 'quake-reference'
+    return destination / binary.name
 
 
 if __name__ == '__main__':

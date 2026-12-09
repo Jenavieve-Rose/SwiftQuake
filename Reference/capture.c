@@ -3,6 +3,9 @@
 #include "quakedef.h"
 #include "r_local.h"
 #include "d_local.h"
+#include <fcntl.h>
+#include <sys/time.h>
+#include <unistd.h>
 
 qboolean isDedicated = false;
 extern qboolean Host_FilterTime(float delta);
@@ -18,7 +21,10 @@ int Ref_Rand(void) {
     ++random_calls;
     return (random_state >> 16) & 32767;
 }
-double Ref_Time(void) { return wall_clock; }
+static double real_clock_start;
+static double seconds_now(void);
+// The injected clock; a network peer runs on real time, since net_main.c waits on it in loops.
+double Ref_Time(void) { return real_clock_start ? seconds_now() - real_clock_start : wall_clock; }
 void Ref_SetPalette(const byte *palette) { memcpy(active_palette, palette, sizeof(active_palette)); }
 
 static FILE *output(const char *name) {
@@ -584,13 +590,53 @@ static void mix(void) {
     blob("mix.raw", Ref_SoundBuffer(), (size_t)paintedtime * 4);
 }
 
+// T9.5: a network peer in real time. Console commands arrive on stdin, one a line; the console and
+// a `@state <signon> <level>` line at every sign-on or level change go to stdout. EOF shuts down.
+static double seconds_now(void) {
+    struct timeval now;
+    gettimeofday(&now, NULL);
+    return now.tv_sec + now.tv_usec / 1e6;
+}
+static void netpeer(void) {
+    char line[1024], level[64] = "", shown[64] = "?";
+    int length = 0, signon = -1;
+    double last = 0;
+    real_clock_start = seconds_now();
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
+    for (;;) {
+        char c;
+        ssize_t got;
+        while ((got = read(0, &c, 1)) == 1) {
+            if (c != '\n') { if (length < (int)sizeof(line) - 2) line[length++] = c; continue; }
+            line[length++] = '\n';
+            line[length] = 0;
+            Cbuf_AddText(line);
+            length = 0;
+        }
+        // End of input is `Host_Shutdown`: the server and the connection close, then the process ends.
+        if (got == 0) { Host_Shutdown(); exit(0); }
+        wall_clock = Ref_Time();
+        Host_Frame(wall_clock - last);
+        last = wall_clock;
+        snprintf(level, sizeof(level), "%s", cls.state == ca_connected && cls.signon > 0 && cl.worldmodel ? cl.worldmodel->name : "-");
+        if (cls.signon != signon || strcmp(level, shown)) {
+            signon = cls.signon;
+            strcpy(shown, level);
+            printf("@state %d %s\n", signon, shown);
+        }
+        fflush(stdout);
+        usleep(2000);
+    }
+}
+
 int main(int argc, char **argv) {
     quakeparms_t parms = {0};
     const char *mode = getenv("QUAKE_REFERENCE_MODE");
     parms.memsize = 32 * 1024 * 1024;
     // The original VM represents static and hunk strings as 32-bit relative offsets.
     static union { long double alignment; byte bytes[32*1024*1024]; } spawn_heap;
-    parms.membase = mode && (!strcmp(mode,"spawn") || !strcmp(mode,"encounter")) ? spawn_heap.bytes : calloc(1, parms.memsize);
+    parms.membase = mode && (!strcmp(mode,"spawn") || !strcmp(mode,"encounter") || !strcmp(mode,"netpeer")) ? spawn_heap.bytes : calloc(1, parms.memsize);
     if (!parms.membase) Sys_Error("Reference heap unavailable");
     parms.basedir = ".";
     COM_InitArgv(argc, argv);
@@ -602,6 +648,7 @@ int main(int argc, char **argv) {
     else if (mode && !strcmp(mode, "host")) host_fixtures();
     else if (mode && !strcmp(mode, "assets")) Ref_InspectAssets();
     else if (mode && !strcmp(mode, "mix")) mix();
+    else if (mode && !strcmp(mode, "netpeer")) netpeer();
     else if (mode && !strcmp(mode,"spawn")) {
         spawn_trace=output("spawn.txt");
         if (getenv("QUAKE_SPAWN_FIELDS")) spawn_calls=tmpfile();

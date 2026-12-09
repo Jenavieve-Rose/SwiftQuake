@@ -171,6 +171,7 @@ public struct GameHost: Sendable {
             buttons: buttons, variables: interpreter.variables, frameDuration: clock.frameDuration)
         controls.keyDestination = screen.destination
         controls.pointerMotion = pointerMotion
+        controls.realTime = clock.realTime
         runner.perform(stage, controls: &controls)
         buttons = controls.buttons
         if controls.variables != interpreter.variables { takeAssignments(from: controls.variables) }

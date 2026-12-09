@@ -70,7 +70,7 @@ final class GameWindowCoordinator {
         observe(center, NSWindow.didResignKeyNotification) { $0.focusChanged(isKey: false) }
         observe(center, NSWindow.didBecomeKeyNotification) { $0.focusChanged(isKey: true) }
         observe(center, NSApplication.willTerminateNotification) { coordinator, _ in
-            coordinator.controller?.saveConfiguration()
+            coordinator.controller?.shutDown()
         }
         observe(center, NSWindow.willCloseNotification) { $0.windowWillClose() }
         observe(workspace, NSWorkspace.willSleepNotification) { coordinator, _ in coordinator.controller?.loseFocus() }
@@ -121,7 +121,7 @@ final class GameWindowCoordinator {
     }
 
     private func windowWillClose() {
-        controller?.saveConfiguration()
+        controller?.shutDown()
         view?.stop()
     }
 

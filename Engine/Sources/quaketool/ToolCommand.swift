@@ -28,6 +28,9 @@ enum ToolCommand {
     /// `save --data <id1> --load <file.sav> --output <file.sav>`: loads a save and saves it again at once,
     /// for `Reference/verify_save.py`.
     case save(data: URL, input: URL, output: URL)
+    /// `netpeer --data <id1>`: a game in real time driven over standard input, for
+    /// `Reference/verify_network.py`.
+    case netpeer(data: URL)
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
@@ -38,6 +41,7 @@ enum ToolCommand {
                quaketool route --data <id1 folder> --route <route table> --out <folder>
                quaketool mix --data <id1 folder> --script <scene> --output <file>
                quaketool save --data <id1 folder> --load <file.sav> --output <file.sav>
+               quaketool netpeer --data <id1 folder>
 
         """
 
@@ -96,6 +100,8 @@ enum ToolCommand {
                 throw UsageError(description: "--load and --output are required")
             }
             return .save(data: directory, input: URL(filePath: input), output: URL(filePath: output))
+        case "netpeer":
+            return .netpeer(data: directory)
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -133,6 +139,8 @@ enum ToolCommand {
         case .save(let data, let input, let output):
             return Array(
                 try ScriptedSave.resave(assets: GameAssets(directory: data), input: input, output: output).utf8)
+        case .netpeer(let data):
+            try NetworkPeer.run(assets: GameAssets(directory: data))
         }
     }
 

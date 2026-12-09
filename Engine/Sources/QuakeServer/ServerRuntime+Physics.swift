@@ -36,7 +36,7 @@ extension ServerRuntime {
     private mutating func runPhysics(of entity: EntityID, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
-        if entity.index > 0 && entity.index <= Self.clientCount {
+        if entity.index > 0 && entity.index <= maxClients {
             return try runClientPhysics(entity, machine: &machine)
         }
         switch machine.entities.moveType(entity, fields) {
