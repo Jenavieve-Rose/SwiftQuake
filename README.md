@@ -110,115 +110,66 @@ flowchart LR
 
 ## Building
 
-### Requirements
+### You need
 
-| Tool | Version | Used for |
-| --- | --- | --- |
-| A Mac with Apple Silicon | M1 or newer | arm64 is the only architecture |
-| macOS | 26 or later | Metal 4 and the newest Swift Testing features |
-| Xcode | 26 or later (Swift 6.4+ toolchain) | Building the app and the package |
-| [XcodeGen](https://github.com/yonaskolb/XcodeGen) | 2.4x | `project.yml` → `SwiftQuake.xcodeproj` (`brew install xcodegen`) |
-| `swift format` | ships with the toolchain | Lint |
-| Python 3 | any recent | The C reference harness only |
-| Your copy of *Quake* | registered 1.06 `PAK0`/`PAK1` | Retail-data and parity tests, and playing |
+- An Apple Silicon Mac (M1 or newer) on **macOS 26** or later
+- **Xcode 26** or later (Swift 6.4+)
+- Your own copy of *Quake*: the registered 1.06 `PAK0.PAK` and `PAK1.PAK`
+- Only to change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+- Only for the C parity harness: Python 3 and id's source in `../Quake/WinQuake`
 
-### Get the game data in place
+### Build and run
 
-The tests look for your data in this order:
+```bash
+git clone https://github.com/Jenavieve-Rose/SwiftQuake.git
+```
 
-1. **`SWIFTQUAKE_DATA`** set to your `id1` folder, or
-2. a **`Game Files/id1`** folder beside the checkout:
+```bash
+cd SwiftQuake && open SwiftQuake.xcodeproj
+```
+
+Press **⌘R**. The launcher asks for the folder that contains `id1`. The Xcode project is committed, so XcodeGen is not needed to build.
+
+From the command line instead:
+
+```bash
+xcodebuild -project SwiftQuake.xcodeproj -scheme SwiftQuake -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+```
+
+```bash
+open build/Build/Products/Release/SwiftQuake.app
+```
+
+### Test
+
+Put the game data where the tests find it: set `SWIFTQUAKE_DATA` to your `id1` folder, or place it in `Game Files/id1` beside the checkout. Without it, retail-data tests are skipped, never silently passed.
 
 ```text
 Quake_Mac/
-├── Game Files/id1/      PAK0.PAK, PAK1.PAK (your copy, never committed)
-├── Quake/WinQuake/      id Software's GPL source (needed only for the parity harness)
+├── Game Files/id1/      PAK0.PAK, PAK1.PAK (never committed)
+├── Quake/WinQuake/      id's GPL source (parity harness only)
 └── SwiftQuake/          this repository
 ```
 
-The packs are checked against the registered 1.06 release by SHA-256, so test counts stay exact. Without the data, retail tests **skip**; they never pass silently.
-
-### Commands
-
-Run every step of the phase gate (lint, project freshness, Debug and Release builds, every package test and the app tests):
+Run the full gate (lint, project check, Debug and Release builds, all tests):
 
 ```bash
 Scripts/verify.sh
 ```
 
-Run only the engine package tests (the live-switch test records a GPU capture, which Metal allows outside Xcode only with `MTL_CAPTURE_ENABLED=1`; `verify.sh` sets it):
+Or only the engine package tests:
 
 ```bash
 MTL_CAPTURE_ENABLED=1 swift test --package-path Engine
 ```
 
-Run the app and engine tests through Xcode:
-
-```bash
-xcodebuild -project SwiftQuake.xcodeproj -scheme SwiftQuake -destination 'platform=macOS,arch=arm64' test
-```
-
-Regenerate the Xcode project after editing `project.yml` (`verify.sh` fails if you forget):
+After editing `project.yml`, regenerate and commit the project (`verify.sh` fails if it is stale):
 
 ```bash
 xcodegen generate
 ```
 
-Build the scalar C reference and check that it reproduces every pinned fixture, that `quaketool`'s level spawn traces match it byte for byte, that the three retail demos replay identically in both engines, at normal pace and in `timedemo`, that the software renderer draws the same palette indices as *WinQuake* at every checkpoint frame and stage, that local play on `e1m1` follows the same path, presses the same buttons and leaves for `e1m2` on the same frame, that every level of *Quake* and both mission packs reaches the same secrets, runes, exits and intermissions, that the mixer and saves match, and that Swift and C peers join each other's games over UDP:
-
-```bash
-Scripts/parity.sh
-```
-
-Inspect the retail program, or spawn a map and print the trace the C reference also writes (`--fields` adds every global and field):
-
-```bash
-swift run --package-path Engine quaketool program --data "../Game Files/id1"
-```
-
-```bash
-swift run --package-path Engine quaketool spawn --data "../Game Files/id1" --map start
-```
-
-Play a retail demo headlessly to its disconnect, writing its message trace and the full client state at chosen frames (add `--timedemo` for one record per frame):
-
-```bash
-swift run --package-path Engine quaketool replay --data "../Game Files/id1" --demo demo1 --frames 32,128,256 --out /tmp/demo1
-```
-
-Play a demo through the software renderer and write, at each chosen frame, the 3D view after every raster stage (world, models, weapon, particles), its depth buffer, and the finished 320 × 200 screen with status bar and console, in the C reference's `.idx`, `.z16` and `.pal` formats:
-
-```bash
-swift run --package-path Engine quaketool render --data "../Game Files/id1" --demo demo1 --frames 32,128,256 --out /tmp/demo1-render
-```
-
-Start a local game on `e1m1` and play it headlessly: 120 frames running and firing as a table, or a waypoint route walked to the exit, writing every frame's position, health, shells and items and every button touched:
-
-```bash
-swift run --package-path Engine quaketool encounter --data "../Game Files/id1"
-```
-
-```bash
-swift run --package-path Engine quaketool route --data "../Game Files/id1" --route Engine/Tests/QuakeHostTests/Fixtures/e1m1-route.tsv --out /tmp/e1m1-route
-```
-
-Run a game in real time with no window, driven by console commands on standard input. It prints the console and an `@state <sign-on> <level>` line at each sign-on stage, and it is what `Reference/verify_network.py` plays against the C engine:
-
-```bash
-swift run --package-path Engine quaketool netpeer --data "../Game Files/id1"
-```
-
-Walk a level's checkpoints headlessly: every secret, every rune, then the exit and through the intermission, printing the table `Reference/verify_campaign.py` compares with the C engine (add `--game hipnotic` or `--game rogue` for the mission packs):
-
-```bash
-swift run --package-path Engine quaketool campaign --data "../Game Files/id1" --map e1m1
-```
-
-Time every frame of the retail demos as a timedemo in both renderers at several sizes, and print p50, p95, p99 and the worst frame:
-
-```bash
-swift run -c release --package-path Engine quaketool benchmark --data "../Game Files/id1" --demo demo1,demo2,demo3 --repeats 3
-```
+The C parity harness (`Scripts/parity.sh`) and the headless `quaketool` commands are documented in [Docs/TOOLS.md](Docs/TOOLS.md).
 
 ## Playing
 
@@ -226,7 +177,7 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 
 * **Game data.** Choose the folder that contains `id1`. It is only ever read, and it is remembered.
 * **Game.** *Quake*, or a mission pack, *Scourge of Armagon* (`hipnotic`) or *Dissolution of Eternity* (`rogue`), when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*, and the engine switches on that pack's status bar, weapons and rules. Without a data folder the launcher says so and asks you to choose one.
-* **Renderer.** **Software** draws the original 320 × 200 picture and scales it by whole numbers with square pixels, so every pixel is the same size. The window resizes in whole steps. **Metal** draws on the GPU at the window's full resolution.
+* **Renderer.** **Software** draws *WinQuake*'s picture at the video mode's size (320 × 200 up to 1280 × 1024, chosen in **Options → Video Options** as in *WinQuake*) and shows it stretched to 4:3, as on a CRT; `vid_integerscale 1` scales by whole numbers instead. **Metal** draws on the GPU at the window's resolution or a lower one, can fill the window (`vid_fill`), and offers *Classic*, *translucent* and *Modern* status bars (`scr_hudstyle`).
 * **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time.
 
 **Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console, and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept per game in `~/Library/Application Support/SwiftQuake`, so the retail folder is never written to. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
@@ -521,7 +472,7 @@ SwiftQuake/
 ├── Reference/               the scalar C reference build, capture harness and pinned fixtures
 ├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
 ├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
-└── Docs/                    design-doc snapshot, per-phase audit records, release record, README images
+└── Docs/                    design-doc snapshot, tool reference, per-phase audit records, release record, README images
 ```
 
 Engineering standards (from the [design document](Docs/DesignDoc.html)): Swift 6 mode everywhere; `ExistentialAny`, `MemberImportVisibility`, `InferIsolatedConformances` and `NonisolatedNonsendingByDefault` enabled; warnings are errors; `swift format lint --strict` is clean; no force unwraps, `try!` or `fatalError` outside tests; files stay under about 300 lines and functions under about 40; every file carries an SPDX header.
