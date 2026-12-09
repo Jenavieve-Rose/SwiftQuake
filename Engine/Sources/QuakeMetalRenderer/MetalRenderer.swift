@@ -45,19 +45,25 @@ public enum FrameOutcome: Sendable, Equatable {
 /// WinQuake's renderer on the GPU: draws the same `RenderFrame` the software renderer draws, in palette
 /// indices, and shows it through the frame's palette.
 ///
-/// Up to `FrameSlots.count` frames are in flight. The CPU never waits for the GPU in a normal frame: a frame
-/// that finds every slot busy is skipped. Only the read-back helpers wait, and they say so.
+/// Frames go to the GPU through the Metal 4 command API (`GPUCommands`). Up to `FrameSlots.count` frames are in
+/// flight. The CPU never waits for the GPU in a normal frame: a frame that finds every slot busy is skipped.
+/// Only the read-back helpers wait, and they say so.
 @MainActor
 public final class MetalRenderer {
     public let device: any MTLDevice
-    public let queue: any MTLCommandQueue
+    let commands: GPUCommands
     public var settings = RendererSettings()
     public var resolution = RenderResolution.classic
     public var display = DisplayOptions()
 
     let pipelines: RenderPipelines
-    let slots = FrameSlots()
     let arenas: [UploadArena]
+    /// The colormap, the ripple tables and the upload arenas: resident for the renderer's whole life.
+    let residency: ResidencyGroup
+    /// Bindings for the vertex and fragment stages. Metal 4 snapshots a table at each draw, so one table per
+    /// stage serves every pass.
+    let vertexArguments: any MTL4ArgumentTable
+    let fragmentArguments: any MTL4ArgumentTable
     let colormap: any MTLBuffer
     let surfaceRipple: any MTLBuffer
     let screenRipple: any MTLBuffer
@@ -69,24 +75,23 @@ public final class MetalRenderer {
     public private(set) var canvas = ScreenGeometry.classic
     /// The view rectangle of the last frame, in 2D layer pixels.
     public private(set) var viewRect = PixelRect(x: 0, y: 0, width: 0, height: 0)
-    /// The last committed frame's command buffer, for tools that need to wait on it.
-    var lastCommandBuffer: (any MTLCommandBuffer)?
-
     public init(assets: GameAssets, device: (any MTLDevice)? = nil) throws(MetalRendererError) {
         guard let device = device ?? MTLCreateSystemDefaultDevice() else { throw .unavailable("a GPU") }
-        guard let queue = device.makeCommandQueue() else { throw .unavailable("a command queue") }
-        queue.label = "SwiftQuake frames"
         self.device = device
-        self.queue = queue
+        commands = try GPUCommands(device: device)
         pipelines = try RenderPipelines(device: device)
+        residency = try ResidencyGroup(device: device, label: "Renderer")
         var arenas: [UploadArena] = []
-        for _ in 0..<FrameSlots.count { arenas.append(try UploadArena(device: device)) }
+        for _ in 0..<FrameSlots.count { arenas.append(try UploadArena(device: device, residency: residency)) }
         self.arenas = arenas
         colormap = try device.makeSharedBuffer(assets.colormap.table, label: "Colormap")
         let tables = TurbulenceTables()
         surfaceRipple = try device.makeSharedBuffer(tables.surface, label: "Surface ripple")
         screenRipple = try device.makeSharedBuffer(
             tables.screen.map { Int32(truncatingIfNeeded: $0) }, label: "Screen ripple")
+        residency.add([colormap, surfaceRipple, screenRipple])
+        vertexArguments = try device.makeArgumentTable(buffers: 2, textures: 0, label: "Vertex arguments")
+        fragmentArguments = try device.makeArgumentTable(buffers: 12, textures: 2, label: "Fragment arguments")
         do {
             overlay = ScreenOverlay(pictures: try PictureLibrary(assets: assets))
         } catch {
@@ -97,32 +102,38 @@ public final class MetalRenderer {
     /// Bytes the current level holds on the GPU.
     public var levelByteCount: Int { level?.byteCount ?? 0 }
 
+    /// The Metal 4 queue every frame is committed to.
+    public var queue: any MTL4CommandQueue { commands.queue }
+
     /// Frames the GPU has not finished yet.
     public var framesInFlight: Int { slots.inFlightCount }
+
+    var slots: FrameSlots { commands.slots }
 
     /// Draws `frame` and shows it on `target`.
     @discardableResult
     public func render(_ frame: RenderFrame, to target: any PresentationTarget) throws(MetalRendererError)
         -> FrameOutcome
     {
-        guard let slot = slots.acquire() else { return .skippedBusy }
-        guard let commandBuffer = queue.makeCommandBuffer() else {
-            slots.release(slot)
-            throw .unavailable("a command buffer")
+        guard let frameCommands = try commands.beginFrame(label: "Frame \(frame.number)") else { return .skippedBusy }
+        defer { commit(frameCommands, to: target) }
+        return try encode(frame, slot: frameCommands.slot, target: target, commandBuffer: frameCommands.buffer)
+    }
+
+    /// Commits a frame with everything it reads resident and alive, presenting the target's drawable if it
+    /// gave one. Runs even when encoding failed, so the slot always comes back.
+    func commit(_ frame: FrameCommands, to target: any PresentationTarget) {
+        var sets = [residency.prepared, target.residencySet]
+        var holding: [AnyObject] = []
+        if let targets {
+            sets.append(targets.residency.prepared)
+            holding += targets.resources
         }
-        commandBuffer.label = "Frame \(frame.number)"
-        let slotsToRelease = slots
-        commandBuffer.addCompletedHandler { _ in slotsToRelease.release(slot) }
-        let outcome: FrameOutcome
-        do {
-            outcome = try encode(frame, slot: slot, target: target, commandBuffer: commandBuffer)
-        } catch {
-            commandBuffer.commit()
-            throw error
+        if let level {
+            sets.append(level.residency.prepared)
+            holding.append(level)
         }
-        commandBuffer.commit()
-        lastCommandBuffer = commandBuffer
-        return outcome
+        commands.commit(frame, residency: sets, holding: holding, drawable: target.takeDrawable())
     }
 
     /// The 2D layer alone over black, at this renderer's canvas: the console and menus while no level is shown.
@@ -130,19 +141,10 @@ public final class MetalRenderer {
     public func renderScreen(_ hud: HUDState, palette: [UInt8], to target: any PresentationTarget)
         throws(MetalRendererError) -> FrameOutcome
     {
-        guard let slot = slots.acquire() else { return .skippedBusy }
-        guard let commandBuffer = queue.makeCommandBuffer() else {
-            slots.release(slot)
-            throw .unavailable("a command buffer")
-        }
-        commandBuffer.label = "Screen"
-        let slotsToRelease = slots
-        commandBuffer.addCompletedHandler { _ in slotsToRelease.release(slot) }
-        defer {
-            commandBuffer.commit()
-            lastCommandBuffer = commandBuffer
-        }
-        let arena = arenas[slot]
+        guard let frameCommands = try commands.beginFrame(label: "Screen") else { return .skippedBusy }
+        defer { commit(frameCommands, to: target) }
+        let commandBuffer = frameCommands.buffer
+        let arena = arenas[frameCommands.slot]
         arena.reset()
         let layout = target.layout
         try prepareTargets(for: layout)
@@ -162,7 +164,7 @@ public final class MetalRenderer {
     }
 
     private func encode(
-        _ frame: RenderFrame, slot: Int, target: any PresentationTarget, commandBuffer: any MTLCommandBuffer
+        _ frame: RenderFrame, slot: Int, target: any PresentationTarget, commandBuffer: any MTL4CommandBuffer
     ) throws(MetalRendererError) -> FrameOutcome {
         let arena = arenas[slot]
         arena.reset()

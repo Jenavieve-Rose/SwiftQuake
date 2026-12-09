@@ -136,5 +136,20 @@ the owner's request.
   has no Game Options menu yet (Phase 9 left hosting to the console), so those lists are not ported.
 * **macOS 26.** The deployment target is macOS 26.0, and the release settings are unchanged. The gate machine
   runs macOS 27.2.1; no macOS 26 system was available, so the clean build ran on 27.2.1.
+* **Metal 4 (after the Phase 10 commit, before the 1.0 release).** Phase 7 drew with the classic command API
+  (`MTLCommandQueue`, render and blit encoders), which the audit of that phase recorded. For 1.0 the renderer
+  moved to the Metal 4 types that section 6.2 of the design doc names. `GPUCommands` owns an
+  `MTL4CommandQueue`, one `MTL4CommandAllocator` per frame slot and a shared event; commits carry a feedback
+  handler that hands the slot back, and each slot holds what its frame read (Metal 4 command buffers retain
+  nothing) until the slot is taken again. Bindings go through two `MTL4ArgumentTable`s; the renderer, each
+  level, the scene targets and each presentation target keep a residency set; barriers order the scene,
+  compose and present passes; read-backs copy in a compute encoder; pipelines come from `MTL4Compiler`;
+  drawables are shown with `waitForDrawable`/`signalDrawable`. The software presenter draws on the same queue.
+  A slot is free again once the GPU signals the queue's progress event past its commit; waiting on Metal's
+  feedback handlers instead added about 2 ms to every waited-for frame in the benchmark. The frame times in
+  `Docs/release/RELEASE.md` were measured again after the move and match or beat the earlier ones (Metal at
+  1080p native: p99 0.76–0.87 ms, was 1.24–2.79 ms).
+  Every Metal test passes, also under Metal API validation and shader validation (only the GPU capture is
+  skipped there, since Xcode cannot capture with shader validation on), and `verify.sh` is green.
 * **Instruments.** `xctrace record` waited on an authorization that cannot be given from a script, so the
   profile was taken with `sample` (the same sampling profiler, 1 ms interval) on the Release `quaketool`.

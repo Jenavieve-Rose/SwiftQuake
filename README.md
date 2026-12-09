@@ -371,7 +371,7 @@ At map load every BSP face loop becomes triangles in shared buffers on unified m
 
 One file, `ClipSpace`, decides every convention where Quake meets Metal: axes, the projection (each pixel centre sees *WinQuake*'s ray for that pixel), depth range, winding and texture origin. A calibration room of flat panels checks it: the GPU's picture of every pixel matches a CPU ray cast, and its depth matches to within 0.00001. On the retail demos the status bar is identical to the software renderer's, flat regions of the view agree at 99.5% or more, and the whole view at 91% to 97%. The rest is texel edges landing a pixel apart, because *WinQuake* interpolates textures affinely across 16-pixel spans where the GPU samples every pixel exactly.
 
-Three frames can be in flight, each with its own upload buffer recycled when the GPU finishes it. The CPU never waits: a frame that finds no free slot is skipped. `GameDisplay` switches between the two renderers on any frame, so swapping mid-game swaps one value and leaves the game untouched. `GPUFrameCapture` records frames into a `.gputrace` that Xcode replays.
+Frames go to the GPU through the Metal 4 command API: an `MTL4CommandQueue`, one command allocator per frame in flight, argument tables instead of per-draw buffer bindings, residency sets for every buffer and texture, explicit barriers between the passes, and pipelines built by the Metal 4 compiler. The software renderer's presenter uses the same queue. Three frames can be in flight, each with its own allocator and upload buffer, recycled when the GPU's commit feedback says it is done. The CPU never waits: a frame that finds no free slot is skipped. `GameDisplay` switches between the two renderers on any frame, so swapping mid-game swaps one value and leaves the game untouched. `GPUFrameCapture` records frames into a `.gputrace` that Xcode replays.
 
 ### The player's side
 
@@ -479,7 +479,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake about 29,400" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake about 29,700" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 

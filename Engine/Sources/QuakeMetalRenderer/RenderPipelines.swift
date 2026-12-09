@@ -26,7 +26,7 @@ enum TargetFormat {
     static let presentation = MTLPixelFormat.bgra8Unorm
 }
 
-/// Every pipeline and depth state the renderer draws with, compiled once per device.
+/// Every pipeline and depth state the renderer draws with, compiled once per device by the Metal 4 compiler.
 struct RenderPipelines {
     let world: any MTLRenderPipelineState
     let model: any MTLRenderPipelineState
@@ -42,66 +42,33 @@ struct RenderPipelines {
     let depthLessEqual: any MTLDepthStencilState
 
     init(device: any MTLDevice) throws(MetalRendererError) {
+        let compiler: any MTL4Compiler
         let library: any MTLLibrary
         do {
-            library = try device.makeLibrary(source: ShaderSource.library, options: nil)
+            compiler = try device.makeCompiler(descriptor: MTL4CompilerDescriptor())
+            let source = MTL4LibraryDescriptor()
+            source.source = ShaderSource.library
+            source.name = "SwiftQuake"
+            library = try compiler.makeLibrary(descriptor: source)
         } catch {
             throw .unavailable("the shader library: \(error)")
         }
-        world = try Self.scenePipeline(device, library, vertex: "worldVertex", fragment: "worldFragment")
-        model = try Self.scenePipeline(device, library, vertex: "modelVertex", fragment: "modelFragment")
-        sprite = try Self.scenePipeline(device, library, vertex: "spriteVertex", fragment: "spriteFragment")
-        particle = try Self.scenePipeline(device, library, vertex: "particleVertex", fragment: "particleFragment")
-        calibration = try Self.scenePipeline(
-            device, library, vertex: "calibrationVertex", fragment: "calibrationFragment")
-        compose = try Self.pipeline(device, library, vertex: "screenVertex", fragment: "composeFragment") {
+        let build = PipelineBuilder(compiler: compiler, library: library)
+        world = try build.scene(vertex: "worldVertex", fragment: "worldFragment")
+        model = try build.scene(vertex: "modelVertex", fragment: "modelFragment")
+        sprite = try build.scene(vertex: "spriteVertex", fragment: "spriteFragment")
+        particle = try build.scene(vertex: "particleVertex", fragment: "particleFragment")
+        calibration = try build.scene(vertex: "calibrationVertex", fragment: "calibrationFragment")
+        compose = try build.render(vertex: "screenVertex", fragment: "composeFragment") {
             $0.colorAttachments[0].pixelFormat = TargetFormat.index
             $0.colorAttachments[1].pixelFormat = TargetFormat.veil
         }
-        present = try Self.pipeline(device, library, vertex: "screenVertex", fragment: "presentFragment") {
+        present = try build.render(vertex: "screenVertex", fragment: "presentFragment") {
             $0.colorAttachments[0].pixelFormat = TargetFormat.presentation
         }
-        layoutProbe = try Self.computePipeline(device, library, function: "layoutProbe")
+        layoutProbe = try build.compute(function: "layoutProbe")
         depthLess = try Self.depthState(device, compare: .less)
         depthLessEqual = try Self.depthState(device, compare: .lessEqual)
-    }
-
-    // The scene's pipelines write a palette index and an object ID, depth tested.
-    private static func scenePipeline(
-        _ device: any MTLDevice, _ library: any MTLLibrary, vertex: String, fragment: String
-    ) throws(MetalRendererError) -> any MTLRenderPipelineState {
-        try pipeline(device, library, vertex: vertex, fragment: fragment) {
-            $0.colorAttachments[0].pixelFormat = TargetFormat.index
-            $0.colorAttachments[1].pixelFormat = TargetFormat.object
-            $0.depthAttachmentPixelFormat = TargetFormat.depth
-        }
-    }
-
-    private static func pipeline(
-        _ device: any MTLDevice, _ library: any MTLLibrary, vertex: String, fragment: String,
-        configure: (MTLRenderPipelineDescriptor) -> Void
-    ) throws(MetalRendererError) -> any MTLRenderPipelineState {
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.label = fragment
-        descriptor.vertexFunction = library.makeFunction(name: vertex)
-        descriptor.fragmentFunction = library.makeFunction(name: fragment)
-        configure(descriptor)
-        do {
-            return try device.makeRenderPipelineState(descriptor: descriptor)
-        } catch {
-            throw .unavailable("the \(fragment) pipeline: \(error)")
-        }
-    }
-
-    private static func computePipeline(
-        _ device: any MTLDevice, _ library: any MTLLibrary, function name: String
-    ) throws(MetalRendererError) -> any MTLComputePipelineState {
-        guard let function = library.makeFunction(name: name) else { throw .unavailable("the \(name) function") }
-        do {
-            return try device.makeComputePipelineState(function: function)
-        } catch {
-            throw .unavailable("the \(name) pipeline: \(error)")
-        }
     }
 
     private static func depthState(_ device: any MTLDevice, compare: MTLCompareFunction) throws(MetalRendererError)
@@ -114,5 +81,53 @@ struct RenderPipelines {
             throw .unavailable("a depth state")
         }
         return state
+    }
+}
+
+/// Builds pipelines from one library with the Metal 4 compiler. Depth formats are not part of a Metal 4
+/// pipeline: they come from the render pass.
+private struct PipelineBuilder {
+    let compiler: any MTL4Compiler
+    let library: any MTLLibrary
+
+    // The scene's pipelines write a palette index and an object ID; the pass adds the depth buffer.
+    func scene(vertex: String, fragment: String) throws(MetalRendererError) -> any MTLRenderPipelineState {
+        try render(vertex: vertex, fragment: fragment) {
+            $0.colorAttachments[0].pixelFormat = TargetFormat.index
+            $0.colorAttachments[1].pixelFormat = TargetFormat.object
+        }
+    }
+
+    func render(vertex: String, fragment: String, configure: (MTL4RenderPipelineDescriptor) -> Void)
+        throws(MetalRendererError) -> any MTLRenderPipelineState
+    {
+        let descriptor = MTL4RenderPipelineDescriptor()
+        descriptor.label = fragment
+        descriptor.vertexFunctionDescriptor = function(vertex)
+        descriptor.fragmentFunctionDescriptor = function(fragment)
+        configure(descriptor)
+        do {
+            return try compiler.makeRenderPipelineState(descriptor: descriptor, compilerTaskOptions: nil)
+        } catch {
+            throw .unavailable("the \(fragment) pipeline: \(error)")
+        }
+    }
+
+    func compute(function name: String) throws(MetalRendererError) -> any MTLComputePipelineState {
+        let descriptor = MTL4ComputePipelineDescriptor()
+        descriptor.label = name
+        descriptor.computeFunctionDescriptor = function(name)
+        do {
+            return try compiler.makeComputePipelineState(descriptor: descriptor, compilerTaskOptions: nil)
+        } catch {
+            throw .unavailable("the \(name) pipeline: \(error)")
+        }
+    }
+
+    private func function(_ name: String) -> MTL4LibraryFunctionDescriptor {
+        let descriptor = MTL4LibraryFunctionDescriptor()
+        descriptor.name = name
+        descriptor.library = library
+        return descriptor
     }
 }

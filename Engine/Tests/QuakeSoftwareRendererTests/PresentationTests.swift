@@ -65,11 +65,7 @@ struct PresentationTests {
         descriptor.usage = .renderTarget
         descriptor.storageMode = .shared
         let target = try #require(device.makeTexture(descriptor: descriptor))
-        let queue = try #require(device.makeCommandQueue())
-        let commands = try #require(queue.makeCommandBuffer())
-        presenter.encode(into: commands, target: target, layout: layout)
-        commands.commit()
-        commands.waitUntilCompleted()
+        try Self.draw(presenter, into: target, layout: layout)
 
         let rowBytes = layout.drawableWidth * 4
         var texels = [UInt8](repeating: 0, count: rowBytes * layout.drawableHeight)
@@ -104,5 +100,28 @@ struct PresentationTests {
             }
         }
         #expect(mismatches == 0, "\(mismatches) sampled drawable pixels show the wrong colour")
+    }
+
+    /// Encodes the presenter into `target` on a Metal 4 queue and waits for the GPU.
+    @MainActor
+    private static func draw(_ presenter: PalettePresenter, into target: any MTLTexture, layout: PresentationLayout)
+        throws
+    {
+        let device = presenter.device
+        let queue = try device.makeMTL4CommandQueue(descriptor: MTL4CommandQueueDescriptor())
+        let allocator = try #require(device.makeCommandAllocator())
+        let commands = try #require(device.makeCommandBuffer())
+        let residency = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+        residency.addAllocation(target)
+        residency.commit()
+        commands.beginCommandBuffer(allocator: allocator)
+        presenter.encode(into: commands, target: target, layout: layout)
+        commands.useResidencySets([presenter.residencySet, residency])
+        commands.endCommandBuffer()
+        let done = DispatchSemaphore(value: 0)
+        let options = MTL4CommitOptions()
+        options.addFeedbackHandler { _ in done.signal() }
+        queue.commit([commands], options: options)
+        done.wait()
     }
 }

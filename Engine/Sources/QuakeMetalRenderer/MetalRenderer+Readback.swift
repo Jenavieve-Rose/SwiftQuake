@@ -22,7 +22,7 @@ extension MetalRenderer {
     /// Blocks until every frame committed so far has finished. Never called while drawing frames: only tools,
     /// tests and read-backs wait on the GPU.
     public func waitUntilIdle() {
-        lastCommandBuffer?.waitUntilCompleted()
+        commands.waitUntilIdle()
     }
 
     /// Copies the last frame's targets to the CPU, waiting for the copy to finish.
@@ -33,18 +33,21 @@ extension MetalRenderer {
         let objectBuffer = try readBuffer(count * 4, label: "Object read-back")
         let depthBuffer = try readBuffer(count * 4, label: "Depth read-back")
         let screenBuffer = try readBuffer(count, label: "Screen read-back")
-        guard let commandBuffer = queue.makeCommandBuffer(), let blit = commandBuffer.makeBlitCommandEncoder() else {
-            throw .unavailable("a read-back command buffer")
+        let buffers = try ResidencyGroup(device: device, label: "Read-back")
+        buffers.add([indexBuffer, objectBuffer, depthBuffer, screenBuffer])
+        try commands.runAndWait(label: "Read-back", residency: [buffers.prepared, targets.residency.prepared]) {
+            commandBuffer throws(MetalRendererError) in
+            // Metal 4 copies are compute work; they wait for the frame's render passes to finish writing.
+            guard let copier = commandBuffer.makeComputeCommandEncoder() else {
+                throw .unavailable("a read-back encoder")
+            }
+            copier.barrier(afterQueueStages: .fragment, beforeStages: .blit, visibilityOptions: .device)
+            Self.copy(targets.index, bytesPerPixel: 1, to: indexBuffer, copier: copier)
+            Self.copy(targets.object, bytesPerPixel: 4, to: objectBuffer, copier: copier)
+            Self.copy(targets.depth, bytesPerPixel: 4, to: depthBuffer, copier: copier)
+            Self.copy(targets.screen, bytesPerPixel: 1, to: screenBuffer, copier: copier)
+            copier.endEncoding()
         }
-        commandBuffer.label = "Read-back"
-        Self.copy(targets.index, bytesPerPixel: 1, to: indexBuffer, blit: blit)
-        Self.copy(targets.object, bytesPerPixel: 4, to: objectBuffer, blit: blit)
-        Self.copy(targets.depth, bytesPerPixel: 4, to: depthBuffer, blit: blit)
-        Self.copy(targets.screen, bytesPerPixel: 1, to: screenBuffer, blit: blit)
-        blit.endEncoding()
-        commandBuffer.commit()
-        commandBuffer.waitUntilCompleted()
-        if let error = commandBuffer.error { throw .commandFailed("\(error)") }
         return TargetSnapshot(
             width: targets.width, height: targets.height, indices: Self.values(indexBuffer, count: count),
             objects: Self.values(objectBuffer, count: count), depths: Self.values(depthBuffer, count: count),
@@ -60,11 +63,12 @@ extension MetalRenderer {
     }
 
     private static func copy(
-        _ texture: any MTLTexture, bytesPerPixel: Int, to buffer: any MTLBuffer, blit: any MTLBlitCommandEncoder
+        _ texture: any MTLTexture, bytesPerPixel: Int, to buffer: any MTLBuffer,
+        copier: any MTL4ComputeCommandEncoder
     ) {
-        blit.copy(
-            from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-            sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1), to: buffer,
+        copier.copy(
+            sourceTexture: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+            sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1), destinationBuffer: buffer,
             destinationOffset: 0, destinationBytesPerRow: texture.width * bytesPerPixel,
             destinationBytesPerImage: texture.width * texture.height * bytesPerPixel)
     }
@@ -81,16 +85,22 @@ extension MetalRenderer {
     package func probeShaderLayouts() throws(MetalRendererError) -> [UInt32] {
         let count = ShaderLayout.records.reduce(0) { $0 + $1.valueCount }
         let buffer = try readBuffer(count * 4, label: "Layout probe")
-        guard let commandBuffer = queue.makeCommandBuffer(), let encoder = commandBuffer.makeComputeCommandEncoder()
-        else { throw .unavailable("a layout probe command buffer") }
-        encoder.setComputePipelineState(pipelines.layoutProbe)
-        encoder.setBuffer(buffer, offset: 0, index: 0)
-        encoder.dispatchThreads(
-            MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
-        encoder.endEncoding()
-        commandBuffer.commit()
-        commandBuffer.waitUntilCompleted()
-        if let error = commandBuffer.error { throw .commandFailed("\(error)") }
+        let arguments = try device.makeArgumentTable(buffers: 1, textures: 0, label: "Layout probe")
+        arguments.bind(buffer, at: 0)
+        let resident = try ResidencyGroup(device: device, label: "Layout probe")
+        resident.add([buffer])
+        try commands.runAndWait(label: "Layout probe", residency: [resident.prepared]) {
+            commandBuffer throws(MetalRendererError) in
+            guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+                throw .unavailable("a layout probe encoder")
+            }
+            encoder.setComputePipelineState(pipelines.layoutProbe)
+            encoder.setArgumentTable(arguments)
+            encoder.dispatchThreads(
+                threadsPerGrid: MTLSize(width: 1, height: 1, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+            encoder.endEncoding()
+        }
         return Self.values(buffer, count: count)
     }
 }

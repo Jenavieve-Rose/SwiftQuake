@@ -3,7 +3,8 @@ import Metal
 
 /// The textures one frame is drawn into: the 3D view's palette indices, object IDs and depth, and the
 /// finished screen of indices that the presentation pass shows. They live on the GPU only and are rebuilt
-/// when the render size changes.
+/// when the render size changes. A frame in flight keeps the textures it drew into, and their residency set,
+/// alive itself, so a resize never frees them early.
 struct SceneTargets {
     let width: Int
     let height: Int
@@ -14,6 +15,7 @@ struct SceneTargets {
     let screen: any MTLTexture
     /// A see-through 2D pixel over the screen: 0 for none, else 1 plus its palette index.
     let veil: any MTLTexture
+    let residency: ResidencyGroup
 
     init(device: any MTLDevice, width: Int, height: Int) throws(MetalRendererError) {
         self.width = width
@@ -24,15 +26,20 @@ struct SceneTargets {
         depth = try Self.texture(device, TargetFormat.depth, width, height, usage: .renderTarget, label: "Depth")
         screen = try Self.texture(device, TargetFormat.index, width, height, usage: readable, label: "Screen")
         veil = try Self.texture(device, TargetFormat.veil, width, height, usage: readable, label: "Veil")
+        residency = try ResidencyGroup(device: device, label: "Scene targets")
+        residency.add([index, object, depth, screen, veil])
     }
+
+    /// What a frame drawing into these targets keeps alive until it completes.
+    var resources: [AnyObject] { [index, object, depth, screen, veil, residency] }
 
     func matches(width: Int, height: Int) -> Bool {
         self.width == width && self.height == height
     }
 
     /// The scene pass: indices cleared to the clear colour, no object, depth at the far plane.
-    func scenePass(clearColor: UInt8) -> MTLRenderPassDescriptor {
-        let pass = MTLRenderPassDescriptor()
+    func scenePass(clearColor: UInt8) -> MTL4RenderPassDescriptor {
+        let pass = MTL4RenderPassDescriptor()
         pass.colorAttachments[0].texture = index
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: Double(clearColor), green: 0, blue: 0, alpha: 0)
@@ -49,8 +56,8 @@ struct SceneTargets {
     }
 
     /// The compose pass writes every pixel of the screen, so nothing is loaded.
-    func composePass() -> MTLRenderPassDescriptor {
-        let pass = MTLRenderPassDescriptor()
+    func composePass() -> MTL4RenderPassDescriptor {
+        let pass = MTL4RenderPassDescriptor()
         pass.colorAttachments[0].texture = screen
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store

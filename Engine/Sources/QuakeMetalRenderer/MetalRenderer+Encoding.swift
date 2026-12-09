@@ -16,58 +16,73 @@ extension MetalRenderer {
     /// The scene pass: brush models, alias models and sprites, the weapon, then particles.
     func encodeScene(
         _ plan: FramePlan, view: FrameView, level: LevelResources, arena: UploadArena, targets: SceneTargets,
-        commandBuffer: any MTLCommandBuffer
+        commandBuffer: any MTL4CommandBuffer
     ) {
         let pass = targets.scenePass(clearColor: settings.clearColor)
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-        encoder.label = "3D view"
+        guard let encoder = beginScenePass(pass, label: "3D view", commandBuffer: commandBuffer) else { return }
         let viewport = Self.viewport(of: view)
         encoder.setViewport(viewport)
         encoder.setScissorRect(Self.scissor(viewport, targets: targets))
-        encoder.setFrontFacing(ClipSpace.frontFaceWinding)
-        encoder.setCullMode(.back)
-        encoder.setDepthStencilState(pipelines.depthLess)
         encodeBrushes(plan, arena: arena, encoder: encoder)
         encodeModels(plan, viewport: viewport, arena: arena, encoder: encoder)
         if plan.particleCount > 0 {
             encoder.setRenderPipelineState(pipelines.particle)
             encoder.setDepthStencilState(pipelines.depthLessEqual)
-            encoder.setVertexBuffer(arena.buffer, offset: plan.particleOffset, index: 0)
-            encoder.setVertexBuffer(arena.buffer, offset: plan.sceneOffset, index: 1)
-            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: plan.particleCount)
+            vertexArguments.bind(arena.buffer, offset: plan.particleOffset, at: 0)
+            vertexArguments.bind(arena.buffer, offset: plan.sceneOffset, at: 1)
+            encoder.drawPrimitives(primitiveType: .point, vertexStart: 0, vertexCount: plan.particleCount)
         }
         encoder.endEncoding()
     }
 
-    private func encodeBrushes(_ plan: FramePlan, arena: UploadArena, encoder: any MTLRenderCommandEncoder) {
+    /// A scene render pass with the argument tables, winding, culling and depth test every scene draw shares.
+    /// Metal 4 tracks no hazards itself: the barrier keeps this pass's writes behind the previous frame's
+    /// compose pass, which reads the same index texture.
+    func beginScenePass(_ pass: MTL4RenderPassDescriptor, label: String, commandBuffer: any MTL4CommandBuffer)
+        -> (any MTL4RenderCommandEncoder)?
+    {
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        encoder.label = label
+        encoder.barrier(afterQueueStages: .fragment, beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+        encoder.setArgumentTable(vertexArguments, stages: .vertex)
+        encoder.setArgumentTable(fragmentArguments, stages: .fragment)
+        encoder.setFrontFacing(ClipSpace.frontFaceWinding)
+        encoder.setCullMode(.back)
+        encoder.setDepthStencilState(pipelines.depthLess)
+        return encoder
+    }
+
+    private func encodeBrushes(_ plan: FramePlan, arena: UploadArena, encoder: any MTL4RenderCommandEncoder) {
         encoder.setRenderPipelineState(pipelines.world)
         let buffer = arena.buffer
-        encoder.setFragmentBuffer(buffer, offset: plan.stylesOffset, index: 5)
-        encoder.setFragmentBuffer(colormap, offset: 0, index: 6)
-        encoder.setFragmentBuffer(buffer, offset: plan.lightsOffset, index: 7)
-        encoder.setFragmentBuffer(buffer, offset: plan.sceneOffset, index: 8)
-        encoder.setFragmentBuffer(buffer, offset: plan.skyOffset, index: 9)
-        encoder.setFragmentBuffer(surfaceRipple, offset: 0, index: 10)
+        let fragment = fragmentArguments
+        fragment.bind(buffer, offset: plan.stylesOffset, at: 5)
+        fragment.bind(colormap, at: 6)
+        fragment.bind(buffer, offset: plan.lightsOffset, at: 7)
+        fragment.bind(buffer, offset: plan.sceneOffset, at: 8)
+        fragment.bind(buffer, offset: plan.skyOffset, at: 9)
+        fragment.bind(surfaceRipple, at: 10)
         for draw in plan.brushDraws {
             let brush = draw.brush
-            encoder.setVertexBuffer(brush.vertices, offset: 0, index: 0)
-            encoder.setVertexBuffer(buffer, offset: draw.drawOffset, index: 1)
-            encoder.setFragmentBuffer(brush.faces, offset: 0, index: 0)
-            encoder.setFragmentBuffer(buffer, offset: draw.frameOffset, index: 1)
-            encoder.setFragmentBuffer(brush.textures, offset: 0, index: 2)
-            encoder.setFragmentBuffer(brush.texels, offset: 0, index: 3)
-            encoder.setFragmentBuffer(brush.lighting, offset: 0, index: 4)
-            encoder.setFragmentBuffer(buffer, offset: draw.drawOffset, index: 11)
+            vertexArguments.bind(brush.vertices, at: 0)
+            vertexArguments.bind(buffer, offset: draw.drawOffset, at: 1)
+            fragment.bind(brush.faces, at: 0)
+            fragment.bind(buffer, offset: draw.frameOffset, at: 1)
+            fragment.bind(brush.textures, at: 2)
+            fragment.bind(brush.texels, at: 3)
+            fragment.bind(brush.lighting, at: 4)
+            fragment.bind(buffer, offset: draw.drawOffset, at: 11)
             encoder.drawIndexedPrimitives(
-                type: .triangle, indexCount: draw.indexCount, indexType: .uint32, indexBuffer: buffer,
-                indexBufferOffset: draw.indexOffset)
+                primitiveType: .triangle, indexCount: draw.indexCount, indexType: .uint32,
+                indexBuffer: buffer.gpuAddress + UInt64(draw.indexOffset),
+                indexBufferLength: draw.indexCount * MemoryLayout<UInt32>.stride)
         }
     }
 
     private func encodeModels(
-        _ plan: FramePlan, viewport: MTLViewport, arena: UploadArena, encoder: any MTLRenderCommandEncoder
+        _ plan: FramePlan, viewport: MTLViewport, arena: UploadArena, encoder: any MTL4RenderCommandEncoder
     ) {
-        encoder.setFragmentBuffer(colormap, offset: 0, index: 6)
+        fragmentArguments.bind(colormap, at: 6)
         for draw in plan.modelDraws {
             var depthRange = viewport
             switch draw.kind {
@@ -83,11 +98,11 @@ extension MetalRenderer {
                 encoder.setCullMode(.none)
             }
             encoder.setViewport(depthRange)
-            encoder.setVertexBuffer(arena.buffer, offset: draw.vertexOffset, index: 0)
-            encoder.setVertexBuffer(arena.buffer, offset: draw.uniformOffset, index: 1)
-            encoder.setFragmentBuffer(draw.texels, offset: 0, index: 0)
-            encoder.setFragmentBuffer(arena.buffer, offset: draw.uniformOffset, index: 1)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: draw.vertexCount)
+            vertexArguments.bind(arena.buffer, offset: draw.vertexOffset, at: 0)
+            vertexArguments.bind(arena.buffer, offset: draw.uniformOffset, at: 1)
+            fragmentArguments.bind(draw.texels, at: 0)
+            fragmentArguments.bind(arena.buffer, offset: draw.uniformOffset, at: 1)
+            encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: draw.vertexCount)
         }
         encoder.setViewport(viewport)
     }
@@ -205,31 +220,39 @@ extension MetalRenderer {
         return values
     }
 
-    /// The compose pass: the 2D layer over the (warped) view, into the screen of indices.
+    /// The compose pass: the 2D layer over the (warped) view, into the screen of indices. It reads what the
+    /// scene pass wrote, and writes what the previous frame's present pass read, so it waits for both.
     func encodeCompose(
-        _ layer: ScreenLayer, targets: SceneTargets, arena: UploadArena, commandBuffer: any MTLCommandBuffer
+        _ layer: ScreenLayer, targets: SceneTargets, arena: UploadArena, commandBuffer: any MTL4CommandBuffer
     ) {
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: targets.composePass()) else { return }
         encoder.label = "2D layer"
+        encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment, visibilityOptions: .device)
+        encoder.setArgumentTable(fragmentArguments, stages: .fragment)
         encoder.setRenderPipelineState(pipelines.compose)
-        encoder.setFragmentTexture(targets.index, index: 0)
-        encoder.setFragmentBuffer(arena.buffer, offset: layer.overlayOffset, index: 0)
-        encoder.setFragmentBuffer(screenRipple, offset: 0, index: 1)
-        encoder.setFragmentBuffer(arena.buffer, offset: layer.uniformsOffset, index: 2)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        fragmentArguments.bind(targets.index, at: 0)
+        fragmentArguments.bind(arena.buffer, offset: layer.overlayOffset, at: 0)
+        fragmentArguments.bind(screenRipple, at: 1)
+        fragmentArguments.bind(arena.buffer, offset: layer.uniformsOffset, at: 2)
+        encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
     }
 
     /// The present pass, with the drawable asked for only now: the screen through the palette, letterboxed.
+    /// The drawable is shown when the frame is committed (`GPUCommands.commit`).
     func encodePresent(
         palette: [UInt8], layout: PresentationLayout, arena: UploadArena, targets: SceneTargets,
-        target: any PresentationTarget, commandBuffer: any MTLCommandBuffer
+        target: any PresentationTarget, commandBuffer: any MTL4CommandBuffer
     ) throws(MetalRendererError) -> FrameOutcome {
         var colors = palette
         if colors.count < 768 { colors += [UInt8](repeating: 0, count: 768 - colors.count) }
         let paletteOffset = try arena.append(Array(colors.prefix(768)))
+        let image = layout.imageRect
+        let rectOffset = try arena.append(
+            SIMD4(Float(image.x), Float(image.y), Float(image.width), Float(image.height)))
+        let alphaOffset = try arena.append(min(max(display.statusBarAlpha, 0), 1))
         guard let texture = target.nextTexture() else { return .noDrawable }
-        let pass = MTLRenderPassDescriptor()
+        let pass = MTL4RenderPassDescriptor()
         pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
@@ -238,22 +261,20 @@ extension MetalRenderer {
             throw .unavailable("a presentation encoder")
         }
         encoder.label = "Palette"
-        let image = layout.imageRect
+        encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment, visibilityOptions: .device)
         encoder.setScissorRect(
             MTLScissorRect(
                 x: max(image.x, 0), y: max(image.y, 0), width: min(image.width, texture.width - max(image.x, 0)),
                 height: min(image.height, texture.height - max(image.y, 0))))
+        encoder.setArgumentTable(fragmentArguments, stages: .fragment)
         encoder.setRenderPipelineState(pipelines.present)
-        encoder.setFragmentTexture(targets.screen, index: 0)
-        encoder.setFragmentTexture(targets.veil, index: 1)
-        encoder.setFragmentBuffer(arena.buffer, offset: paletteOffset, index: 0)
-        var rect = SIMD4(Float(image.x), Float(image.y), Float(image.width), Float(image.height))
-        encoder.setFragmentBytes(&rect, length: MemoryLayout<SIMD4<Float>>.size, index: 1)
-        var alpha = min(max(display.statusBarAlpha, 0), 1)
-        encoder.setFragmentBytes(&alpha, length: MemoryLayout<Float>.size, index: 2)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        fragmentArguments.bind(targets.screen, at: 0)
+        fragmentArguments.bind(targets.veil, at: 1)
+        fragmentArguments.bind(arena.buffer, offset: paletteOffset, at: 0)
+        fragmentArguments.bind(arena.buffer, offset: rectOffset, at: 1)
+        fragmentArguments.bind(arena.buffer, offset: alphaOffset, at: 2)
+        encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
-        target.present(with: commandBuffer)
         return .rendered
     }
 }

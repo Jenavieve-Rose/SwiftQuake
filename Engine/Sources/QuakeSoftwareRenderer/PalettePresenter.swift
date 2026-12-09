@@ -8,7 +8,8 @@ import QuakeAssets
 ///
 /// Each frame, `upload` looks every index up in the palette and writes BGRA texels straight into a buffer
 /// the GPU reads in place (unified memory, no copy). `encode` then draws that texture into the layout's
-/// rectangle with nearest sampling, so every screen pixel stays a sharp block.
+/// rectangle with nearest sampling, so every screen pixel stays a sharp block, into a Metal 4 command buffer.
+/// The caller keeps `resources` alive and `residencySet` in use until that command buffer completes.
 @MainActor
 public final class PalettePresenter {
     /// The pixel format of the expanded screen and of the drawables this presenter writes to.
@@ -17,9 +18,12 @@ public final class PalettePresenter {
 
     public let device: any MTLDevice
     private let pipeline: any MTLRenderPipelineState
+    private let arguments: any MTL4ArgumentTable
     private var texels: any MTLBuffer
     /// The screen as the GPU sees it: a view of `texels`, the size of the last framebuffer uploaded.
     public private(set) var screenTexture: any MTLTexture
+    /// Keeps the screen resident. A new screen gets a new set, so a frame still drawing the old one keeps its own.
+    public private(set) var residencySet: any MTLResidencySet
     private var texelsPerRow: Int
     /// The palette as packed BGRA texels, rebuilt only when the palette changes.
     private var lookup = [UInt32](repeating: 0, count: Palette.colorCount)
@@ -27,14 +31,25 @@ public final class PalettePresenter {
 
     public init(device: any MTLDevice) throws(PresentationError) {
         self.device = device
-        (texels, screenTexture, texelsPerRow) = try Self.makeScreen(
+        (texels, screenTexture, texelsPerRow, residencySet) = try Self.makeScreen(
             device: device, width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
         pipeline = try Self.makePipeline(device: device)
+        let table = MTL4ArgumentTableDescriptor()
+        table.maxTextureBindCount = 1
+        table.label = "Software screen"
+        do {
+            arguments = try device.makeArgumentTable(descriptor: table)
+        } catch {
+            throw .unavailable("argument table: \(error)")
+        }
     }
+
+    /// What a frame drawing the screen must keep alive until it completes.
+    public var resources: [AnyObject] { [texels, screenTexture, residencySet] }
 
     // A shared buffer and a texture over it: the CPU writes, the GPU reads in place.
     private static func makeScreen(device: any MTLDevice, width: Int, height: Int) throws(PresentationError) -> (
-        any MTLBuffer, any MTLTexture, Int
+        any MTLBuffer, any MTLTexture, Int, any MTLResidencySet
     ) {
         let alignment = device.minimumLinearTextureAlignment(for: Self.pixelFormat)
         let rowBytes = (width * Self.bytesPerTexel + alignment - 1) / alignment * alignment
@@ -48,7 +63,15 @@ public final class PalettePresenter {
         guard let texture = buffer.makeTexture(descriptor: descriptor, offset: 0, bytesPerRow: rowBytes) else {
             throw .unavailable("screen texture")
         }
-        return (buffer, texture, rowBytes / Self.bytesPerTexel)
+        let residency: any MTLResidencySet
+        do {
+            residency = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+        } catch {
+            throw .unavailable("screen residency set: \(error)")
+        }
+        residency.addAllocation(buffer)
+        residency.commit()
+        return (buffer, texture, rowBytes / Self.bytesPerTexel, residency)
     }
 
     /// Expands `framebuffer` through `palette` (768 bytes of RGB) into the screen texture, resizing the
@@ -57,7 +80,7 @@ public final class PalettePresenter {
         if framebuffer.width != screenTexture.width || framebuffer.height != screenTexture.height,
             let screen = try? Self.makeScreen(device: device, width: framebuffer.width, height: framebuffer.height)
         {
-            (texels, screenTexture, texelsPerRow) = screen
+            (texels, screenTexture, texelsPerRow, residencySet) = screen
         }
         if palette != lookupPalette { rebuildLookup(palette) }
         let height = screenTexture.height
@@ -75,8 +98,10 @@ public final class PalettePresenter {
     }
 
     /// Clears `target` to black and draws the screen texture into the layout's rectangle.
-    public func encode(into commandBuffer: any MTLCommandBuffer, target: any MTLTexture, layout: PresentationLayout) {
-        let pass = MTLRenderPassDescriptor()
+    public func encode(
+        into commandBuffer: any MTL4CommandBuffer, target: any MTLTexture, layout: PresentationLayout
+    ) {
+        let pass = MTL4RenderPassDescriptor()
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
@@ -88,8 +113,9 @@ public final class PalettePresenter {
                 originX: Double(rect.x), originY: Double(rect.y), width: Double(rect.width),
                 height: Double(rect.height), znear: 0, zfar: 1))
         encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentTexture(screenTexture, index: 0)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.setArgumentTable(arguments, stages: .fragment)
+        arguments.setTexture(screenTexture.gpuResourceID, index: 0)
+        encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
     }
 
@@ -106,15 +132,26 @@ public final class PalettePresenter {
 
     private static func makePipeline(device: any MTLDevice) throws(PresentationError) -> any MTLRenderPipelineState {
         do {
-            let library = try device.makeLibrary(source: shaderSource, options: nil)
-            let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = library.makeFunction(name: "presentVertex")
-            descriptor.fragmentFunction = library.makeFunction(name: "presentFragment")
+            let compiler = try device.makeCompiler(descriptor: MTL4CompilerDescriptor())
+            let source = MTL4LibraryDescriptor()
+            source.source = shaderSource
+            source.name = "Software presentation"
+            let library = try compiler.makeLibrary(descriptor: source)
+            let descriptor = MTL4RenderPipelineDescriptor()
+            descriptor.vertexFunctionDescriptor = function("presentVertex", in: library)
+            descriptor.fragmentFunctionDescriptor = function("presentFragment", in: library)
             descriptor.colorAttachments[0].pixelFormat = pixelFormat
-            return try device.makeRenderPipelineState(descriptor: descriptor)
+            return try compiler.makeRenderPipelineState(descriptor: descriptor, compilerTaskOptions: nil)
         } catch {
             throw .unavailable("presentation pipeline: \(error)")
         }
+    }
+
+    private static func function(_ name: String, in library: any MTLLibrary) -> MTL4LibraryFunctionDescriptor {
+        let descriptor = MTL4LibraryFunctionDescriptor()
+        descriptor.name = name
+        descriptor.library = library
+        return descriptor
     }
 
     /// One triangle that covers the viewport; texture coordinates run 0 to 1 across it.

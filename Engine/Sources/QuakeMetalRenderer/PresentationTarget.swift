@@ -13,8 +13,11 @@ public protocol PresentationTarget: AnyObject {
     var layout: PresentationLayout { get }
     /// The texture to draw into this frame, or nil when none is available (the frame is then skipped).
     func nextTexture() -> (any MTLTexture)?
-    /// Schedules the texture `nextTexture` returned to be shown once `commandBuffer` completes.
-    func present(with commandBuffer: any MTLCommandBuffer)
+    /// The drawable behind the texture `nextTexture` returned, handed over to be shown once the frame
+    /// completes; nil when there is none to show (an offscreen target, or no texture this frame).
+    func takeDrawable() -> (any MTLDrawable)?
+    /// Keeps the target's textures resident for the command buffers that draw into them.
+    var residencySet: any MTLResidencySet { get }
 }
 
 /// A `CAMetalLayer`, as a game view hosts one. The layout follows the layer's bounds and scale.
@@ -47,10 +50,12 @@ public final class LayerPresentationTarget: PresentationTarget {
         return drawable?.texture
     }
 
-    public func present(with commandBuffer: any MTLCommandBuffer) {
-        if let drawable { commandBuffer.present(drawable) }
-        drawable = nil
+    public func takeDrawable() -> (any MTLDrawable)? {
+        defer { drawable = nil }
+        return drawable
     }
+
+    public var residencySet: any MTLResidencySet { layer.residencySet }
 }
 
 /// A texture of fixed size the CPU can read back: for tests, captures and tools.
@@ -58,6 +63,7 @@ public final class LayerPresentationTarget: PresentationTarget {
 public final class OffscreenPresentationTarget: PresentationTarget {
     public let texture: any MTLTexture
     public let layout: PresentationLayout
+    private let residency: ResidencyGroup
 
     public init(
         device: any MTLDevice, width: Int, height: Int, scaling: PresentationLayout.Scaling = .aspectCorrect
@@ -71,15 +77,19 @@ public final class OffscreenPresentationTarget: PresentationTarget {
         }
         texture.label = "Offscreen target"
         self.texture = texture
+        residency = try ResidencyGroup(device: device, label: "Offscreen target")
+        residency.add([texture])
         layout = PresentationLayout(
             pointWidth: Double(width), pointHeight: Double(height), backingScale: 1, scaling: scaling)
     }
 
     public func nextTexture() -> (any MTLTexture)? { texture }
 
-    public func present(with commandBuffer: any MTLCommandBuffer) {}
+    public func takeDrawable() -> (any MTLDrawable)? { nil }
 
-    /// The target's pixels as BGRA words, row after row. Read after the frame's command buffer completes.
+    public var residencySet: any MTLResidencySet { residency.prepared }
+
+    /// The target's pixels as BGRA words, row after row. Read after the frame has completed.
     public func pixels() -> [UInt32] {
         var pixels = [UInt32](repeating: 0, count: texture.width * texture.height)
         pixels.withUnsafeMutableBytes { bytes in

@@ -26,19 +26,10 @@ extension MetalRenderer {
     public func renderCalibration(
         _ panels: [CalibrationPanel], camera: Camera, palette: [UInt8], to target: any PresentationTarget
     ) throws(MetalRendererError) -> FrameOutcome {
-        guard let slot = slots.acquire() else { return .skippedBusy }
-        guard let commandBuffer = queue.makeCommandBuffer() else {
-            slots.release(slot)
-            throw .unavailable("a command buffer")
-        }
-        commandBuffer.label = "Calibration"
-        let slotsToRelease = slots
-        commandBuffer.addCompletedHandler { _ in slotsToRelease.release(slot) }
-        defer {
-            commandBuffer.commit()
-            lastCommandBuffer = commandBuffer
-        }
-        let arena = arenas[slot]
+        guard let frameCommands = try commands.beginFrame(label: "Calibration") else { return .skippedBusy }
+        defer { commit(frameCommands, to: target) }
+        let commandBuffer = frameCommands.buffer
+        let arena = arenas[frameCommands.slot]
         arena.reset()
         try prepareTargets(for: target.layout)
         guard let targets else { throw .unavailable("render targets") }
@@ -80,23 +71,21 @@ extension MetalRenderer {
 
     private func encodeCalibration(
         _ offsets: (vertices: Int, scene: Int), vertexCount: Int, view: FrameView, arena: UploadArena,
-        targets: SceneTargets, commandBuffer: any MTLCommandBuffer
+        targets: SceneTargets, commandBuffer: any MTL4CommandBuffer
     ) {
-        guard
-            let encoder = commandBuffer.makeRenderCommandEncoder(
-                descriptor: targets.scenePass(clearColor: settings.clearColor))
-        else { return }
-        encoder.label = "Calibration room"
+        let pass = targets.scenePass(clearColor: settings.clearColor)
+        guard let encoder = beginScenePass(pass, label: "Calibration room", commandBuffer: commandBuffer) else {
+            return
+        }
         let viewport = Self.viewport(of: view)
         encoder.setViewport(viewport)
         encoder.setScissorRect(Self.scissor(viewport, targets: targets))
-        encoder.setFrontFacing(ClipSpace.frontFaceWinding)
-        encoder.setCullMode(.back)
-        encoder.setDepthStencilState(pipelines.depthLess)
         encoder.setRenderPipelineState(pipelines.calibration)
-        encoder.setVertexBuffer(arena.buffer, offset: offsets.vertices, index: 0)
-        encoder.setVertexBuffer(arena.buffer, offset: offsets.scene, index: 1)
-        if vertexCount > 0 { encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertexCount) }
+        vertexArguments.bind(arena.buffer, offset: offsets.vertices, at: 0)
+        vertexArguments.bind(arena.buffer, offset: offsets.scene, at: 1)
+        if vertexCount > 0 {
+            encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: vertexCount)
+        }
         encoder.endEncoding()
     }
 

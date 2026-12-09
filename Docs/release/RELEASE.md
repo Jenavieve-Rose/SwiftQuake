@@ -43,12 +43,13 @@ warm-up pass. Percentiles are in milliseconds; `max` is the frame that loads the
 
 | Renderer | Size | p50 (ms) | p95 (ms) | p99 (ms) |
 | --- | --- | --- | --- | --- |
-| Software | 320×200 | 0.71–0.82 | 1.18–1.22 | 1.33–1.48 |
-| Software | 640×480 | 1.69–2.04 | 2.92–3.13 | 3.24–3.55 |
-| Software | 1280×1024 | 4.86–5.32 | 7.11–8.36 | 7.93–12.80 |
-| Metal | 1920×1080, classic | 0.40–0.67 | 0.58–0.86 | 0.67–1.49 |
-| Metal | 1920×1080, native | 0.55–1.36 | 0.78–2.22 | 1.24–2.79 |
-| Metal | 3024×1964, native | 0.98–1.53 | 1.23–2.23 | 1.36–2.56 |
+| Software | 320×200 | 0.68–0.79 | 1.08–1.15 | 1.20–1.27 |
+| Software | 640×480 | 1.52–2.02 | 2.66–2.93 | 2.93–3.31 |
+| Software | 1280×1024 | 4.52–4.98 | 6.44–7.72 | 7.06–9.04 |
+| Metal | 1920×1080, classic | 0.40–0.45 | 0.56–0.59 | 0.61–0.68 |
+| Metal | 1920×1080, native | 0.54–0.62 | 0.71–0.81 | 0.76–0.87 |
+| Metal | 3024×1964, native | 0.98–1.16 | 1.22–1.57 | 1.31–1.75 |
 
-Ranges run across demo1, demo2 and demo3. Every configuration is far below a 120 Hz display's 8.3 ms, except
-the software renderer's 1280×1024 mode, whose p99 on demo3 is 12.8 ms.
+Ranges run across demo1, demo2 and demo3, measured after the renderer moved to the Metal 4 command API. Every
+configuration is far below a 120 Hz display's 8.3 ms, except the software renderer's 1280×1024 mode, whose p99
+on demo2 is 9.0 ms.

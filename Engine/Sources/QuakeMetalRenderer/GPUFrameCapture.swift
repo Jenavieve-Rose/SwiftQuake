@@ -11,12 +11,12 @@ public enum GPUFrameCapture {
         MTLCaptureManager.shared().supportsDestination(.gpuTraceDocument)
     }
 
-    /// Captures every command buffer committed on `queue` while `body` runs, into a document at `url`.
+    /// Captures the GPU work committed on `queue`'s device while `body` runs, into a document at `url`.
     @MainActor
-    public static func capture(queue: any MTLCommandQueue, to url: URL, _ body: () throws -> Void) throws {
+    public static func capture(queue: any MTL4CommandQueue, to url: URL, _ body: () throws -> Void) throws {
         let manager = MTLCaptureManager.shared()
         let descriptor = MTLCaptureDescriptor()
-        descriptor.captureObject = queue
+        descriptor.captureObject = queue.device
         descriptor.destination = .gpuTraceDocument
         descriptor.outputURL = url
         do {

@@ -30,8 +30,10 @@ final class GPUBrush {
 
     /// Bytes this model holds on the GPU.
     var byteCount: Int {
-        [vertices, indices, faces, textures, texels, lighting].reduce(0) { $0 + $1.length }
+        buffers.reduce(0) { $0 + $1.length }
     }
+
+    var buffers: [any MTLBuffer] { [vertices, indices, faces, textures, texels, lighting] }
 }
 
 /// Which picture of an alias skin or sprite frame a cached texel buffer holds.
@@ -42,7 +44,7 @@ struct PictureKey: Hashable {
 }
 
 /// Everything the renderer keeps for one level. A new level replaces the whole object, which releases
-/// every buffer of the old one once the frames still drawing it complete.
+/// every buffer of the old one once the frames still drawing it complete (each holds the level until then).
 final class LevelResources {
     let identity: UUID
     /// Index 0 is the world map; separate `.bsp` models follow.
@@ -53,6 +55,8 @@ final class LevelResources {
     var sky = SkyLayer()
     private var pictures: [PictureKey: any MTLBuffer] = [:]
     private let device: any MTLDevice
+    /// Every buffer of the level, resident while a frame draws it.
+    let residency: ResidencyGroup
 
     init(world: ClientWorld, device: any MTLDevice) throws(MetalRendererError) {
         identity = world.identity
@@ -72,6 +76,8 @@ final class LevelResources {
         }
         self.brushes = brushes
         self.brushForModel = brushForModel
+        residency = try ResidencyGroup(device: device, label: "Level")
+        for brush in brushes { residency.add(brush.buffers) }
         for brush in brushes {
             for texture in brush.geometry.surfaces.textures where texture.isSky { sky.load(texture) }
         }
@@ -84,6 +90,7 @@ final class LevelResources {
         if let cached = pictures[key] { return cached }
         let buffer = try device.makeSharedBuffer(pixels, label: "model \(key.model) picture")
         pictures[key] = buffer
+        residency.add([buffer])
         return buffer
     }
 

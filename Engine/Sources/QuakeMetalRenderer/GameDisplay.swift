@@ -43,24 +43,10 @@ public final class GameDisplay {
     public func showScreen(_ hud: HUDState, palette: [UInt8], on target: any PresentationTarget) throws -> FrameOutcome
     {
         if backend == .metal { return try metal.renderScreen(hud, palette: palette, to: target) }
-        guard let slot = metal.slots.acquire() else { return .skippedBusy }
-        guard let commandBuffer = metal.queue.makeCommandBuffer() else {
-            metal.slots.release(slot)
-            throw MetalRendererError.unavailable("a command buffer")
+        return try present(label: "Screen", on: target) {
+            software.renderScreen(hud)
+            return palette
         }
-        commandBuffer.label = "Screen"
-        let slots = metal.slots
-        commandBuffer.addCompletedHandler { _ in slots.release(slot) }
-        defer {
-            commandBuffer.commit()
-            metal.track(commandBuffer)
-        }
-        software.renderScreen(hud)
-        presenter.upload(software.framebuffer, palette: palette)
-        guard let texture = target.nextTexture() else { return .noDrawable }
-        presenter.encode(into: commandBuffer, target: texture, layout: target.layout)
-        target.present(with: commandBuffer)
-        return .rendered
     }
 
     /// Draws `frame` with the current backend and shows it on `target`.
@@ -70,37 +56,31 @@ public final class GameDisplay {
         case .metal:
             return try metal.render(frame, to: target)
         case .software:
-            return try showSoftware(frame, on: target)
+            return try present(label: "Software frame \(frame.number)", on: target) {
+                software.render(frame)
+                return frame.palette
+            }
         }
     }
 
     // The software screen is expanded through the palette on the CPU and drawn into the target by the GPU,
-    // on the same queue as the Metal renderer's frames so the two never overtake each other.
-    private func showSoftware(_ frame: RenderFrame, on target: any PresentationTarget) throws -> FrameOutcome {
-        guard let slot = metal.slots.acquire() else { return .skippedBusy }
-        guard let commandBuffer = metal.queue.makeCommandBuffer() else {
-            metal.slots.release(slot)
-            throw MetalRendererError.unavailable("a command buffer")
-        }
-        commandBuffer.label = "Software frame \(frame.number)"
-        let slots = metal.slots
-        commandBuffer.addCompletedHandler { _ in slots.release(slot) }
+    // on the same Metal 4 queue and frame slots as the Metal renderer's frames, so the two never overtake each
+    // other.
+    private func present(label: String, on target: any PresentationTarget, draw: () -> [UInt8]) throws
+        -> FrameOutcome
+    {
+        guard let frame = try metal.commands.beginFrame(label: label) else { return .skippedBusy }
+        var drawable: (any MTLDrawable)?
         defer {
-            commandBuffer.commit()
-            metal.track(commandBuffer)
+            metal.commands.commit(
+                frame, residency: [presenter.residencySet, target.residencySet], holding: presenter.resources,
+                drawable: drawable)
         }
-        software.render(frame)
-        presenter.upload(software.framebuffer, palette: frame.palette)
+        let palette = draw()
+        presenter.upload(software.framebuffer, palette: palette)
         guard let texture = target.nextTexture() else { return .noDrawable }
-        presenter.encode(into: commandBuffer, target: texture, layout: target.layout)
-        target.present(with: commandBuffer)
+        presenter.encode(into: frame.buffer, target: texture, layout: target.layout)
+        drawable = target.takeDrawable()
         return .rendered
-    }
-}
-
-extension MetalRenderer {
-    /// Records a command buffer committed on this renderer's queue by someone else, so `waitUntilIdle` covers it.
-    func track(_ commandBuffer: any MTLCommandBuffer) {
-        lastCommandBuffer = commandBuffer
     }
 }
