@@ -73,7 +73,7 @@ extension StatusBar {
     /// Sbar_FinaleOverlay: the episode-end banner.
     func drawFinale(into screen: inout IndexedFramebuffer) {
         guard let finale = pictures.loadedPicture(at: "gfx/finale.lmp") else { return }
-        screen.drawMaskedPicture(finale, x: (screen.width - finale.width) / 2, y: 16)
+        screen.drawMaskedPicture(finale, x: (screen.canvasWidth - finale.width) / 2, y: 16)
     }
 
     // Sbar_IntermissionNumber: like Sbar_DrawNum, at screen coordinates.
@@ -96,7 +96,7 @@ extension StatusBar {
 extension StatusBar {
     /// Sbar_DeathmatchOverlay: the ranking picture and every player's colours, frags and name.
     static func drawRankings(pictures: PictureLibrary, hud: HUDState, into screen: inout IndexedFramebuffer) {
-        let offset = (screen.width - 320) >> 1
+        let offset = (screen.canvasWidth - 320) >> 1
         if let ranking = pictures.loadedPicture(at: "gfx/ranking.lmp") {
             screen.drawPicture(ranking, x: (320 - ranking.width) / 2 + offset, y: 8)
         }

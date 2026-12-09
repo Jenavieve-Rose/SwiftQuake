@@ -141,6 +141,10 @@ public struct RendererSettings: Sendable, Equatable {
     /// `crosshair`, `cl_crossx` and `cl_crossy`: WinQuake's '+' at the centre of the view, nudged by the offset.
     /// Off by default.
     public var crosshair: CrosshairPlacement?
+    /// `sw_hudscale`: how many screen pixels each pixel of the status bar, menus, console and centred text
+    /// covers. 1 is WinQuake, which draws them pixel for pixel at every resolution; 0 picks the largest whole
+    /// number that keeps a 320 by 200 canvas. Never more than that.
+    public var hudScale = 1
 
     public init() {}
 }

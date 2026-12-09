@@ -45,6 +45,8 @@ extension LocalGame {
             // HUD style (0 classic, 1 translucent, 2 modern), HUD scale (0 auto) and the bar's opacity.
             ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
             ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
+            // The software renderer's 2D scale: 1 is WinQuake's pixel for pixel, 0 the largest whole number.
+            ("sw_hudscale", "1", true),
             // The window's drawable in pixels, kept current by the app for the video menu.
             ("vid_width", "0", false), ("vid_height", "0", false),
         ]

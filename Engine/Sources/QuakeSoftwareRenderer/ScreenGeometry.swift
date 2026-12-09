@@ -9,9 +9,11 @@ import Foundation
 /// WinQuake's screens were always shown on a 4:3 monitor, so a 320 by 200 pixel is 1.2 times taller than wide
 /// and a 640 by 480 one is square. A screen that fills a wide window has a wider display shape instead.
 public struct ScreenGeometry: Sendable, Equatable, Hashable {
-    /// `MAXWIDTH` and `MAXHEIGHT`: the largest screen the software renderer's tables cover.
-    public static let maximumWidth = 1280
-    public static let maximumHeight = 1024
+    /// `MAXWIDTH` and `MAXHEIGHT`: the largest screen the software renderer's tables cover. WinQuake stopped at
+    /// 1280 by 1024; SwiftQuake's display-matched mode goes to 2040 by 1530, a 4:3 size whose columns still fit
+    /// the edges' 12.20 fixed point (2047 at most).
+    public static let maximumWidth = 2040
+    public static let maximumHeight = 1530
     /// The 4:3 shape of the monitors WinQuake was drawn for.
     public static let classicDisplayAspect = 320.0 / 240.0
     /// WinQuake's own 320 by 200 screen on a 4:3 monitor.

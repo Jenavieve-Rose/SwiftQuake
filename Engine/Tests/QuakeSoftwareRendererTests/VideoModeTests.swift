@@ -36,13 +36,36 @@ struct VideoModeTests {
 
     @Test("The menu's mode list is WinQuake's three windowed modes and twelve fullscreen modes")
     func modeList() {
-        #expect(VideoMode.all.count == 15)
+        #expect(VideoMode.all.count == 16)
         #expect(VideoMode.all.prefix(3).map(\.name) == ["320x240", "640x480", "800x600"])
         #expect(VideoMode.all[VideoMode.defaultMode].longName == "320x200 fullscreen")
-        #expect(VideoMode.all.last?.name == "1280x1024")
+        #expect(VideoMode.all[14].name == "1280x1024")
+        #expect(VideoMode.all.last?.longName == "native 4:3 fullscreen")
         #expect(VideoMode.current(modeVariable: -1, defaultVariable: 9) == 9)
         #expect(VideoMode.current(modeVariable: 4, defaultVariable: 9) == 4)
         #expect(VideoMode.current(modeVariable: -1, defaultVariable: 99) == VideoMode.defaultMode)
+    }
+
+    @Test("The display-matched mode is 4:3 at the display's height, within the renderer's limits")
+    func displayMatchedSize() {
+        let largest = ScreenGeometry.maximumHeight
+        // A 16:10 MacBook panel at full height, beyond the limit, is held to 2040 by 1530.
+        #expect(
+            VideoMode.displayMatchedSize(displayWidth: 3456, displayHeight: 2234, largestHeight: largest) == (
+                2040, 1530
+            ))
+        // 1920 by 1080: 1440 by 1080, black bars of 240 at each side.
+        #expect(
+            VideoMode.displayMatchedSize(displayWidth: 1920, displayHeight: 1080, largestHeight: largest) == (
+                1440, 1080
+            ))
+        // A display narrower than 4:3 is limited by its width instead.
+        #expect(
+            VideoMode.displayMatchedSize(displayWidth: 1280, displayHeight: 1024, largestHeight: largest) == (1280, 960)
+        )
+        // Every column of the widest screen fits the edges' 12.20 fixed point.
+        #expect(ScreenGeometry.maximumWidth < 2048)
+        #expect(TurbulenceTables.maximumDimension >= ScreenGeometry.maximumWidth)
     }
 
     @Test("Con_CheckResize keeps the newest lines' text that still fits")
@@ -102,6 +125,29 @@ struct RetailVideoModeTests {
             }
             #expect(bar == Array(classicBar), "\(mode.name) status bar")
         }
+    }
+
+    @Test("The display-matched mode's largest screen, 2040 by 1530, draws demo1 with WinQuake's bar centred")
+    func largestScreenDraws() throws {
+        let assets = try GameAssets(directory: try #require(RetailData.directory))
+        let classic = try SoftwareRenderer(assets: assets)
+        classic.settings.notifyTime = 0
+        _ = try Self.render(classic, until: 128, assets: assets)
+        let classicBar = Array(classic.framebuffer.rows(176..<200))
+        let renderer = try SoftwareRenderer(assets: assets)
+        renderer.settings.notifyTime = 0
+        renderer.screen = ScreenGeometry(width: 2040, height: 1530)
+        _ = try Self.render(renderer, until: 128, assets: assets)
+        let screen = renderer.framebuffer
+        #expect(screen.width == 2040 && screen.height == 1530)
+        let left = (2040 - 320) / 2
+        var bar: [UInt8] = []
+        for row in (1530 - 24)..<1530 { bar += screen.pixels[(row * 2040 + left)..<(row * 2040 + left + 320)] }
+        #expect(bar == classicBar)
+        // The view above the bar is drawn, not left at the clear colour.
+        let view = renderer.viewRect
+        #expect(view.right <= 2040 && view.bottom <= 1530 - 48)
+        #expect(Set(screen.rows(view.y..<view.bottom)).count > 32)
     }
 
     @Test("Back at 320 by 200 after another mode, the screen matches WinQuake's again")

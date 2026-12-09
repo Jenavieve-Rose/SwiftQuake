@@ -123,6 +123,7 @@ final class GameController {
         settings.crosshair =
             number("crosshair", 1) != 0
             ? CrosshairPlacement(x: number("cl_crossx", 0), y: number("cl_crossy", 0)) : nil
+        settings.hudScale = max(0, Int(number("sw_hudscale", 1)))
         if settings != display.settings { display.settings = settings }
     }
 
@@ -159,13 +160,27 @@ final class GameController {
             defaultVariable: number(
                 "_vid_default_mode_win", Float(VideoMode.defaultMode)))
         target.scaling = number("vid_integerscale", 0) != 0 ? .integer : .aspectCorrect
+        let video = VideoMode.all[mode]
+        if video.matchesDisplay {
+            // The display-matched mode follows the drawable, so it settles once full screen is reached.
+            let layout = target.layout
+            let size = VideoMode.displayMatchedSize(
+                displayWidth: layout.drawableWidth, displayHeight: layout.drawableHeight,
+                largestHeight: ScreenGeometry.maximumHeight)
+            let screen = ScreenGeometry(width: size.width, height: size.height)
+            if display.software.screen != screen {
+                display.software.screen = screen
+                target.screen = screen
+            }
+        }
         guard mode != appliedVideoMode else { return }
         let isFirst = appliedVideoMode == nil
         appliedVideoMode = mode
-        let video = VideoMode.all[mode]
-        let screen = ScreenGeometry(width: video.width, height: video.height)
-        display.software.screen = screen
-        target.screen = screen
+        if !video.matchesDisplay {
+            let screen = ScreenGeometry(width: video.width, height: video.height)
+            display.software.screen = screen
+            target.screen = screen
+        }
         guard !isFirst else { return }
         if video.isFullScreen {
             windowRequest = .fullScreen(true)

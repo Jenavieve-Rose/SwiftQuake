@@ -78,21 +78,25 @@ package struct ScreenOverlay: Sendable {
             state.centerText = hud.centerText
             state.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
         }
-        if state.console.lineWidth != (framebuffer.width >> 3) - 2 {
-            state.console.resize(toScreenWidth: framebuffer.width)
+        if state.console.lineWidth != (framebuffer.canvasWidth >> 3) - 2 {
+            state.console.resize(toScreenWidth: framebuffer.canvasWidth)
         }
         var bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
-        bar.screenWidth = framebuffer.width
-        bar.screenHeight = framebuffer.height
+        bar.screenWidth = framebuffer.canvasWidth
+        bar.screenHeight = framebuffer.canvasHeight
         bar.drawsBackgrounds = layout.drawsBarBackgrounds
         if hud.intermission == nil, let view = layout.viewRect, layout.hudStyle == .classic {
-            tileClear(around: view, above: framebuffer.height - lineAdjust, into: &framebuffer)
+            tileClear(
+                around: view, above: framebuffer.height - lineAdjust * framebuffer.overlayScale, into: &framebuffer)
         }
         if let crosshair = layout.crosshair, let view = layout.viewRect {
             // V_RenderView: Draw_Character with the '+' glyph's corner at the view's centre plus the offset.
-            let x = Int(Float(view.x + view.width / 2) + crosshair.x)
-            let y = Int(Float(view.y + view.height / 2) + crosshair.y)
-            if y > -8, y <= framebuffer.height - 8 {
+            // The view is in screen pixels; the glyph goes on the canvas.
+            let scale = framebuffer.overlayScale
+            let origin = framebuffer.canvasOrigin
+            let x = Int(Float((view.x + view.width / 2 - origin.x) / scale) + crosshair.x)
+            let y = Int(Float((view.y + view.height / 2 - origin.y) / scale) + crosshair.y)
+            if y > -8, y <= framebuffer.canvasHeight - 8 {
                 framebuffer.drawCharacter(UInt8(ascii: "+"), x: x, y: y, sheet: pictures.characters)
             }
         }
@@ -107,7 +111,7 @@ package struct ScreenOverlay: Sendable {
         case nil:
             drawPause(hud, into: &framebuffer)
             drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
-            if consoleLines(hud, screenHeight: framebuffer.height) != framebuffer.height {
+            if consoleLines(hud, screenHeight: framebuffer.canvasHeight) != framebuffer.canvasHeight {
                 if layout.hudStyle == .modern {
                     bar.drawModern(into: &framebuffer)
                 } else {
@@ -124,17 +128,17 @@ package struct ScreenOverlay: Sendable {
         Int(Int32(saturating: hud.consoleHeight * (Float(screenHeight) / 200)))
     }
 
-    // SCR_TileClear: the back tile wherever the view and the bar leave the screen showing.
+    // SCR_TileClear: the back tile wherever the view and the bar leave the screen showing, in screen pixels.
     private func tileClear(around view: PixelRect, above bottom: Int, into framebuffer: inout IndexedFramebuffer) {
         guard let tile = pictures.wadPicture("backtile") else { return }
-        if view.y > 0 { framebuffer.tile(tile, x: 0, y: 0, width: framebuffer.width, height: view.y) }
+        let width = framebuffer.width
+        if view.y > 0 { framebuffer.tileScreen(tile, left: 0, top: 0, right: width, bottom: view.y) }
         if view.bottom < bottom {
-            framebuffer.tile(tile, x: 0, y: view.bottom, width: framebuffer.width, height: bottom - view.bottom)
+            framebuffer.tileScreen(tile, left: 0, top: view.bottom, right: width, bottom: bottom)
         }
-        if view.x > 0 { framebuffer.tile(tile, x: 0, y: view.y, width: view.x, height: view.height) }
-        if view.right < framebuffer.width {
-            framebuffer.tile(
-                tile, x: view.right, y: view.y, width: framebuffer.width - view.right, height: view.height)
+        if view.x > 0 { framebuffer.tileScreen(tile, left: 0, top: view.y, right: view.x, bottom: view.bottom) }
+        if view.right < width {
+            framebuffer.tileScreen(tile, left: view.right, top: view.y, right: width, bottom: view.bottom)
         }
     }
 
@@ -152,7 +156,8 @@ package struct ScreenOverlay: Sendable {
     private func drawPause(_ hud: HUDState, into framebuffer: inout IndexedFramebuffer) {
         guard hud.isPaused, let pause = pictures.loadedPicture(at: "gfx/pause.lmp") else { return }
         framebuffer.drawPicture(
-            pause, x: (framebuffer.width - pause.width) / 2, y: (framebuffer.height - 48 - pause.height) / 2)
+            pause, x: (framebuffer.canvasWidth - pause.width) / 2,
+            y: (framebuffer.canvasHeight - 48 - pause.height) / 2)
     }
 
     // SCR_CheckDrawCenterString and SCR_DrawCenterString: lines of up to 40 characters, centred; during an
@@ -167,10 +172,10 @@ package struct ScreenOverlay: Sendable {
         var remaining =
             hud.intermission != nil
             ? Int(Int32(saturating: Self.finalePrintSpeed * (hud.time - hud.centerPrintTime))) : 9999
-        var y = lineCount <= 4 ? Int(Int32(saturating: Double(framebuffer.height) * 0.35)) : 48
+        var y = lineCount <= 4 ? Int(Int32(saturating: Double(framebuffer.canvasHeight) * 0.35)) : 48
         for line in text.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false) {
             let shown = line.prefix(40)
-            var x = (framebuffer.width - shown.count * 8) / 2
+            var x = (framebuffer.canvasWidth - shown.count * 8) / 2
             for character in shown {
                 framebuffer.drawCharacter(character, x: x, y: y, sheet: pictures.characters)
                 if remaining == 0 { return }
@@ -185,7 +190,7 @@ package struct ScreenOverlay: Sendable {
     private func drawConsoleOrNotify(_ hud: HUDState, notifyTime: Double, into framebuffer: inout IndexedFramebuffer) {
         if hud.consoleHeight != 0 {
             framebuffer.drawConsole(
-                state.console, lines: consoleLines(hud, screenHeight: framebuffer.height),
+                state.console, lines: consoleLines(hud, screenHeight: framebuffer.canvasHeight),
                 background: pictures.loadedPicture(at: PictureLibrary.consoleBackground), input: hud.screen,
                 sheet: pictures.characters)
         } else {

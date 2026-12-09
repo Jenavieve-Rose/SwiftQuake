@@ -10,8 +10,18 @@ extension IndexedFramebuffer {
 
     /// Draw_Character: one glyph of the character sheet; its index 0 pixels are transparent.
     public mutating func drawCharacter(_ character: UInt8, x: Int, y: Int, sheet: [UInt8]) {
-        guard y > -8, y <= height - 8, x >= 0, x <= width - 8 else { return }
+        guard y > -8, y <= canvasHeight - 8, x >= 0, x <= canvasWidth - 8 else { return }
         let glyph = Int(character)
+        if overlayScale > 1 {
+            let corner = (glyph >> 4) * 1024 + (glyph & 15) * 8
+            for row in max(0, -y)..<8 {
+                for column in 0..<8 {
+                    let texel = sheet[corner + row * PictureLibrary.characterSheetSize + column]
+                    if texel != 0 { plot(x + column, y + row, texel) }
+                }
+            }
+            return
+        }
         var source = (glyph >> 4) * 1024 + (glyph & 15) * 8
         var top = y
         var rows = 8
@@ -41,6 +51,7 @@ extension IndexedFramebuffer {
     /// Draw_Pic: an opaque picture.
     public mutating func drawPicture(_ picture: IndexedImage, x: Int, y: Int) {
         guard contains(picture, x: x, y: y) else { return }
+        if overlayScale > 1 { return blit(picture, x: x, y: y) { $0 } }
         for row in 0..<picture.height {
             let source = row * picture.width
             let target = (y + row) * width + x
@@ -52,6 +63,9 @@ extension IndexedFramebuffer {
     /// Draw_TransPic: a picture whose index 255 pixels are left undrawn.
     public mutating func drawMaskedPicture(_ picture: IndexedImage, x: Int, y: Int) {
         guard contains(picture, x: x, y: y) else { return }
+        if overlayScale > 1 {
+            return blit(picture, x: x, y: y) { $0 == Self.transparentIndex ? nil : $0 }
+        }
         for row in 0..<picture.height {
             for column in 0..<picture.width {
                 let texel = picture.pixels[row * picture.width + column]
@@ -63,6 +77,9 @@ extension IndexedFramebuffer {
     /// Draw_TransPicTranslate: a masked picture with each index passed through `translation`.
     public mutating func drawTranslatedPicture(_ picture: IndexedImage, x: Int, y: Int, translation: [UInt8]) {
         guard contains(picture, x: x, y: y) else { return }
+        if overlayScale > 1 {
+            return blit(picture, x: x, y: y) { $0 == Self.transparentIndex ? nil : translation[Int($0)] }
+        }
         for row in 0..<picture.height {
             for column in 0..<picture.width {
                 let texel = picture.pixels[row * picture.width + column]
@@ -73,10 +90,10 @@ extension IndexedFramebuffer {
 
     /// Draw_Fill: a solid rectangle.
     public mutating func fill(x: Int, y: Int, width fillWidth: Int, height fillHeight: Int, color: UInt8) {
-        let left = max(0, x)
-        let right = min(width, x + fillWidth)
-        guard left < right else { return }
-        for row in max(0, y)..<min(height, y + fillHeight) {
+        let (left, right) = screenSpan(x, fillWidth, canvas: canvasWidth, origin: canvasOrigin.x, screen: width)
+        let (top, bottom) = screenSpan(y, fillHeight, canvas: canvasHeight, origin: canvasOrigin.y, screen: height)
+        guard left < right, top < bottom else { return }
+        for row in top..<bottom {
             pixels.replaceSubrange(
                 (row * width + left)..<(row * width + right), with: repeatElement(color, count: right - left))
         }
@@ -84,11 +101,24 @@ extension IndexedFramebuffer {
 
     /// Draw_TileClear: a rectangle filled with a repeating tile aligned to the screen's origin.
     public mutating func tile(_ tile: IndexedImage, x: Int, y: Int, width tileWidth: Int, height tileHeight: Int) {
+        let (left, right) = screenSpan(x, tileWidth, canvas: canvasWidth, origin: canvasOrigin.x, screen: width)
+        let (top, bottom) = screenSpan(y, tileHeight, canvas: canvasHeight, origin: canvasOrigin.y, screen: height)
+        tileScreen(tile, left: left, top: top, right: right, bottom: bottom)
+    }
+
+    /// Draw_TileClear over a rectangle given in screen pixels, such as the space around the 3D view. The tile
+    /// is scaled with the 2D layer and stays aligned to the canvas's corner.
+    public mutating func tileScreen(_ tile: IndexedImage, left: Int, top: Int, right: Int, bottom: Int) {
         guard tile.width > 0, tile.height > 0 else { return }
-        for row in max(0, y)..<min(height, y + tileHeight) {
-            let sourceRow = (row % tile.height) * tile.width
-            for column in max(0, x)..<min(width, x + tileWidth) {
-                pixels[row * width + column] = tile.pixels[sourceRow + column % tile.width]
+        let scale = overlayScale
+        let origin = canvasOrigin
+        let spanX = tile.width * scale
+        let spanY = tile.height * scale
+        for row in max(0, top)..<max(max(0, top), min(height, bottom)) {
+            let sourceRow = (((row - origin.y) % spanY + spanY) % spanY / scale) * tile.width
+            for column in max(0, left)..<max(max(0, left), min(width, right)) {
+                pixels[row * width + column] =
+                    tile.pixels[sourceRow + ((column - origin.x) % spanX + spanX) % spanX / scale]
             }
         }
     }
@@ -104,7 +134,13 @@ extension IndexedFramebuffer {
     }
 
     /// Draw_ConsoleBackground: the bottom `lines` rows of the console picture across the top of the screen.
-    public mutating func drawConsoleBackground(_ background: IndexedImage, lines: Int) {
+    public mutating func drawConsoleBackground(_ background: IndexedImage, lines canvasLines: Int) {
+        // The picture is stretched to the screen anyway, so a scaled canvas draws it at full resolution; a
+        // console that reaches the canvas's bottom also covers the leftover rows above the canvas.
+        let lines =
+            overlayScale == 1 || canvasLines <= 0
+            ? canvasLines
+            : canvasLines >= canvasHeight ? height : canvasOrigin.y + canvasLines * overlayScale
         let rows = min(lines, height)
         guard background.width > 0, rows > 0 else { return }
         let step = background.width * 0x10000 / width
@@ -129,14 +165,19 @@ extension IndexedFramebuffer {
     /// Draw_Pic clipped to the screen, for pictures a modern HUD lets hang over an edge.
     public mutating func drawClippedPicture(_ picture: IndexedImage, x: Int, y: Int, masked: Bool) {
         let left = max(0, -x)
-        let right = min(picture.width, width - x)
+        let right = min(picture.width, canvasWidth - x)
         let top = max(0, -y)
-        let bottom = min(picture.height, height - y)
+        let bottom = min(picture.height, canvasHeight - y)
         guard left < right, top < bottom else { return }
         for row in top..<bottom {
             for column in left..<right {
                 let texel = picture.pixels[row * picture.width + column]
-                if !masked || texel != Self.transparentIndex { pixels[(y + row) * width + x + column] = texel }
+                guard !masked || texel != Self.transparentIndex else { continue }
+                if overlayScale > 1 {
+                    plot(x + column, y + row, texel)
+                } else {
+                    pixels[(y + row) * width + x + column] = texel
+                }
             }
         }
     }
@@ -146,6 +187,18 @@ extension IndexedFramebuffer {
         _ picture: IndexedImage, source: PixelRect, x: Int, y: Int, width drawWidth: Int, height drawHeight: Int
     ) {
         guard source.width > 0, source.height > 0, drawWidth > 0, drawHeight > 0 else { return }
+        if overlayScale > 1 {
+            // Stretched anyway, so drawn straight onto the screen's pixels.
+            let scale = overlayScale
+            let origin = canvasOrigin
+            let screenRect = PixelRect(
+                x: origin.x + x * scale, y: origin.y + y * scale, width: drawWidth * scale, height: drawHeight * scale)
+            overlayScale = 1
+            defer { overlayScale = scale }
+            return drawStretchedPart(
+                picture, source: source, x: screenRect.x, y: screenRect.y, width: screenRect.width,
+                height: screenRect.height)
+        }
         for row in 0..<drawHeight where y + row >= 0 && y + row < height {
             let sourceRow = min(source.y + row * source.height / drawHeight, picture.height - 1)
             for column in 0..<drawWidth where x + column >= 0 && x + column < width {
@@ -156,6 +209,40 @@ extension IndexedFramebuffer {
     }
 
     private func contains(_ picture: IndexedImage, x: Int, y: Int) -> Bool {
-        x >= 0 && y >= 0 && x + picture.width <= width && y + picture.height <= height
+        x >= 0 && y >= 0 && x + picture.width <= canvasWidth && y + picture.height <= canvasHeight
+    }
+
+    /// One canvas pixel as an `overlayScale`-square block of screen pixels.
+    @inline(__always)
+    private mutating func plot(_ x: Int, _ y: Int, _ index: UInt8) {
+        let scale = overlayScale
+        let origin = canvasOrigin
+        let left = origin.x + x * scale
+        var start = (origin.y + y * scale) * width + left
+        for _ in 0..<scale {
+            for column in 0..<scale { pixels[start + column] = index }
+            start += width
+        }
+    }
+
+    /// A picture that fits on the canvas, each texel scaled up; `shade` gives the index to draw, nil to skip.
+    private mutating func blit(_ picture: IndexedImage, x: Int, y: Int, shade: (UInt8) -> UInt8?) {
+        for row in 0..<picture.height {
+            for column in 0..<picture.width {
+                if let index = shade(picture.pixels[row * picture.width + column]) {
+                    plot(x + column, y + row, index)
+                }
+            }
+        }
+    }
+
+    /// A canvas span on the screen, clipped to it. A span that reaches the canvas's edge runs on to the
+    /// screen's, so fills and tiles also cover the rows and columns left over when the screen is not a whole
+    /// number of scaled pixels.
+    private func screenSpan(_ start: Int, _ length: Int, canvas: Int, origin: Int, screen: Int) -> (Int, Int) {
+        let scale = overlayScale
+        let lower = start <= 0 ? 0 : min(screen, origin + start * scale)
+        let upper = start + length >= canvas ? screen : max(0, origin + (start + length) * scale)
+        return (lower, upper)
     }
 }

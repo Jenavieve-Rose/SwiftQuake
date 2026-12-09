@@ -8,11 +8,13 @@ extension SoftwareRenderer {
     /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
     public func render(_ frame: RenderFrame) {
         renderView(frame)
-        drawOverlay(frame.hud, lineAdjust: projection.statusBarLineCount, viewRect: projection.rect)
+        drawOverlay(
+            frame.hud, lineAdjust: projection.statusBarLineCount / framebuffer.overlayScale, viewRect: projection.rect)
     }
 
     /// The 2D layer alone over black: the console and menus while no level is shown.
     public func renderScreen(_ hud: HUDState) {
+        framebuffer.overlayScale = resolvedHUDScale
         framebuffer.fill(x: 0, y: 0, width: framebuffer.width, height: framebuffer.height, color: 0)
         drawOverlay(hud, lineAdjust: 0, viewRect: nil)
     }
@@ -47,6 +49,12 @@ extension SoftwareRenderer {
         stageObserver?(.screen, framebuffer)
     }
 
+    /// `settings.hudScale` for this screen: 0 is the largest scale that keeps 320 by 200 of 2D layer.
+    var resolvedHUDScale: Int {
+        let largest = max(1, min(framebuffer.width / 320, framebuffer.height / 200))
+        return settings.hudScale <= 0 ? largest : min(settings.hudScale, largest)
+    }
+
     /// A new level: fresh per-map state, an empty surface cache, and the sky of its last sky texture.
     private func prepareLevel(_ level: ClientWorld) {
         guard world?.identity != level.identity else { return }
@@ -63,9 +71,13 @@ extension SoftwareRenderer {
     /// R_SetupFrame: the frame count, view rectangle, camera axes, frustum and sky time.
     private func setUpFrame(_ frame: RenderFrame) {
         frameCount += 1
+        // A scaled status bar takes as many more rows of the screen (`sb_lines` times the scale).
+        framebuffer.overlayScale = resolvedHUDScale
+        let intermission = frame.hud.intermission != nil
+        let barLines = ViewProjection.statusBarLines(viewSize: settings.viewSize, intermission: intermission)
         projection = ViewProjection(
-            viewSize: settings.viewSize, fieldOfView: frame.camera.fieldOfView.x,
-            intermission: frame.hud.intermission != nil, screen: screen)
+            viewSize: settings.viewSize, fieldOfView: frame.camera.fieldOfView.x, intermission: intermission,
+            screen: screen, statusBarLines: barLines * framebuffer.overlayScale)
         view = ViewOrientation(camera: frame.camera, screenEdges: projection.screenEdges)
         let contents = world?.map.leaves[frame.viewLeaf].contents.rawValue ?? BSPContents.empty.rawValue
         warpsView = settings.warpsUnderwater && contents <= BSPContents.water.rawValue

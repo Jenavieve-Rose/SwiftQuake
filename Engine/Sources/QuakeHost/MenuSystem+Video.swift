@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The software video menu follows id Software's WinQuake vid_win.c (VID_MenuDraw, VID_MenuKey, the five-second
-// test in VID_Update). The Metal page is SwiftQuake's own, drawn the way menu.c draws the options menu, with
+// test in VID_Update), with two SwiftQuake additions: a display-matched 4:3 mode and `H` for the HUD scale. The
+// Metal page is SwiftQuake's own, drawn the way menu.c draws the options menu, with
 // the display choices vkQuake offers (scr_style, scr_sbaralpha, the resolution and fullscreen settings).
 import Foundation
 import QuakeClient
@@ -73,6 +74,11 @@ extension MenuSystem {
             case UInt8(ascii: "d"), UInt8(ascii: "D"):
                 effects.sounds.append("misc/menu1.wav")
                 effects.commands = ["_vid_default_mode_win \(Self.currentMode(interpreter.variables))\n"]
+            case UInt8(ascii: "h"), UInt8(ascii: "H"):
+                // SwiftQuake's own: `sw_hudscale` steps 1, 2 … 8, then auto (0), then back to 1.
+                effects.sounds.append("misc/menu3.wav")
+                let scale = Int(QuakeNumber.value(of: interpreter.variables.value(named: "sw_hudscale") ?? "1"))
+                effects.commands = ["sw_hudscale \(Self.nextHUDScale(after: scale))\n"]
             default: break
             }
         }
@@ -89,6 +95,20 @@ extension MenuSystem {
         guard realTime >= end else { return [] }
         videoTest = nil
         return ["vid_mode \(test.previousMode)\n"]
+    }
+
+    /// The software HUD scale after `scale` in the menu's cycle: 1 to 8, then auto.
+    static func nextHUDScale(after scale: Int) -> Int {
+        switch scale {
+        case 0: 1
+        case 8...: 0
+        default: max(scale, 0) + 1
+        }
+    }
+
+    /// How the menu names a software HUD scale.
+    static func hudScaleName(_ scale: Int) -> String {
+        scale <= 0 ? "auto" : scale == 1 ? "1x (original)" : "\(scale)x"
     }
 
     static func currentMode(_ variables: ConsoleVariables) -> Int {
@@ -176,6 +196,9 @@ extension MenuSystem {
         let defaultMode = VideoMode.all.indices.contains(fallback) ? fallback : VideoMode.defaultMode
         Self.print(
             "Current default: \(VideoMode.all[defaultMode].longName)", x: 3 * 8, y: bottom + 8 * 6, into: &steps)
+        let hudScale = Int(QuakeNumber.value(of: variables.value(named: "sw_hudscale") ?? "1"))
+        let hudLine = "H for HUD scale: \(Self.hudScaleName(hudScale))"
+        Self.print(hudLine, x: (40 - hudLine.count) / 2 * 8, y: bottom + 8 * 7, into: &steps)
         Self.print("Esc to exit", x: 15 * 8, y: bottom + 8 * 8, into: &steps)
         var cursorRow = 36 + 2 * 8 + (videoCursor / Self.videoRowSize) * 8
         if videoCursor >= VideoMode.windowedCount { cursorRow += 3 * 8 }

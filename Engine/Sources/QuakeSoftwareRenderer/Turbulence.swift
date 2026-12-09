@@ -14,7 +14,7 @@ package struct TurbulenceTables: Sendable {
     package static let surfaceAmplitude = 8 * 0x10000
     package static let screenAmplitude = 3
     /// The largest screen dimension the tables cover (`MAXDIMENSION`).
-    package static let maximumDimension = 1280
+    package static let maximumDimension = ScreenGeometry.maximumWidth
 
     package let surface: [Int32]
     package let screen: [Int]

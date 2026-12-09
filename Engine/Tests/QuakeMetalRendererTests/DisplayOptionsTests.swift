@@ -35,7 +35,7 @@ struct DisplayOptionsTests {
         #expect(small.width == 640 && small.height == 400)
         renderer.display.hudScale = 2
         let large = renderer.canvasGeometry(for: Self.layout(5120, 2880, fill: true))
-        #expect(large.width <= ScreenGeometry.maximumWidth && large.height <= ScreenGeometry.maximumHeight)
+        #expect(large.width <= 1280 && large.height <= 1024)
     }
 
     @Test("Resolutions: the 2D layer's own pixels, native, or a number of rows at the image's shape")

@@ -14,7 +14,7 @@ struct VideoMenuTests {
         ("vid_mode", "-1", false), ("_vid_default_mode_win", "3", true), ("vid_fullscreen", "0", false),
         ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
         ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true), ("vid_width", "1920", false),
-        ("vid_height", "1080", false), ("crosshair", "0", true),
+        ("vid_height", "1080", false), ("crosshair", "0", true), ("sw_hudscale", "1", true),
     ]
 
     /// A host with the video variables, its menu open at Video Options.
@@ -80,6 +80,32 @@ struct VideoMenuTests {
         Self.press([.enter], on: &host)
         Self.press([Key(number: UInt8(ascii: "d"))], on: &host)
         #expect(Self.value("_vid_default_mode_win", host) == 4)
+    }
+
+    @Test("The display-matched 4:3 mode is a fifth fullscreen row, and Enter selects it")
+    func nativeMode() {
+        var host = Self.host()
+        let menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
+        let name = Array("native 4:3".utf8).enumerated().map { MenuDrawing.character($1 | 128, x: 16 + 8 * $0, y: 116) }
+        #expect(name.allSatisfy(menu.contains))
+        Self.press([.upArrow, .enter], on: &host)
+        #expect(Self.value("vid_mode", host) == 15)
+        #expect(VideoMode.all[15].matchesDisplay && VideoMode.all[15].isFullScreen)
+    }
+
+    @Test("H steps the software HUD scale 1, 2 … 8, auto, and the menu names the setting")
+    func hudScaleKey() {
+        var host = Self.host()
+        let line = Array("H for HUD scale: 1x (original)".utf8)
+        let menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
+        #expect(
+            line.enumerated().map { MenuDrawing.character($1 | 128, x: 40 + 8 * $0, y: 180) }.allSatisfy(menu.contains))
+        var seen: [Float] = []
+        for _ in 0..<9 {
+            Self.press([Key(number: UInt8(ascii: "h"))], on: &host)
+            seen.append(Self.value("sw_hudscale", host))
+        }
+        #expect(seen == [2, 3, 4, 5, 6, 7, 8, 0, 1])
     }
 
     @Test("The Metal page cycles fullscreen, fill, resolution, HUD style, HUD scale and bar opacity")

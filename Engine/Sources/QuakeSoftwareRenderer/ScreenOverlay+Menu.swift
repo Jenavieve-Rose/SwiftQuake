@@ -8,15 +8,15 @@ extension ScreenOverlay {
     /// M_Draw: the menu goes over everything else, last.
     /// Menus are laid out on 320 by 200 and centred across a wider screen (`(vid.width - 320) >> 1`).
     mutating func drawMenu(_ menu: [MenuDrawing], into framebuffer: inout IndexedFramebuffer) {
-        let dx = (framebuffer.width - 320) >> 1
-        let dy = layout.centresMenusVertically ? (framebuffer.height - 200) >> 1 : 0
+        let dx = (framebuffer.canvasWidth - 320) >> 1
+        let dy = layout.centresMenusVertically ? (framebuffer.canvasHeight - 200) >> 1 : 0
         for step in menu {
             switch step {
             case .fadeScreen:
                 framebuffer.fadeScreen()
             case .consoleBackground:
                 if let background = pictures.loadedPicture(at: PictureLibrary.consoleBackground) {
-                    framebuffer.drawConsoleBackground(background, lines: framebuffer.height)
+                    framebuffer.drawConsoleBackground(background, lines: framebuffer.canvasHeight)
                 }
             case .picture(let path, let x, let y):
                 if let picture = pictures.picture(at: path) { framebuffer.drawPicture(picture, x: x + dx, y: y + dy) }

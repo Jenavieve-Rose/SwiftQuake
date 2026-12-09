@@ -5,12 +5,21 @@
 
 /// One entry of the video modes menu: a screen size, in a window or full screen.
 public struct VideoMode: Sendable, Equatable {
+    /// The screen's size; 0 by 0 for the display-matched mode, whose size comes from the display.
     public let width: Int
     public let height: Int
     public let isFullScreen: Bool
+    /// SwiftQuake's own last mode: the largest 4:3 screen the display holds, pillarboxed. WinQuake has none.
+    public var matchesDisplay: Bool { width == 0 }
+
+    public init(width: Int, height: Int, isFullScreen: Bool) {
+        self.width = width
+        self.height = height
+        self.isFullScreen = isFullScreen
+    }
 
     /// VID_GetModeDescription: `320x200`.
-    public var name: String { "\(width)x\(height)" }
+    public var name: String { matchesDisplay ? "native 4:3" : "\(width)x\(height)" }
     /// VID_GetModeDescription2: `320x200 fullscreen` or `640x480 windowed`.
     public var longName: String { name + (isFullScreen ? " fullscreen" : " windowed") }
 
@@ -21,6 +30,18 @@ public struct VideoMode: Sendable, Equatable {
             (320, 200), (320, 240), (640, 400), (640, 480), (800, 600), (1024, 768), (1152, 864), (1280, 720),
             (1280, 768), (1280, 800), (1280, 960), (1280, 1024),
         ].map { VideoMode(width: $0.0, height: $0.1, isFullScreen: true) }
+        + [VideoMode(width: 0, height: 0, isFullScreen: true)]
+
+    /// The display-matched mode's screen on a display `width` by `height` pixels: as many rows as the display
+    /// has (up to `largestHeight`) and four thirds as many columns, so a wide display shows black bars at the
+    /// sides. Rows are a multiple of six so the columns come out a whole multiple of eight.
+    public static func displayMatchedSize(
+        displayWidth width: Int, displayHeight height: Int, largestHeight: Int
+    ) -> (width: Int, height: Int) {
+        var rows = min(height, width * 3 / 4, largestHeight)
+        rows = max(rows - rows % 6, 240)
+        return (rows * 4 / 3, rows)
+    }
 
     public static let windowedCount = 3
     /// `_vid_default_mode_win`'s default: 320x200 full screen.

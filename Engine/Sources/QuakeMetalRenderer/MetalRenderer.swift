@@ -204,9 +204,10 @@ public final class MetalRenderer {
         // and never so large that 320 by 200 no longer fits.
         let relative = Int((Double(height) * 0.0026).rounded())
         var scale = display.hudScale > 0 ? display.hudScale : max(1, min(relative, height / 200, width / 320))
+        // The canvas keeps to WinQuake's own MAXWIDTH and MAXHEIGHT.
+        let (largestWidth, largestHeight) = (1280, 1024)
         scale = max(
-            scale, (width + ScreenGeometry.maximumWidth - 1) / ScreenGeometry.maximumWidth,
-            (height + ScreenGeometry.maximumHeight - 1) / ScreenGeometry.maximumHeight)
+            scale, (width + largestWidth - 1) / largestWidth, (height + largestHeight - 1) / largestHeight)
         return ScreenGeometry(
             width: width / scale, height: height / scale, displayAspect: Double(width) / Double(height))
     }
