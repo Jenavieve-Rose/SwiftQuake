@@ -19,7 +19,6 @@ struct GameWindowView: View {
             .frame(minWidth: 480, minHeight: 300)
         } else {
             GameViewRepresentable(choice: choice, failure: $failure)
-                .ignoresSafeArea()
                 .frame(minWidth: 320, minHeight: 200)
                 .navigationTitle(GameDataLibrary.title(of: choice.game))
         }
@@ -125,15 +124,18 @@ final class GameWindowCoordinator {
         view?.stop()
     }
 
-    /// Sizes the window to three times 320 by 200. Borderless full screen is the Mac's own: its own Space, no
+    /// Sizes the window near three times 320 by 200; the view then snaps it to a whole multiple of the screen.
+    /// The content sits below the title bar, never under it. Borderless full screen is the Mac's own: its own Space, no
     /// title bar, no menu bar.
     private func placeWindow(fullScreen: Bool) {
         guard !hasPlacedWindow, let window = view?.window else { return }
         hasPlacedWindow = true
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.backgroundColor = .black
+        window.styleMask.remove(.fullSizeContentView)
+        window.titlebarAppearsTransparent = false
         window.contentMinSize = NSSize(width: 320, height: 200)
-        window.setContentSize(NSSize(width: 960, height: 600))
+        view?.fitWindow(near: NSSize(width: 960, height: 600))
         window.center()
         if fullScreen, !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
     }

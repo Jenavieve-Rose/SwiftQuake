@@ -12,6 +12,7 @@
 		08C99E9CF7A74902A89C4D1E /* QuakeMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 5935F3E32B7D94BD269A485C /* QuakeMetalRenderer */; };
 		1499F89A01EEC4FADE05950B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 309A5238E286CBD731ACD7CC /* Assets.xcassets */; };
 		1972E9523E207DD496737D4D /* MusicPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */; };
+		1B37306DCF703856E9CB728A /* WindowFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9D55A2F4A643F47D0E9CF6 /* WindowFitTests.swift */; };
 		1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */; };
 		22C23DAB2F5B9B749750A059 /* QuakeServer in Frameworks */ = {isa = PBXBuildFile; productRef = AD0DE69C84E3EBD1B70221E4 /* QuakeServer */; };
 		268C407A423C57ACF54CF3AA /* QuakeSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = A1AE43EA0360FE40E55D6512 /* QuakeSoftwareRenderer */; };
@@ -29,6 +30,7 @@
 		88A0BD48AB31FA48E342F476 /* QuakeClient in Frameworks */ = {isa = PBXBuildFile; productRef = C2BC4FA1054EB24D97DA9944 /* QuakeClient */; };
 		8C6F82FA536C607A1766B154 /* QuakeMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 67103A452A6110617FCD28A7 /* QuakeMetalRenderer */; };
 		922B94EB02B6B3F039CA1594 /* QuakeAssets in Frameworks */ = {isa = PBXBuildFile; productRef = B1D27D0E779F42F3F8A3AF2D /* QuakeAssets */; };
+		93CA341FD67148051596AE69 /* WindowFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C7D100E11375D67D9B3F00 /* WindowFit.swift */; };
 		9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C68667366DFB9CCFC9133D /* MusicPlayer.swift */; };
 		A0F3B7707F07E98B17C5FC77 /* QuakeFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F4896150B45A533E137DE5D6 /* QuakeFoundation */; };
 		A42234CE4F3EBAE2091DFF25 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 084436BA9A0A0852B08890D6 /* QuakeHost */; };
@@ -64,7 +66,9 @@
 		7C565AA0D9F46D0A3AF62CEF /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		85F7FD9E2813CBB417999309 /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
 		8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftQuakeApp.swift; sourceTree = "<group>"; };
+		95C7D100E11375D67D9B3F00 /* WindowFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFit.swift; sourceTree = "<group>"; };
 		A56F1753CFA927A43B5DD851 /* SwiftQuakeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftQuakeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD9D55A2F4A643F47D0E9CF6 /* WindowFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFitTests.swift; sourceTree = "<group>"; };
 		C3876D4C34901E06E8DD9DB7 /* Engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Engine; path = Engine; sourceTree = SOURCE_ROOT; };
 		CE8F3A96D5A5784517B0B034 /* GameDataLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibrary.swift; sourceTree = "<group>"; };
 		D1171FBB55D088C39BBEA986 /* GameLoopTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLoopTests.swift; sourceTree = "<group>"; };
@@ -145,6 +149,7 @@
 				D1171FBB55D088C39BBEA986 /* GameLoopTests.swift */,
 				E978FD88F0A2703FD0771658 /* LaunchSettingsTests.swift */,
 				FD1739B71D929A5F899E4ADF /* MusicPlayerTests.swift */,
+				AD9D55A2F4A643F47D0E9CF6 /* WindowFitTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -164,6 +169,7 @@
 				4EFC545AEDECACB92B4FCA58 /* LaunchView.swift */,
 				66C68667366DFB9CCFC9133D /* MusicPlayer.swift */,
 				8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */,
+				95C7D100E11375D67D9B3F00 /* WindowFit.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -288,6 +294,7 @@
 				0260C91C1ABF7AF503745247 /* GameLoopTests.swift in Sources */,
 				D7B8FF67F16857F708F79EE2 /* LaunchSettingsTests.swift in Sources */,
 				1972E9523E207DD496737D4D /* MusicPlayerTests.swift in Sources */,
+				1B37306DCF703856E9CB728A /* WindowFitTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -306,6 +313,7 @@
 				82C48F3029B3F1D0195A2952 /* LaunchView.swift in Sources */,
 				9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */,
 				766BA0BAA982B1B8EFD99AF0 /* SwiftQuakeApp.swift in Sources */,
+				93CA341FD67148051596AE69 /* WindowFit.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

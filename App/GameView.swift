@@ -15,6 +15,9 @@ final class GameView: NSView {
     private var displayLink: CADisplayLink?
     private var heldModifiers: NSEvent.ModifierFlags = []
     private var isMouseCaptured = false
+    /// The whole-multiple sizing the window has, or nil while it resizes freely.
+    private var windowFit: WindowFit?
+    private var liveResizeObserver: (any NSObjectProtocol)?
     var controller: GameController? {
         didSet { metalLayer.device = controller?.display.metal.device }
     }
@@ -38,11 +41,15 @@ final class GameView: NSView {
         super.viewDidMoveToWindow()
         displayLink?.invalidate()
         displayLink = nil
+        if let liveResizeObserver { NotificationCenter.default.removeObserver(liveResizeObserver) }
+        liveResizeObserver = nil
         guard let window else {
             releaseMouse()
             return
         }
         updateBackingScale()
+        windowFit = nil
+        observeLiveResize(of: window)
         window.makeFirstResponder(self)
         let link = displayLink(target: self, selector: #selector(step(_:)))
         link.add(to: .main, forMode: .common)
@@ -52,6 +59,7 @@ final class GameView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         updateBackingScale()
+        windowFit = nil
     }
 
     private func updateBackingScale() {
@@ -62,6 +70,7 @@ final class GameView: NSView {
         guard let controller else { return }
         let isFullScreen = window?.styleMask.contains(.fullScreen) == true
         controller.tick(timestamp: link.timestamp, target: target, isFullScreen: isFullScreen)
+        updateWindowFit(isFullScreen: isFullScreen)
         if let request = controller.windowRequest {
             controller.windowRequest = nil
             perform(request, isFullScreen: isFullScreen)
@@ -77,12 +86,62 @@ final class GameView: NSView {
             if wanted != isFullScreen { window.toggleFullScreen(nil) }
         case .windowed(let width, let height):
             if isFullScreen { window.toggleFullScreen(nil) }
-            window.setContentSize(NSSize(width: width, height: height))
+            fitWindow(near: NSSize(width: width, height: height))
             window.center()
         }
     }
 
+    // MARK: Window size
+
+    /// Keeps a window's content a whole multiple of the screen's shown size: the resize handle steps by one
+    /// multiple, and a new screen size snaps the window to the nearest one.
+    private func updateWindowFit(isFullScreen: Bool) {
+        guard let window, let unit = controller?.windowUnit else {
+            if windowFit != nil, let window {
+                window.contentResizeIncrements = NSSize(width: 1, height: 1)
+                window.contentMinSize = WindowFit.minimumSize
+            }
+            windowFit = nil
+            return
+        }
+        let fit = WindowFit(pixelWidth: unit.width, pixelHeight: unit.height, backingScale: window.backingScaleFactor)
+        guard fit != windowFit else { return }
+        windowFit = fit
+        window.contentMinSize = fit.size(multiple: fit.smallestMultiple)
+        window.contentResizeIncrements = fit.unit
+        if !isFullScreen { fitWindow(near: window.contentLayoutRect.size) }
+    }
+
+    /// Sizes the window to the whole multiple nearest `size` that fits on its screen, keeping its top-left corner.
+    func fitWindow(near size: NSSize) {
+        guard let window, let fit = windowFit, !window.styleMask.contains(.fullScreen) else {
+            window?.setContentSize(size)
+            return
+        }
+        let screenFrame = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
+        let space = window.contentRect(forFrameRect: screenFrame).size
+        let content = fit.size(multiple: fit.multiple(near: size, fitting: space))
+        guard content != window.contentLayoutRect.size else { return }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(window.constrainFrameRect(frame, to: window.screen), display: true)
+    }
+
+    /// A drag that ends between multiples (or a tiled or zoomed window) settles on the nearest one.
+    private func observeLiveResize(of window: NSWindow) {
+        liveResizeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let window = self.window else { return }
+                self.fitWindow(near: window.contentLayoutRect.size)
+            }
+        }
+    }
+
     func stop() {
+        if let liveResizeObserver { NotificationCenter.default.removeObserver(liveResizeObserver) }
+        liveResizeObserver = nil
         displayLink?.invalidate()
         displayLink = nil
         releaseMouse()

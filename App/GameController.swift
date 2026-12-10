@@ -30,6 +30,9 @@ final class GameController {
     private var writtenDrawable: (Int, Int) = (0, 0)
     /// What the window should do next: set by the video menu, carried out by the view.
     var windowRequest: WindowRequest?
+    /// The screen's shown size in device pixels: a windowed game is sized in whole multiples of it, so the
+    /// picture fills the window. Nil when the screen follows the window's own shape.
+    private(set) var windowUnit: (width: Int, height: Int)?
     /// Called when the player quits from the game's menu or console.
     var onQuit: () -> Void = {}
 
@@ -161,6 +164,15 @@ final class GameController {
                 "_vid_default_mode_win", Float(VideoMode.defaultMode)))
         target.scaling = number("vid_integerscale", 0) != 0 ? .integer : .aspectCorrect
         let video = VideoMode.all[mode]
+        defer {
+            let screen = display.software.screen
+            windowUnit =
+                video.matchesDisplay
+                ? nil
+                : target.scaling == .integer
+                    ? (screen.width, screen.height)
+                    : (screen.width, Int((Double(screen.width) / screen.displayAspect).rounded()))
+        }
         if video.matchesDisplay {
             // The display-matched mode follows the drawable, so it settles once full screen is reached.
             let layout = target.layout
@@ -204,6 +216,7 @@ final class GameController {
         if resolution != display.metal.resolution { display.metal.resolution = resolution }
         target.scaling = options.fillsWindow ? .fill : .aspectCorrect
         target.screen = .classic
+        windowUnit = options.fillsWindow ? nil : (320, 240)
     }
 
     private func number(_ name: String, _ fallback: Float) -> Float {
