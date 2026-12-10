@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import Foundation
+import QuakeAssets
+import QuakeFoundation
+import QuakeServer
+import QuakeVM
+
+/// The profile and protocol a level loads with, and why (2.0 design, section 6).
+///
+/// Classic is the default. A level is extended when its map is BSP2 or 2PSB, when its QuakeC calls a builtin WinQuake
+/// does not have, when `sv_protocol` asks for more than 15, or when spawning it under the classic limits overflows
+/// one. The reasons are logged, so a retail install can never drift onto the new code path unnoticed.
+///
+/// Limits are tested by spawning, not by counting the entity lump: WinQuake frees the entities a skill or
+/// deathmatch flag inhibits and reuses their slots, so a lump of more than 600 entries can spawn classic (the
+/// mission pack's `hip1m1` has 668).
+public struct ProfileSelection: Sendable, Equatable, CustomStringConvertible {
+    /// One reason a level needs the extended profile.
+    public enum Reason: Sendable, Equatable, CustomStringConvertible {
+        /// The map is not BSP version 29: `BSP2`, `2PSB` or another version number.
+        case mapFormat(String)
+        /// Spawning the level under the classic limits overflows one (`ED_Alloc` or a precache list).
+        case classicOverflow(String)
+        /// `progs.dat` does not load under WinQuake's rules (version 6, its types, its bounds).
+        case programFormat(String)
+        /// QuakeC calls a builtin slot WinQuake leaves empty or does not have.
+        case extensionBuiltin(name: String, number: Int)
+        /// `sv_protocol` is above 15.
+        case protocolSetting(Int32)
+
+        public var description: String {
+            switch self {
+            case .mapFormat(let format): "map format \(format)"
+            case .classicOverflow(let message): "classic spawn fails: \(message)"
+            case .programFormat(let message): message
+            case .extensionBuiltin(let name, let number): "QuakeC calls builtin #\(number) \(name)"
+            case .protocolSetting(let version): "sv_protocol \(version)"
+            }
+        }
+    }
+
+    public let profile: EngineProfile
+    public let protocolVersion: Int32
+    public let reasons: [Reason]
+
+    /// One line: the profile, the protocol and the reasons. More than three extension builtins are counted, not
+    /// listed.
+    public var description: String {
+        var shown = reasons.filter { if case .extensionBuiltin = $0 { false } else { true } }.map(\.description)
+        let builtins = reasons.compactMap { reason -> String? in
+            if case .extensionBuiltin(let name, let number) = reason { "#\(number) \(name)" } else { nil }
+        }
+        if builtins.count > 3 {
+            let first = builtins.prefix(3).joined(separator: ", ")
+            shown.append("QuakeC calls \(builtins.count) extension builtins (\(first), …)")
+        } else if !builtins.isEmpty {
+            shown.append("QuakeC calls " + builtins.joined(separator: ", "))
+        }
+        return "profile \(profile.rawValue)\tprotocol \(protocolVersion)"
+            + (shown.isEmpty ? "" : "\t" + shown.joined(separator: "; "))
+    }
+
+    /// Selects from the raw `progs.dat`: a program that WinQuake's loader refuses is itself a reason.
+    public static func select(
+        level name: String, mapData: Data, programData: Data, resources: (any LevelResourceProvider)?,
+        requestedProtocol: Int32 = QuakeProtocol.version
+    ) -> ProfileSelection {
+        do {
+            let program = try QuakeProgram(data: programData, file: "progs.dat")
+            return select(
+                level: name, mapData: mapData, program: program, resources: resources,
+                requestedProtocol: requestedProtocol)
+        } catch {
+            let reason = Reason.programFormat(String(describing: error))
+            return ProfileSelection(
+                profile: .extended, protocolVersion: max(requestedProtocol, EngineProfile.extended.defaultProtocol),
+                reasons: [reason])
+        }
+    }
+
+    /// Selects for the level `name` from its map file's bytes, its progs and the requested `sv_protocol`. When
+    /// nothing else has chosen extended, the level is spawned under the classic limits to see whether it fits.
+    public static func select(
+        level name: String, mapData: Data, program: QuakeProgram, resources: (any LevelResourceProvider)?,
+        requestedProtocol: Int32 = QuakeProtocol.version
+    ) -> ProfileSelection {
+        var reasons: [Reason] = []
+        let header = Array(mapData.prefix(4))
+        let version = header.count == 4 ? header.reversed().reduce(Int32(0)) { $0 << 8 | Int32($1) } : -1
+        var classicMap: BSPMap?
+        if version != BSPMap.version {
+            let text = String(decoding: header, as: UTF8.self)
+            reasons.append(.mapFormat(["BSP2", "2PSB"].contains(text) ? text : "version \(version)"))
+        } else {
+            classicMap = try? BSPMap(data: mapData, file: "maps/\(name).bsp", source: "")
+        }
+        reasons += extensionCalls(in: program)
+        if requestedProtocol > QuakeProtocol.version { reasons.append(.protocolSetting(requestedProtocol)) }
+        if reasons.isEmpty, let classicMap {
+            do {
+                _ = try GameServer.spawnLevel(
+                    named: name, map: classicMap, program: program, resources: resources, recordsTrace: false)
+            } catch {
+                if let overflow = classicOverflow(error.fault) { reasons.append(.classicOverflow(overflow)) }
+            }
+        }
+        let profile: EngineProfile = reasons.isEmpty ? .classic : .extended
+        return ProfileSelection(
+            profile: profile, protocolVersion: max(requestedProtocol, profile.defaultProtocol), reasons: reasons)
+    }
+
+    static let callOpcodes: Set<Opcode> = [.call0, .call1, .call2, .call3, .call4, .call5, .call6, .call7, .call8]
+
+    /// The faults that mean a level does not fit the classic limits, as opposed to a broken level.
+    static func classicOverflow(_ fault: VirtualMachineError.Fault) -> String? {
+        switch fault {
+        case .noFreeEntities: fault.description
+        case .programError(let message) where message.hasSuffix(": overflow"): message
+        default: nil
+        }
+    }
+
+    /// The extension probe. Progs call it only behind `cvar("pr_checkextension")`, which WinQuake leaves at 0, so
+    /// a classic engine never reaches it (the 2021 mission-pack progs carry it this way).
+    static let checkExtension = 99
+
+    /// Whether WinQuake's `pr_builtin[]` leaves slot `number` empty or ends before it.
+    static func isMissingFromWinQuake(_ number: Int) -> Bool {
+        guard let builtin = Builtin(rawValue: number) else { return true }
+        return builtin.provider == .none
+    }
+
+    /// Builtins that a call statement reaches directly and that WinQuake's `pr_builtin[]` does not fill.
+    static func extensionCalls(in program: QuakeProgram) -> [Reason] {
+        var found: [Int: Reason] = [:]
+        for statement in program.statements where callOpcodes.contains(statement.opcode) {
+            guard program.initialGlobals.indices.contains(statement.a) else { continue }
+            let index = Int(program.initialGlobals[statement.a])
+            guard program.functions.indices.contains(index),
+                case .builtin(let number) = program.functions[index].body, number != checkExtension,
+                Self.isMissingFromWinQuake(number)
+            else { continue }
+            found[number] = .extensionBuiltin(name: program.functions[index].name, number: number)
+        }
+        return found.keys.sorted().compactMap { found[$0] }
+    }
+}

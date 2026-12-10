@@ -151,5 +151,10 @@ extension ServerRuntime {
             }
             levelBuiltins.signon.writeBytes(signon.bytes)
         }
+        // WinQuake's sign-on is a fixed buffer; SZ_GetSpace stops the level when it fills (sv_main.c, common.c).
+        let signonLimit = EngineProfile.classic.limits.signon
+        if signonLimit.overflow == .hostError && levelBuiltins.signon.count > signonLimit.capacity {
+            throw .programError("SZ_GetSpace: overflow without allowoverflow set")
+        }
     }
 }

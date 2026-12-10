@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/sv_phys.c
++++ b/Quake/sv_phys.c
+@@ -721,7 +721,7 @@
+ */
+ 
+ // 0=off; 1=legacy DIST_EPSILON nudge, clients only; 2=legacy nudge, all entities; 3=robust pusher contact (default)
+-cvar_t sv_gameplayfix_elevators = {"sv_gameplayfix_elevators", "3", CVAR_NONE};
++cvar_t sv_gameplayfix_elevators = {"sv_gameplayfix_elevators", "0", /* ledger L09: WinQuake behaviour */ CVAR_NONE};
+ 
+ // Private C-side movement frame for pusher support. QuakeC still observes the
+ // normal FL_ONGROUND, groundentity, origin and velocity contract.

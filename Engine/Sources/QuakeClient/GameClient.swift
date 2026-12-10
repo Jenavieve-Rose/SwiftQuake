@@ -10,7 +10,7 @@ import QuakeFoundation
 /// `makeFrame()`. The client owns the random generator that WinQuake's host and client effects share.
 public struct GameClient: Sendable {
     /// Entity numbers run below this (`MAX_EDICTS`).
-    public static let maximumEntities = 600
+    public static let maximumEntities = EngineProfile.classic.limits.clientEntities.capacity
     /// The sign-on stage at which the client is in the game (`SIGNONS`).
     public static let signedOn = 4
 

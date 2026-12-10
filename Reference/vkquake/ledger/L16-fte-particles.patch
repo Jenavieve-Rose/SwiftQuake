@@ -1,0 +1,30 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/r_part_fte.c
++++ b/Quake/r_part_fte.c
+@@ -28,7 +28,7 @@
+ 
+ #include "quakedef.h"
+ 
+-cvar_t r_fteparticles = {"r_fteparticles", "1", CVAR_ARCHIVE_GAME};
++cvar_t r_fteparticles = {"r_fteparticles", "0", /* ledger L16: WinQuake behaviour */ CVAR_ARCHIVE_GAME};
+ 
+ #define USE_DECALS
+ #define Con_Printf Con_SafePrintf
+@@ -6658,7 +6658,7 @@
+ 	VectorScale (vright, 1.5, pright);
+ 
+ 	flurrytime -= p_frametime;
+-	if (flurrytime < 0)
++	if (flurrytime < 0 && r_fteparticles.value) // ledger L16: WinQuake has no scripted particles to draw randoms for
+ 	{
+ 		p_doflurry = true;
+ 		flurrytime = 0.1 + frandom () * 0.3;
+@@ -6767,7 +6767,7 @@
+ 
+ 	particle_trace_limit = q_max ((int)r_particle_tracelimit.value, 0);
+ 	Atomic_StoreUInt32 (&particle_traces_used, 0);
+-	particle_update_seed = COM_Rand ();
++	particle_update_seed = r_fteparticles.value ? COM_Rand () : 0; // ledger L16
+ 	CL_PrepareTraceLineEntities ();
+ }
+ 

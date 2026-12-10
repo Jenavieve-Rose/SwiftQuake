@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 456" width="760" height="456" role="img" aria-label="Roadmap progress by phase">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 606" width="860" height="606" role="img" aria-label="Roadmap progress by phase">
 
 <style>
   svg { --surface:#ffffff; --text:#191919; --muted:#666666; --grid:#e4e4e4; --track:#ececec;
@@ -17,52 +17,57 @@
   .track { fill: var(--track); }
   .grid { stroke: var(--grid); stroke-width: 1; }
 </style>
-<rect class="bg" width="760" height="456" rx="12"/>
-<text class="title" x="24" y="34">Roadmap: eleven gated phases</text>
-<text class="subtitle" x="24" y="54">Checklist rows ticked in the design doc (chunks, tests and audit items)</text>
-<text class="label" x="238" y="94" text-anchor="end">Phase 0 · Project foundation</text>
-<rect class="track" x="250" y="82" width="430" height="16" rx="4"/>
-<path d="M250,82 H676.0 Q680.0,82 680.0,86 V94 Q680.0,98 676.0,98 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="94">12/12</text>
-<text class="label" x="238" y="124" text-anchor="end">Phase 1 · Core runtime</text>
-<rect class="track" x="250" y="112" width="430" height="16" rx="4"/>
-<path d="M250,112 H676.0 Q680.0,112 680.0,116 V124 Q680.0,128 676.0,128 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="124">17/17</text>
-<text class="label" x="238" y="154" text-anchor="end">Phase 2 · Game data</text>
-<rect class="track" x="250" y="142" width="430" height="16" rx="4"/>
-<path d="M250,142 H676.0 Q680.0,142 680.0,146 V154 Q680.0,158 676.0,158 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="154">19/19</text>
-<text class="label" x="238" y="184" text-anchor="end">Phase 3 · QuakeC VM</text>
-<rect class="track" x="250" y="172" width="430" height="16" rx="4"/>
-<path d="M250,172 H676.0 Q680.0,172 680.0,176 V184 Q680.0,188 676.0,188 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="184">14/14</text>
-<text class="label" x="238" y="214" text-anchor="end">Phase 4 · Client and demos</text>
-<rect class="track" x="250" y="202" width="430" height="16" rx="4"/>
-<path d="M250,202 H676.0 Q680.0,202 680.0,206 V214 Q680.0,218 676.0,218 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="214">17/17</text>
-<text class="label" x="238" y="244" text-anchor="end">Phase 5 · Software renderer</text>
-<rect class="track" x="250" y="232" width="430" height="16" rx="4"/>
-<path d="M250,232 H676.0 Q680.0,232 680.0,236 V244 Q680.0,248 676.0,248 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="244">15/15</text>
-<text class="label" x="238" y="274" text-anchor="end">Phase 6 · Server and playable map</text>
-<rect class="track" x="250" y="262" width="430" height="16" rx="4"/>
-<path d="M250,262 H676.0 Q680.0,262 680.0,266 V274 Q680.0,278 676.0,278 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="274">16/16</text>
-<text class="label" x="238" y="304" text-anchor="end">Phase 7 · Metal renderer</text>
-<rect class="track" x="250" y="292" width="430" height="16" rx="4"/>
-<path d="M250,292 H676.0 Q680.0,292 680.0,296 V304 Q680.0,308 676.0,308 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="304">15/15</text>
-<text class="label" x="238" y="334" text-anchor="end">Phase 8 · Player experience</text>
-<rect class="track" x="250" y="322" width="430" height="16" rx="4"/>
-<path d="M250,322 H676.0 Q680.0,322 680.0,326 V334 Q680.0,338 676.0,338 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="334">14/14</text>
-<text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking</text>
-<rect class="track" x="250" y="352" width="430" height="16" rx="4"/>
-<path d="M250,352 H676.0 Q680.0,352 680.0,356 V364 Q680.0,368 676.0,368 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="364">14/14</text>
-<text class="label" x="238" y="394" text-anchor="end">Phase 10 · Mission packs and release</text>
-<rect class="track" x="250" y="382" width="430" height="16" rx="4"/>
-<path d="M250,382 H676.0 Q680.0,382 680.0,386 V394 Q680.0,398 676.0,398 H250 Z" style="fill:var(--s1)"/>
-<text class="value" x="690" y="394">12/12</text>
-<text class="note" x="24" y="438">A phase closes only when every row is ticked and Scripts/verify.sh is green.</text>
+<rect class="bg" width="860" height="606" rx="12"/>
+<text class="title" x="24" y="34">Roadmap 2.0: sixteen gated phases</text>
+<text class="subtitle" x="24" y="54">Checklist rows ticked in the 2.0 design doc (1.x, Phases 0–10, is closed)</text>
+<text class="label" x="348" y="94" text-anchor="end">Phase 11 · Foundation and vkQuake oracle</text>
+<rect class="track" x="360" y="82" width="420" height="16" rx="4"/>
+<path d="M360,82 H776.0 Q780.0,82 780.0,86 V94 Q780.0,98 776.0,98 H360 Z" style="fill:var(--s1)"/>
+<text class="value" x="790" y="94">21/21</text>
+<text class="label" x="348" y="124" text-anchor="end">Phase 12 · Formats, file system and limits</text>
+<rect class="track" x="360" y="112" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="124">0/20</text>
+<text class="label" x="348" y="154" text-anchor="end">Phase 13 · Demos and protocols</text>
+<rect class="track" x="360" y="142" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="154">0/20</text>
+<text class="label" x="348" y="184" text-anchor="end">Phase 14 · QuakeC extensions</text>
+<rect class="track" x="360" y="172" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="184">0/18</text>
+<text class="label" x="348" y="214" text-anchor="end">Phase 15 · Server scale</text>
+<rect class="track" x="360" y="202" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="214">0/16</text>
+<text class="label" x="348" y="244" text-anchor="end">Phase 16 · True-colour Metal: core</text>
+<rect class="track" x="360" y="232" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="244">0/20</text>
+<text class="label" x="348" y="274" text-anchor="end">Phase 17 · True-colour Metal: effects</text>
+<rect class="track" x="360" y="262" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="274">0/17</text>
+<text class="label" x="348" y="304" text-anchor="end">Phase 18 · Client and GPU scale</text>
+<rect class="track" x="360" y="292" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="304">0/17</text>
+<text class="label" x="348" y="334" text-anchor="end">Phase 19 · Client-side QuakeC and scripted particles</text>
+<rect class="track" x="360" y="322" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="334">0/15</text>
+<text class="label" x="348" y="364" text-anchor="end">Phase 20 · Audio 2.0</text>
+<rect class="track" x="360" y="352" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="364">0/16</text>
+<text class="label" x="348" y="394" text-anchor="end">Phase 21 · Models and re-release content</text>
+<rect class="track" x="360" y="382" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="394">0/15</text>
+<text class="label" x="348" y="424" text-anchor="end">Phase 22 · Software renderer 2.0 and the indexed fold</text>
+<rect class="track" x="360" y="412" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="424">0/16</text>
+<text class="label" x="348" y="454" text-anchor="end">Phase 23 · Player experience 2.0</text>
+<rect class="track" x="360" y="442" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="454">0/17</text>
+<text class="label" x="348" y="484" text-anchor="end">Phase 24 · Tracker music</text>
+<rect class="track" x="360" y="472" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="484">0/13</text>
+<text class="label" x="348" y="514" text-anchor="end">Phase 25 · Advanced lighting</text>
+<rect class="track" x="360" y="502" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="514">0/12</text>
+<text class="label" x="348" y="544" text-anchor="end">Phase 26 · Release 2.0</text>
+<rect class="track" x="360" y="532" width="420" height="16" rx="4"/>
+<text class="value" x="790" y="544">0/16</text>
+<text class="note" x="24" y="588">A phase closes when every row is ticked and verify.sh, parity.sh and parity2.sh are green.</text>
 </svg>

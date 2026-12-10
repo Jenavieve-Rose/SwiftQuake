@@ -4,6 +4,7 @@
 import QuakeAssets
 import QuakeClient
 import QuakeFoundation
+import QuakeNetworking
 import QuakeServer
 import QuakeVM
 
@@ -16,7 +17,24 @@ extension ScriptedPlay {
     public static func campaign(
         assets: GameAssets, map: String, observe: (_ step: String, _ frame: RenderFrame?) throws -> Void = { _, _ in }
     ) throws -> String {
+        try playCampaign(assets: assets, map: map, recordsDatagrams: false, observe: observe).table
+    }
+
+    /// The campaign checkpoint of `map` with every message the server delivered to its local client, for the
+    /// wire golden (`QuakeHostTests/Fixtures/wire-golden.tsv`).
+    public static func campaignRecording(
+        assets: GameAssets, map: String
+    ) throws -> (table: String, datagrams: [ChannelMessage]) {
+        var run = try playCampaign(assets: assets, map: map, recordsDatagrams: true) { _, _ in }
+        return (run.table, run.session.takeServerDatagrams())
+    }
+
+    private static func playCampaign(
+        assets: GameAssets, map: String, recordsDatagrams: Bool,
+        observe: (_ step: String, _ frame: RenderFrame?) throws -> Void
+    ) throws -> CampaignRun {
         var run = CampaignRun(session: try GameSession(assets: assets))
+        run.session.recordsServerDatagrams = recordsDatagrams
         run.session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: ["+map", map])
         try run.signOn()
         run.session.enqueue("god\n")
@@ -42,7 +60,7 @@ extension ScriptedPlay {
             try run.frames(60)
             run.addRow("exit", 0, observe: observe)
         }
-        return run.table
+        return run
     }
 }
 

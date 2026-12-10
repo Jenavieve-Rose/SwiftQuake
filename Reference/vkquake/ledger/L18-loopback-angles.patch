@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/net_loop.c
++++ b/Quake/net_loop.c
+@@ -97,7 +97,7 @@
+ 	loop_client->driverdata = (void *)loop_server;
+ 	loop_server->driverdata = (void *)loop_client;
+ 
+-	loop_client->proquake_angle_hack = loop_server->proquake_angle_hack = true;
++	loop_client->proquake_angle_hack = loop_server->proquake_angle_hack = false; // ledger L18: WinQuake sends byte angles locally too
+ 
+ 	return loop_client;
+ }

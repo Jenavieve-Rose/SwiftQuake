@@ -2,6 +2,8 @@
 // The scan-line structures follow id Software's WinQuake r_shared.h (edge_t, surf_t, espan_t) and the pool
 // sizes of r_shared.h and r_main.c (NUMSTACKEDGES, NUMSTACKSURFACES, MAXSPANS).
 
+import QuakeFoundation
+
 /// A screen-space polygon edge waiting to be scanned (`edge_t`). `u` is a 12.20 fixed-point column.
 struct ScanEdge: Sendable {
     var u: Int32 = 0
@@ -54,14 +56,14 @@ struct Span: Sendable {
 
 /// The fixed pools WinQuake allocates on the stack each frame, and the reserved list nodes.
 enum ScanLimits {
-    static let edgeCapacity = 2400
-    static let surfaceCapacity = 800
-    static let spanCapacity = 3000
+    static let edgeCapacity = EngineProfile.classic.limits.edges.capacity
+    static let surfaceCapacity = EngineProfile.classic.limits.surfaces.capacity
+    static let spanCapacity = EngineProfile.classic.limits.spans.capacity
     /// Faces per brush entity after clipping into world leaves (`MAX_BMODEL_VERTS`, `MAX_BMODEL_EDGES`).
     static let brushVertexCapacity = 500
     static let brushEdgeCapacity = 1000
     /// The visible-entity list holds at most this many entries (`MAX_VISEDICTS`).
-    static let visibleEntityCapacity = 256
+    static let visibleEntityCapacity = EngineProfile.classic.limits.visibleEntities.capacity
 }
 
 /// Indices of the four list nodes that bracket the active edge table, ahead of the emitted edges.

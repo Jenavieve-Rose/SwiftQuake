@@ -1,0 +1,38 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/pr_edict.c
++++ b/Quake/pr_edict.c
+@@ -74,19 +74,25 @@
+ */
+ edict_t *ED_Alloc (void)
+ {
+-	// get head of FIFO, if not empty
+-	edict_t *e = (qcvm->free_list.size > 0) ? EDICT_NUM (qcvm->free_list.circular_buffer[qcvm->free_list.head_index]) : NULL;
+-
+-	if (e && ((e->freetime < MAX_EDICT_FREETIME_ALWAYS_REUSE) || (qcvm->time - e->freetime) > MIN_EDICT_AGE_FOR_REUSE))
++	// ledger L20: WinQuake pr_edict.c ED_Alloc reuses the lowest-numbered free entity old enough, not the first freed
++	edict_t *e = NULL;
++	for (int i = (qcvm == &sv.qcvm ? svs.maxclients : 0) + 1; i < qcvm->num_edicts; i++)
+ 	{
+-		assert (e->free && !e->retain_count);
++		edict_t *candidate = EDICT_NUM (i);
++		if (candidate->free && !candidate->retain_count &&
++			((candidate->freetime < MAX_EDICT_FREETIME_ALWAYS_REUSE) || (qcvm->time - candidate->freetime) > MIN_EDICT_AGE_FOR_REUSE))
++		{
++			e = candidate;
++			break;
++		}
++	}
++
++	if (e)
++	{
++		ED_RemoveFromFreeList (e);
+ 		memset (&e->v, 0, qcvm->progs->entityfields * 4);
+ 		e->free = false;
+ 
+-		// pop HEAD
+-		qcvm->free_list.head_index = (qcvm->free_list.head_index + 1) % MAX_EDICTS;
+-		qcvm->free_list.size -= 1;
+-
+ 		if (ED_ALLOC_HOOK)
+ 			ED_ALLOC_HOOK (e);
+ 

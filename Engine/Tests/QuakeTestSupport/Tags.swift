@@ -6,4 +6,6 @@ extension Tag {
     @Tag public static var retailData: Tag
     /// Compares SwiftQuake against traces captured from the original C engine.
     @Tag public static var parity: Tag
+    /// Needs a community mod beside `id1` (`ModData`). Skipped, with the reason, when it is absent.
+    @Tag public static var modData: Tag
 }

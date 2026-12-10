@@ -1,0 +1,65 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/pr_edict.c
++++ b/Quake/pr_edict.c
+@@ -1847,6 +1847,7 @@
+ 
+ 		SV_ReserveSignonSpace (512);
+ 
++		Ref_SpawnEntity (NUM_FOR_EDICT (ent), PR_GetString (ent->v.classname));
+ 		pr_global_struct->self = EDICT_TO_PROG (ent);
+ 		PR_ExecuteProgram (func - qcvm->functions);
+ 	}
+--- a/Quake/sv_main.c
++++ b/Quake/sv_main.c
+@@ -3528,6 +3528,7 @@
+ 	ED_LoadFromFile (qcvm->worldmodel->entities);
+ 
+ 	sv.active = true;
++	Ref_SpawnComplete ();
+ 
+ 	SV_Precache_Model ("progs/player.mdl"); // Spike -- SV_CreateBaseline depends on this model.
+ 
+--- a/Quake/pr_exec.c
++++ b/Quake/pr_exec.c
+@@ -309,6 +309,7 @@
+ 	edict_t		 *ed;
+ 	int			  exitdepth;
+ 
++	Ref_EncounterTouch (fnum);
+ 	if (!fnum || fnum >= (func_t)qcvm->progs->numfunctions)
+ 	{
+ 		if (pr_global_struct->self)
+@@ -477,12 +478,14 @@
+ 		case OP_STOREP_FNC: // pointers
+ 			ptr = (eval_t *)((byte *)qcvm->edicts + OPB->_int);
+ 			ptr->_int = OPA->_int;
++			Ref_QCWrite (st->op, OPB->_int, (int *)ptr);
+ 			break;
+ 		case OP_STOREP_V:
+ 			ptr = (eval_t *)((byte *)qcvm->edicts + OPB->_int);
+ 			ptr->vector[0] = OPA->vector[0];
+ 			ptr->vector[1] = OPA->vector[1];
+ 			ptr->vector[2] = OPA->vector[2];
++			Ref_QCWrite (st->op, OPB->_int, (int *)ptr);
+ 			break;
+ 
+ 		case OP_ADDRESS:
+@@ -548,6 +551,7 @@
+ 			if (newf->first_statement < 0)
+ 			{ // Built-in function
+ 				int i = -newf->first_statement;
++				Ref_QCCall (i);
+ 				if (i >= qcvm->numbuiltins)
+ 					i = 0; // just invoke the fixme builtin.
+ 				qcvm->builtins[i]();
+--- a/meson.build
++++ b/meson.build
+@@ -258,7 +258,7 @@
+     'Quake/in_sdl2.c',
+     'Quake/in_sdl3.c',
+     'Quake/keys.c',
+-    'Quake/main_sdl.c',
++    'Quake/capture_vk.c',
+     'Quake/mathlib.c',
+     'Quake/mdfour.c',
+     'Quake/mem.c',

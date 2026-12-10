@@ -47,9 +47,9 @@ struct EffectsSystem: Sendable {
         var endTime: Float
     }
 
-    static let particleCapacity = 2048
-    static let lightCapacity = 32
-    static let beamCapacity = 24
+    static let particleCapacity = EngineProfile.classic.limits.particles.capacity
+    static let lightCapacity = EngineProfile.classic.limits.dynamicLights.capacity
+    static let beamCapacity = EngineProfile.classic.limits.beams.capacity
     static let explosionRamp = [111, 109, 107, 105, 103, 101, 99, 97]
     static let fadingExplosionRamp = [111, 110, 109, 108, 107, 106, 104, 102]
     static let fireRamp = [109, 107, 6, 5, 4, 3]

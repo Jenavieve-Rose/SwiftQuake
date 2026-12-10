@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/pr_edict.c
++++ b/Quake/pr_edict.c
+@@ -1936,6 +1936,7 @@
+ // makes sure extension fields are actually registered so they can be used for mappers without qc changes. eg so scale can be used.
+ static void PR_MergeEngineFieldDefs (void)
+ {
++	return; // ledger L02: WinQuake adds no engine fields to the progs' own
+ 	int			 maxofs = qcvm->progs->entityfields;
+ 	int			 maxdefs = qcvm->progs->numfielddefs;
+ 	unsigned int j, a;

@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/common.c
++++ b/Quake/common.c
+@@ -1328,7 +1328,7 @@
+ 	else if (flags & PRFL_SHORTANGLE)
+ 		MSG_WriteShort (sb, Q_rint (f * 65536.0 / 360.0) & 65535);
+ 	else
+-		MSG_WriteByte (sb, Q_rint (f * 256.0 / 360.0) & 255); // johnfitz -- use Q_rint instead of (int)	}
++		MSG_WriteByte (sb, ((int)f * 256 / 360) & 255); // ledger L19: WinQuake common.c truncates the degrees first
+ }
+ 
+ // johnfitz -- for PROTOCOL_FITZQUAKE

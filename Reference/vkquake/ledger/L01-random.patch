@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/pr_cmds.c
++++ b/Quake/pr_cmds.c
+@@ -546,7 +546,7 @@
+ {
+ 	// don't return 1 (it would break array[random()*array.length];
+ 	// don't return 0 either, it would break the self.nextthink = time+random()*foo; lines in walkmonster_start, resulting rarely in statue-monsters.
+-	G_FLOAT (OFS_RETURN) = (COM_Rand () & 0x7fff) / ((float)0x08000) + (0.5 / 0x08000);
++	G_FLOAT (OFS_RETURN) = (COM_Rand () & 0x7fff) / ((float)0x7fff); // ledger L01: WinQuake pr_cmds.c PF_random
+ 
+ 	if (qcvm->argc)
+ 	{

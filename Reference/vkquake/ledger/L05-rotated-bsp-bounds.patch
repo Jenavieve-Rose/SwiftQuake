@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/world.c
++++ b/Quake/world.c
+@@ -515,7 +515,7 @@
+ 		return;
+ 
+ 	// set the abs box
+-	if (ent->v.solid == SOLID_BSP && pr_checkextension.value && IsOriginWithinMinMax (ent->v.origin, ent->v.mins, ent->v.maxs) &&
++	if (/* ledger L05: WinQuake world.c */ 0 && ent->v.solid == SOLID_BSP && pr_checkextension.value && IsOriginWithinMinMax (ent->v.origin, ent->v.mins, ent->v.maxs) &&
+ 		!IsAxisAlignedDeg (ent->v.angles))
+ 	{ // expand for rotation the lame way. hopefully there's an origin brush in there.
+ 		int	   i;

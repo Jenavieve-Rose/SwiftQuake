@@ -18,6 +18,10 @@ mkdir -p "$build_root"
 
 step() { print -P "\n%B==> $1%b" }
 
+step "Classic oracle unchanged (Reference/classic.manifest)"
+# 2.0 rule: the WinQuake harness, its verifiers and every 1.x fixture are frozen. Additions are allowed.
+grep -v '^#' Reference/classic.manifest | shasum -a 256 --check --quiet
+
 step "Lint (swift-format --strict)"
 swift format lint --strict --recursive Engine App AppTests
 

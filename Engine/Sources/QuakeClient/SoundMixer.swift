@@ -43,7 +43,7 @@ public struct SoundMixer: Sendable {
     /// `NUM_AMBIENTS`, `MAX_DYNAMIC_CHANNELS` and `MAX_CHANNELS`.
     static let ambientChannelCount = 4
     static let dynamicChannelCount = 8
-    static let maximumChannels = 128
+    static let maximumChannels = EngineProfile.classic.limits.soundChannels.capacity
     static var firstStaticChannel: Int { ambientChannelCount + dynamicChannelCount }
     /// `sound_nominal_clip_dist`.
     static let nominalClipDistance = 1000.0

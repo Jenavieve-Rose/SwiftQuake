@@ -39,6 +39,19 @@ enum ToolCommand {
     /// `netpeer --data <id1>`: a game in real time driven over standard input, for
     /// `Reference/verify_network.py`.
     case netpeer(data: URL)
+    /// `wire --data <id1> (--demo <name> | --encounter | --map <name> [--game <folder>])`: one line of the wire
+    /// golden, `QuakeHostTests/Fixtures/wire-golden.tsv` (2.0 chunk 11.3).
+    case wire(data: URL, target: WireTarget)
+    /// `profile --data <id1> [--game <folder>] --map <name> [--protocol <n>]`: the profile and protocol the level
+    /// loads with, and the reasons (2.0 chunk 11.8).
+    case profile(data: URL, game: String?, map: String, requestedProtocol: Int32)
+
+    /// What a `wire` line records.
+    enum WireTarget {
+        case demo(String)
+        case encounter
+        case campaign(game: String?, map: String)
+    }
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
@@ -52,6 +65,8 @@ enum ToolCommand {
                quaketool mix --data <id1 folder> --script <scene> --output <file>
                quaketool save --data <id1 folder> --load <file.sav> --output <file.sav>
                quaketool netpeer --data <id1 folder>
+               quaketool wire --data <id1 folder> (--demo <name> | --encounter | --map <name> [--game <folder>])
+               quaketool profile --data <id1 folder> [--game <folder>] --map <name> [--protocol <n>]
 
         """
 
@@ -65,7 +80,7 @@ enum ToolCommand {
         var flags: Set<String> = []
         var remaining = arguments.dropFirst()[...]
         while let option = remaining.popFirst() {
-            if option == "--fields" || option == "--timedemo" {
+            if ["--fields", "--timedemo", "--encounter"].contains(option) {
                 flags.insert(option)
             } else if let value = remaining.popFirst(), option.hasPrefix("--") {
                 options[option] = value
@@ -119,6 +134,19 @@ enum ToolCommand {
             return .save(data: directory, input: URL(filePath: input), output: URL(filePath: output))
         case "netpeer":
             return .netpeer(data: directory)
+        case "wire":
+            if let demo = options["--demo"] { return .wire(data: directory, target: .demo(demo)) }
+            if flags.contains("--encounter") { return .wire(data: directory, target: .encounter) }
+            guard let map = options["--map"] else {
+                throw UsageError(description: "--demo, --encounter or --map is required")
+            }
+            return .wire(data: directory, target: .campaign(game: options["--game"], map: map))
+        case "profile":
+            guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+            guard let requested = Int32(options["--protocol"] ?? "15") else {
+                throw UsageError(description: "--protocol takes a number")
+            }
+            return .profile(data: directory, game: options["--game"], map: map, requestedProtocol: requested)
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -173,6 +201,15 @@ enum ToolCommand {
                 try ScriptedSave.resave(assets: GameAssets(directory: data), input: input, output: output).utf8)
         case .netpeer(let data):
             try NetworkPeer.run(assets: GameAssets(directory: data))
+        case .wire(let data, let target):
+            return Array((try Self.wireLine(data: data, target: target) + "\n").utf8)
+        case .profile(let data, let game, let map, let requestedProtocol):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            let selection = ProfileSelection.select(
+                level: map, mapData: try assets.files.file("maps/\(map).bsp").contents,
+                programData: try assets.files.file("progs.dat").contents, resources: assets,
+                requestedProtocol: requestedProtocol)
+            return Array("\(map)\t\(selection)\n".utf8)
         }
     }
 
@@ -187,6 +224,20 @@ enum ToolCommand {
         return ReplayCapture.Options(
             demo: demo, isTimedemo: flags.contains("--timedemo"), checkpoints: Set(frames),
             output: URL(filePath: output, directoryHint: .isDirectory))
+    }
+
+    private static func wireLine(data: URL, target: WireTarget) throws -> String {
+        switch target {
+        case .demo(let demo):
+            return try WireGolden.demoLine(assets: GameAssets(directory: data), demo: demo)
+        case .encounter:
+            let datagrams = try ScriptedPlay.encounterDatagrams(assets: GameAssets(directory: data))
+            return WireGolden.line(name: "encounter/e1m1", datagrams: datagrams)
+        case .campaign(let game, let map):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            let datagrams = try ScriptedPlay.campaignRecording(assets: assets, map: map).datagrams
+            return WireGolden.line(name: "campaign/\(game ?? "id1")/\(map)", datagrams: datagrams)
+        }
     }
 
     private static func loadProgram(_ assets: GameAssets) throws -> QuakeProgram {

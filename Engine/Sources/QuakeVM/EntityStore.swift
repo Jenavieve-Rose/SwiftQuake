@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Allocation follows id Software's WinQuake pr_edict.c (ED_Alloc, ED_Free) and server.h (edict_t).
 
+import QuakeFoundation
+
 /// Every edict's QuakeC fields, stored back to back with the same number of words per entity.
 ///
 /// This is the only place that turns an entity and a field offset into a word index, and the
 /// only place that encodes or resolves the field pointers made by the `address` instruction.
 public struct EntityStore: Sendable {
     /// WinQuake's `MAX_EDICTS`.
-    public static let capacity = 600
+    public static let capacity = EngineProfile.classic.limits.entities.capacity
     /// WinQuake relaxes reuse for edicts freed in the first two seconds of a level.
     static let earlyReuseTime: Float = 2
     /// Otherwise a freed edict waits half a second so clients see it removed first.

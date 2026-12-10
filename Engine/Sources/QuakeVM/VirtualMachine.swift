@@ -12,9 +12,9 @@ public struct VirtualMachine: Sendable {
     /// WinQuake's `runaway` counter: one call may run fewer statements than this.
     public static let statementBudget = 100_000
     /// WinQuake's `MAX_STACK_DEPTH`. The engine's own call takes one of the frames.
-    public static let maximumCallDepth = 32
+    public static let maximumCallDepth = EngineProfile.classic.limits.callDepth.capacity
     /// WinQuake's `LOCALSTACK_SIZE`: words of caller locals saved across nested calls.
-    public static let localStackCapacity = 2048
+    public static let localStackCapacity = EngineProfile.classic.limits.localStack.capacity
 
     public let program: QuakeProgram
     public var globals: GlobalMemory

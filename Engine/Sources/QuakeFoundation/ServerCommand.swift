@@ -92,9 +92,9 @@ public enum QuakeProtocol {
     /// `PROTOCOL_VERSION`.
     public static let version: Int32 = 15
     /// `MAX_DATAGRAM`: the largest unreliable message.
-    public static let maximumDatagram = 1024
+    public static let maximumDatagram = EngineProfile.classic.limits.datagram.capacity
     /// `NET_MAXMESSAGE`: the largest reliable message.
-    public static let maximumMessage = 8192
+    public static let maximumMessage = EngineProfile.classic.limits.reliableMessage.capacity
     /// `DEFAULT_VIEWHEIGHT`.
     public static let defaultViewHeight: Float = 22
     /// `DEFAULT_SOUND_PACKET_VOLUME` and `DEFAULT_SOUND_PACKET_ATTENUATION`.

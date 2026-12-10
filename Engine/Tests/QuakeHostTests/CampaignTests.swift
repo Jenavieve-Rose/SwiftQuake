@@ -42,6 +42,10 @@ struct CampaignTests {
         let expected = try #require(Self.levels.first { $0.game == game && $0.map == map }).table
         let directory = try #require(RetailData.directory)
         let assets = try GameAssets(files: GameFileSystem(directory: directory, game: game == "id1" ? nil : game))
-        #expect(try ScriptedPlay.campaign(assets: assets, map: map) == expected)
+        let recording = try ScriptedPlay.campaignRecording(assets: assets, map: map)
+        #expect(recording.table == expected)
+        // 2.0 chunk 11.3: the same run's datagrams equal the wire golden pinned at the v2 branch point.
+        let line = WireGolden.line(name: "campaign/\(game)/\(map)", datagrams: recording.datagrams)
+        #expect(line == WireGoldenTests.lines["campaign/\(game)/\(map)"])
     }
 }

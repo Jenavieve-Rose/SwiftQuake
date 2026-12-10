@@ -5,6 +5,7 @@ import Foundation
 import QuakeAssets
 import QuakeClient
 import QuakeFoundation
+import QuakeNetworking
 import QuakeServer
 import QuakeVM
 
@@ -74,6 +75,18 @@ public enum ScriptedPlay {
     /// The encounter: once signed on, run forward; fire from the 61st frame; 120 rows.
     public static func encounter(assets: GameAssets) throws -> String {
         var session = try retailSession(assets: assets)
+        return try playEncounter(&session)
+    }
+
+    /// Every message the server delivered to its local client during the encounter, for the wire golden.
+    public static func encounterDatagrams(assets: GameAssets) throws -> [ChannelMessage] {
+        var session = try retailSession(assets: assets)
+        session.recordsServerDatagrams = true
+        _ = try playEncounter(&session)
+        return session.takeServerDatagrams()
+    }
+
+    private static func playEncounter(_ session: inout GameSession) throws -> String {
         var table = "tick\tx\ty\tz\thealth\tshells\titems\tmap\n"
         var played = 0
         for _ in 0..<600 where played < 120 {

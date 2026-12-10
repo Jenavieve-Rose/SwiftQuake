@@ -6,7 +6,7 @@ import QuakeFoundation
 
 extension GameClient {
     /// The most entities drawn in one frame (`MAX_VISEDICTS`).
-    static let maximumVisibleEntities = 256
+    static let maximumVisibleEntities = EngineProfile.classic.limits.visibleEntities.capacity
 
     /// Finishes the host frame: places entities, effects and the camera and returns the snapshot.
     /// Returns `nil` before the server has described a level.

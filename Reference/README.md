@@ -2,7 +2,8 @@
 # C reference harness
 
 The behavioural oracle for SwiftQuake's parity tests: id Software's *WinQuake* built as a scalar
-arm64 executable, with small capture hooks.
+arm64 executable, with small capture hooks. The 2.0 extended profile's oracle, vkQuake 1.37, lives in
+`vkquake/` and has its own README.
 
 | File | Purpose |
 | --- | --- |

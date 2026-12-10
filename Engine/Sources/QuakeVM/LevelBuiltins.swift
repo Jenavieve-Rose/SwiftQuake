@@ -11,8 +11,8 @@ import QuakeFoundation
 /// Collision queries and messages to clients belong to the server, which wraps these builtins as a
 /// `LevelBuiltinHost`; without one they are reported as `builtinUnavailable`.
 public struct LevelBuiltins: LevelBuiltinHost, Sendable {
-    public static let maximumModels = 256
-    public static let maximumSounds = 256
+    public static let maximumModels = EngineProfile.classic.limits.models.capacity
+    public static let maximumSounds = EngineProfile.classic.limits.sounds.capacity
     public static let maximumLightStyles = 64
 
     /// `model_precache`: index 0 is the empty name, 1 the world, then its brush submodels.

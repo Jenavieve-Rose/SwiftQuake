@@ -39,6 +39,9 @@ struct LocalGame: HostFrameRunner, Sendable {
     var frameTimeOverride: Double?
     var isMenuOpen = false
     var recordsPlayerTouches = false
+    /// Every message the local server delivered to this client, in order, while recording (the wire golden);
+    /// `nil`, and free, otherwise.
+    var serverDatagrams: [ChannelMessage]?
     var latestRenderFrame: RenderFrame?
     var lastError: String?
     var consoleOutput = ""

@@ -80,6 +80,18 @@ public struct GameSession: Sendable {
         set { game.recordsPlayerTouches = newValue }
     }
 
+    /// Whether every message the local server delivers to this client is kept, for the wire golden.
+    public var recordsServerDatagrams: Bool {
+        get { game.serverDatagrams != nil }
+        set { game.serverDatagrams = newValue ? (game.serverDatagrams ?? []) : nil }
+    }
+
+    /// The messages recorded since the last call, oldest first.
+    public mutating func takeServerDatagrams() -> [ChannelMessage] {
+        defer { if game.serverDatagrams != nil { game.serverDatagrams = [] } }
+        return game.serverDatagrams ?? []
+    }
+
     /// Where the player looks (`cl.viewangles`); a driver may turn it between frames.
     public var viewAngles: SIMD3<Float> {
         get { game.client.viewAngles }

@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/pr_cmds.c
++++ b/Quake/pr_cmds.c
+@@ -270,7 +270,7 @@
+ 	SetMinMaxSize (e, minvec, maxvec, false);
+ }
+ 
+-cvar_t sv_gameplayfix_setmodelrealbox = {"sv_gameplayfix_setmodelrealbox", "1", CVAR_NONE};
++cvar_t sv_gameplayfix_setmodelrealbox = {"sv_gameplayfix_setmodelrealbox", "0", /* ledger L06: WinQuake behaviour */ CVAR_NONE};
+ 
+ /*
+ =================

@@ -1,0 +1,61 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/common.c
++++ b/Quake/common.c
+@@ -4829,6 +4829,7 @@
+ */
+ void COM_SeedRand (uint64_t seed)
+ {
++	return; // reference: one generator, seeded once by the harness; client reseeds are removed
+ 	// SplitMix64
+ 	uint64_t z = (seed + 0x9e3779b97f4a7c15);
+ 	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9;
+@@ -4850,6 +4851,7 @@
+ 
+ int32_t COM_Rand ()
+ {
++	return Ref_Rand (); // reference: the WinQuake harness's seeded generator (Reference/capture.c)
+ 	// Xorshiro64**
+ 	const uint32_t s0 = xorshiro_state[0];
+ 	uint32_t	   s1 = xorshiro_state[1];
+--- a/Quake/sys_sdl_unix.c
++++ b/Quake/sys_sdl_unix.c
+@@ -709,6 +709,7 @@
+ 
+ double Sys_DoubleTime (void)
+ {
++	return Ref_Time (); // reference: the injected clock
+ 	return (double)SDL_GetPerformanceCounter () / counter_freq;
+ }
+ 
+--- a/Quake/host.c
++++ b/Quake/host.c
+@@ -1183,6 +1183,7 @@
+ 
+ 	// keep the random time dependent
+ 	COM_Rand ();
++	host_netinterval = 0; // reference: one host frame is one server tick
+ 
+ 	// decide the simulation time
+ 	accumtime += host_netinterval ? CLAMP (0, time, 0.2) : 0; // for renderer/server isolation
+--- a/Quake/tasks.c
++++ b/Quake/tasks.c
+@@ -432,7 +432,7 @@
+ 		tasks[task_index].epoch_condition = SDL_CreateCondition ();
+ 	}
+ 
+-	num_workers = CLAMP (1, SDL_GetNumLogicalCPUCores (), TASKS_MAX_WORKERS);
++	num_workers = 1; // reference: one worker, so tasks run one at a time in submission order
+ 
+ 	// num_workers is overriden by -pinnedworkers number of fields
+ 	parse_pinned_workers ();
+--- a/Quake/mathlib.h
++++ b/Quake/mathlib.h
+@@ -169,7 +169,7 @@
+ #define USE_SIMD
+ #define USE_SSE2
+ #include <emmintrin.h>
+-#elif defined(__aarch64__) && defined(__ARM_NEON)
++#elif 0 && defined(__aarch64__) && defined(__ARM_NEON) // reference: scalar paths only
+ #define USE_SIMD
+ #define USE_NEON
+ #include <arm_neon.h>

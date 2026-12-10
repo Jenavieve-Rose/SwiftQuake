@@ -10,7 +10,8 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 10 closed](https://img.shields.io/badge/roadmap-all%2011%20phases%20closed-2ea043)](#roadmap)
+[![1.x: all 11 phases closed](https://img.shields.io/badge/1.x-all%2011%20phases%20closed-2ea043)](#roadmap)
+[![2.0: Phase 11 closed](https://img.shields.io/badge/2.0%20(v2)-Phase%2011%20of%2026%20closed-9a4a1c)](#swiftquake-20)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -24,7 +25,7 @@
 
 - [What SwiftQuake is](#what-swiftquake-is)
 - [Goals](#goals)
-- [Roadmap](#roadmap)
+- [Roadmap](#roadmap) · [SwiftQuake 2.0](#swiftquake-20)
 - [Building](#building)
 - [Playing](#playing)
 - [How the engine works](#how-the-engine-works)
@@ -69,9 +70,7 @@ You bring your own copy of *Quake*. **No game data is ever bundled or committed.
 
 ## Roadmap
 
-The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
-
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 12 of 12 rows ticked, Phase 1 has 17 of 17, Phase 2 has 19 of 19, Phase 3 has 14 of 14, Phase 4 has 17 of 17, Phase 5 has 15 of 15, Phase 6 has 16 of 16, Phase 7 has 15 of 15, Phase 8 has 14 of 14, Phase 9 has 14 of 14 and Phase 10 has 12 of 12: every phase is complete." width="760"></p>
+1.x ran in **eleven gated phases**, all closed. Each phase lists its chunks, tests and audit items in the [1.x design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green.
 
 ```mermaid
 flowchart LR
@@ -107,6 +106,31 @@ flowchart LR
 | 8 · Player experience | From the launcher: new game, save, quit, relaunch, load and change map, in both renderers ✅ |
 | 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a level change ✅ |
 | 10 · Mission packs and release | Every map of *Quake*, *Hipnotic* and *Rogue* reaches its checkpoints as in C, in both renderers; a clean clone builds and passes every test ✅ |
+
+### SwiftQuake 2.0
+
+On the `v2` branch, 2.0 adds **feature parity with vkQuake 1.37**, so that *Dimension of the Past*, *The Immortal Lock* and *Arcane Dimensions* play. The work runs in sixteen more gated phases, 11 to 26, in the [2.0 design document](Docs/DesignDoc-2.0.html). Classic *Quake* does not change: with retail data, every 1.x parity result stays byte-identical, and every 2.0 gate proves that again. New behaviour is proven against a deterministic vkQuake build, in the same way that 1.x was proven against *WinQuake*. Nothing merges into `main` until Phase 26 closes.
+
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: 2.0 roadmap progress. Phase 11 has 21 of 21 rows ticked; Phases 12 to 26 have not started." width="860"></p>
+
+| Phase | Its exit gate |
+| --- | --- |
+| 11 · Foundation and vkQuake oracle | vkQuake is calibrated against *WinQuake* on every id1 capture, with 20 differences ledgered; Swift classic spawns match it; classic output is unchanged ✅ |
+| 12 · Formats, file system and limits | Every installed map decodes and validates; *Dimension of the Past* draws in software |
+| 13 · Demos and protocols | Protocols 666, 999 and FTE byte for byte like vkQuake, including netplay |
+| 14 · QuakeC extensions | *Dimension of the Past* plays start to finish in software |
+| 15 · Server scale | *The Immortal Lock* spawns and soaks headless within budget |
+| 16 · True-colour Metal: core | *Dimension of the Past* plays in true colour |
+| 17 · True-colour Metal: effects | Fog, skyboxes and translucency match vkQuake's client state |
+| 18 · Client and GPU scale | *The Immortal Lock* is playable within the frame and memory budgets |
+| 19 · Client-side QuakeC and particles | Copper's and *Arcane Dimensions*' HUDs draw; effect dumps match vkQuake |
+| 20 · Audio 2.0 | *Arcane Dimensions* plays with its HUD, particles and music |
+| 21 · Models and re-release content | Every content format vkQuake reads loads |
+| 22 · Software renderer 2.0 | Modern mods play in the software renderer |
+| 23 · Player experience 2.0 | Every vkQuake menu and option has its counterpart |
+| 24 · Tracker music | MOD, S3M, XM, IT and UMX meet libxmp |
+| 25 · Advanced lighting | Ray-traced shadows and SSAO work, and cost nothing when off |
+| 26 · Release 2.0 | The owner has played all three mods in the release build |
 
 ## Building
 
@@ -169,7 +193,7 @@ After editing `project.yml`, regenerate and commit the project (`verify.sh` fail
 xcodegen generate
 ```
 
-The C parity harness (`Scripts/parity.sh`) and the headless `quaketool` commands are documented in [Docs/TOOLS.md](Docs/TOOLS.md).
+The C parity harness (`Scripts/parity.sh`) and the headless `quaketool` commands are documented in [Docs/TOOLS.md](Docs/TOOLS.md). On `v2`, `Scripts/parity2.sh` runs the vkQuake checks ([Reference/vkquake/README.md](Reference/vkquake/README.md)). It needs Homebrew `meson`, `ninja`, `sdl3` and `molten-vk`, and the mod tests (tag `.modData`) also want `dopa`, `immortal`, `ad` and `copper` beside `id1`. Without them those tests are skipped, and each skip names the missing file.
 
 ## Playing
 
@@ -361,6 +385,14 @@ Phase 10 finishes the game. The engine knows which mission pack it is running fr
 
 Performance is measured on a MacBook Pro with an M4 Pro: [`Docs/release/RELEASE.md`](Docs/release/RELEASE.md) has the p50, p95 and p99 frame times of the three demos in each renderer and size. The profile's top cost was a per-pixel closure in the Metal renderer's 2D layer; replacing it brought the Metal p50 at 1080p from 2.25 ms to 0.46 ms. The same folder keeps the release settings, the test logs of a clean-clone build and the hardware the numbers come from.
 
+### Two profiles and a second oracle (2.0)
+
+2.0 has to run both 1996 *Quake* and modern mods without letting either change the other. Every level loads under an `EngineProfile`, which is `classic` or `extended`. The profile supplies the `EngineLimits`, where each cap carries what happens when it is reached (a host error, a dropped client, a truncated datagram, an entry that grows). It also supplies the value of every `Divergence`. A retail level is always classic. `quaketool profile` shows the choice and the reasons, for example a BSP2 map, a QuakeC extension builtin, or a progs that *WinQuake* would refuse to load.
+
+The extended profile's oracle is vkQuake 1.37, built from a pinned tarball with the same injected clock and random-number generator as the *WinQuake* harness. Before it could be trusted, it had to agree with *WinQuake* wherever the two engines share behaviour. Running every id1 spawn, the e1m1 encounter and every campaign checkpoint in both engines found 20 places where they disagree. Examples are run by default, autoaim, double-precision plane distances, how angles round on the wire, and which freed entity slot gets reused. Each one is listed in [`Docs/divergence-ledger.md`](Docs/divergence-ledger.md) with both C sources and a patch that reverts it. With all 20 reverted, vkQuake equals *WinQuake* byte for byte on all 75 captures. Classic always follows *WinQuake*. Extended follows vkQuake only for the 12 entries a mod needs to run, such as `.ent` files, real model bounds and the elevator fix, and keeps *WinQuake*'s autoaim, walking default, angle rounding and the rest.
+
+A Phase 11 measurement spike set the speed budgets for *The Immortal Lock*'s 503 MB map ([`Docs/scale-spike.md`](Docs/scale-spike.md)).
+
 ### Apple Silicon specifics
 
 | Concern | Approach |
@@ -399,6 +431,7 @@ timeline
     2026 : SwiftQuake, Phases 0 to 8 closed: the game is playable
          : Phase 9: Swift and C peers play together over UDP
          : Phase 10: both mission packs and every level checked against C; release built from source
+         : Phase 11 (2.0): vkQuake 1.37 joins WinQuake as a second oracle
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -432,7 +465,7 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake about 29,700" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: WinQuake C and headers about 98,000; x86 assembly 9,711; the Swift prototype 8,728; SwiftQuake about 30,900" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
@@ -472,7 +505,8 @@ SwiftQuake/
 ├── Engine/                  the Swift package: Sources/<Module>, Tests/<Module>Tests
 │   └── Sources/quaketool/   the headless command-line tool
 ├── Reference/               the scalar C reference build, capture harness and pinned fixtures
-├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
+│   └── vkquake/             the vkQuake 1.37 reference (2.0): build, determinism patches, divergence ledger
+├── Scripts/                 verify.sh (the phase gate), parity.sh (the WinQuake check), parity2.sh (the vkQuake check)
 ├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
 └── Docs/                    design-doc snapshot, tool reference, per-phase audit records, release record, README images
 ```

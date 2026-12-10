@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/mathlib.h
++++ b/Quake/mathlib.h
+@@ -61,7 +61,7 @@
+ 
+ #define DotProduct(x, y)				((x)[0] * (y)[0] + (x)[1] * (y)[1] + (x)[2] * (y)[2])
+ #define DotProduct2(x, y)				((x)[0] * (y)[0] + (x)[1] * (y)[1])
+-#define DoublePrecisionDotProduct(x, y) ((double)(x)[0] * (y)[0] + (double)(x)[1] * (y)[1] + (double)(x)[2] * (y)[2])
++#define DoublePrecisionDotProduct(x, y) DotProduct (x, y) // ledger L13: WinQuake measures plane distances in float
+ #define VectorSubtract2(a, b, c)  \
+ 	do                            \
+ 	{                             \

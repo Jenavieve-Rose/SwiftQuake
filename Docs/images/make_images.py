@@ -121,13 +121,25 @@ def retail_chart():
                     note='Pinned by test T2.8: every one decodes with no errors.')
 
 
+# The earlier Swift prototype, counted when it was last beside the checkout (1.x). It no longer changes, and the
+# folder may be gone, so its recorded size stands in when it is absent.
+PROTOTYPE_LINES = 8728
+
+
+def prototype_lines():
+    sources = WORKSPACE / 'QuakeSwift/Sources'
+    if not sources.is_dir():
+        return PROTOTYPE_LINES
+    return sum(len(p.read_text(errors='replace').splitlines()) for p in sources.rglob('*.swift'))
+
+
 def source_chart():
     winquake = WORKSPACE / 'Quake/WinQuake'
     def raw(paths):
         return sum(len(p.read_text(errors='replace').splitlines()) for p in paths)
     rows = [('WinQuake C + headers', raw(list(winquake.glob('*.c')) + list(winquake.glob('*.h')))),
             ('WinQuake x86 assembly', raw(winquake.glob('*.s'))),
-            ('Swift prototype', raw((WORKSPACE / 'QuakeSwift/Sources').rglob('*.swift'))),
+            ('Swift prototype', prototype_lines()),
             ('SwiftQuake so far', raw(list((ROOT / 'Engine').glob('Sources/*/*.swift')) + list((ROOT / 'App').glob('*.swift'))))]
     horizontal_bars('chart-source', 'The code being ported', 'Total lines in each code base, comments included', rows,
                     color='--s2', label_width=200,
@@ -135,18 +147,18 @@ def source_chart():
 
 
 def roadmap_chart():
-    """Checklist rows ticked per phase, read from the design doc snapshot."""
-    html = (ROOT / 'Docs/DesignDoc.html').read_text()
+    """Checklist rows ticked per phase, read from the 2.0 design doc snapshot (Phases 11-26; 1.x closed 0-10)."""
+    html = (ROOT / 'Docs/DesignDoc-2.0.html').read_text()
     state = json.loads(re.search(r'<script type="application/json" id="state">(.*?)</script>', html, re.S).group(1))
     phases = [s for s in state['sections'] if s['kind'] == 'phase']
-    width, row, top, label_width = 760, 30, 80, 250
+    width, row, top, label_width = 860, 30, 80, 360
     plot = width - label_width - 80
     height = top + len(phases) * row + 46
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
            'role="img" aria-label="Roadmap progress by phase">', STYLE,
            f'<rect class="bg" width="{width}" height="{height}" rx="12"/>',
-           '<text class="title" x="24" y="34">Roadmap: eleven gated phases</text>',
-           '<text class="subtitle" x="24" y="54">Checklist rows ticked in the design doc (chunks, tests and audit items)</text>']
+           '<text class="title" x="24" y="34">Roadmap 2.0: sixteen gated phases</text>',
+           '<text class="subtitle" x="24" y="54">Checklist rows ticked in the 2.0 design doc (1.x, Phases 0–10, is closed)</text>']
     for index, phase in enumerate(phases):
         rows = phase['chunks'] + phase['tests'] + phase['audit']
         done = sum(1 for r in rows if r['done'])
@@ -157,7 +169,7 @@ def roadmap_chart():
         if done:
             out.append(f'<path d="{bar_path(label_width, y + 2, plot * done / len(rows), 16)}" style="fill:var(--s1)"/>')
         out.append(f'<text class="value" x="{label_width + plot + 10}" y="{y + 14}">{done}/{len(rows)}</text>')
-    out.append(f'<text class="note" x="24" y="{height - 18}">A phase closes only when every row is ticked and Scripts/verify.sh is green.</text>')
+    out.append(f'<text class="note" x="24" y="{height - 18}">A phase closes when every row is ticked and verify.sh, parity.sh and parity2.sh are green.</text>')
     out.append('</svg>')
     (HERE / 'chart-roadmap.svg').write_text('\n'.join(out) + '\n')
 

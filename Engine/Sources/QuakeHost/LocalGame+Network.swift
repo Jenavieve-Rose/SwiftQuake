@@ -76,7 +76,9 @@ extension LocalGame {
         switch connection {
         case .loopback:
             guard network.loopback != nil else { return .closed }
-            return network.loopback?.receive(at: .client).map(ConnectionEvent.message) ?? .idle
+            guard let message = network.loopback?.receive(at: .client) else { return .idle }
+            serverDatagrams?.append(message)
+            return .message(message)
         case .remote(var remote):
             defer { connection = .remote(remote) }
             return remote.receive(at: realTime)

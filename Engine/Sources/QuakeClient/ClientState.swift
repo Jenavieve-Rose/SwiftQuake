@@ -2,6 +2,8 @@
 // The client's view of the game, after WinQuake's client_state_t (client.h). Everything here is cleared when
 // a new level starts, as `CL_ClearState` clears `cl`.
 
+import QuakeFoundation
+
 /// What the screen shows instead of play when a level ends.
 public enum IntermissionKind: Int, Sendable, Codable {
     /// The level-completed scoreboard.
@@ -64,7 +66,7 @@ public struct StaticSound: Sendable, Equatable {
 
 /// The client's state for one level.
 struct ClientState: Sendable {
-    static let maximumStaticEntities = 128
+    static let maximumStaticEntities = EngineProfile.classic.limits.staticEntities.capacity
 
     var world: ClientWorld?
     var maximumClients = 1

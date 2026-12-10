@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/sv_phys.c
++++ b/Quake/sv_phys.c
+@@ -2152,7 +2152,7 @@
+ 	// check for stuckness, possibly due to the limited precision of floats
+ 	// in the clipping hulls. Disable when using pr_checkextension to avoid
+ 	// https://github.com/Shpoike/Quakespasm/issues/50.
+-	if (clip && !pr_checkextension.value)
++	if (clip /* ledger L14: WinQuake sv_phys.c always tries to unstick */)
+ 	{
+ 		if (fabs (oldorg[1] - ent->v.origin[1]) < 0.03125 && fabs (oldorg[0] - ent->v.origin[0]) < 0.03125)
+ 		{ // stepping up didn't make any progress
