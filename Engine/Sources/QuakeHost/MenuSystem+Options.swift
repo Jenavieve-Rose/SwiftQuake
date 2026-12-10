@@ -7,9 +7,9 @@ import QuakeFoundation
 
 extension MenuSystem {
     /// The options menu's lines: customise controls, console, defaults, nine settings, wheel weapons, the
-    /// crosshair, then the video menu. WinQuake's mouse line appears only in a Windows window; its crosshair and
-    /// wheel weapons had no menu line.
-    static let optionsCount = 15
+    /// crosshair, spatial sound, then the video menu. WinQuake's mouse line appears only in a Windows window; its
+    /// crosshair and wheel weapons had no menu line, and spatial sound is SwiftQuake's own.
+    static let optionsCount = 16
 
     /// `bindnames`: the actions the keys menu binds, and how it names them.
     static let bindableActions: [(command: String, name: String)] = [
@@ -32,7 +32,7 @@ extension MenuSystem {
             case 0: open(.keys, context: context)
             case 1: effects.togglesConsole = true
             case 2: effects.commands = ["exec default.cfg\n"]
-            case 14: open(.video, context: context)
+            case 15: open(.video, context: context)
             default: adjustSetting(by: 1, interpreter: &interpreter, effects: &effects)
             }
         case .upArrow, .downArrow:
@@ -66,6 +66,7 @@ extension MenuSystem {
         case 11: set("lookstrafe", number("lookstrafe") == 0 ? 1 : 0)
         case 12: set("cl_wheelweapons", number("cl_wheelweapons") == 0 ? 1 : 0)
         case 13: set("crosshair", number("crosshair") == 0 ? 1 : 0)
+        case 14: set("snd_spatial", number("snd_spatial") == 0 ? 1 : 0)
         default: break
         }
     }

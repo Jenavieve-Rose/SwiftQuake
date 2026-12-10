@@ -72,7 +72,9 @@ public struct GameAudio: Sendable {
         let leaf = frame.world.map.leafIndex(containing: frame.camera.origin)
         let levels = frame.world.map.leaves.indices.contains(leaf) ? frame.world.map.leaves[leaf].ambientLevels : nil
         mixer.update(
-            listener: SoundListener(origin: frame.camera.origin, right: axes.right), ambientLevels: levels,
+            listener: SoundListener(
+                origin: frame.camera.origin, right: axes.right, forward: axes.forward, up: axes.up),
+            ambientLevels: levels,
             frameTime: frameTime)
         return output
     }

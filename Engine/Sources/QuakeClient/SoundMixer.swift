@@ -4,14 +4,22 @@
 // float and double steps so the mix matches the reference byte for byte.
 import QuakeFoundation
 
-/// Where the player hears from: the view origin and its right-hand axis.
+/// Where the player hears from: the view origin and its axes. WinQuake pans with `right` alone; spatial
+/// sound also needs which way is ahead and which is up.
 public struct SoundListener: Sendable, Equatable {
     public var origin: SIMD3<Float>
     public var right: SIMD3<Float>
+    public var forward: SIMD3<Float>
+    public var up: SIMD3<Float>
 
-    public init(origin: SIMD3<Float> = .zero, right: SIMD3<Float> = [0, -1, 0]) {
+    public init(
+        origin: SIMD3<Float> = .zero, right: SIMD3<Float> = [0, -1, 0], forward: SIMD3<Float> = [1, 0, 0],
+        up: SIMD3<Float> = [0, 0, 1]
+    ) {
         self.origin = origin
         self.right = right
+        self.forward = forward
+        self.up = up
     }
 }
 
@@ -58,6 +66,10 @@ public struct SoundMixer: Sendable {
     var paintBuffer = [SIMD2<Int32>](repeating: .zero, count: Self.paintBufferSize)
     var output = [Int16](repeating: 0, count: Self.paintBufferSize * 2)
     static let paintBufferSize = 512
+    /// Spatial sound's voices: none in WinQuake's own stereo mix.
+    var voices: [SpatialVoice] = []
+    var voiceBuffers: [[SIMD2<Int32>]] = []
+    var voiceOutput = [Int16](repeating: 0, count: Self.paintBufferSize)
 
     public init(random: QuakeRandomGenerator = QuakeRandomGenerator()) {
         self.random = random
@@ -162,13 +174,29 @@ public struct SoundMixer: Sendable {
         return chosen
     }
 
-    /// SND_Spatialize: volume falls off with distance and pans with the listener's right axis.
+    /// SND_Spatialize: volume falls off with distance and pans with the listener's right axis. With spatial
+    /// voices, a sound in the world keeps the distance falloff but is not panned: its voice places it.
     func spatialize(_ channel: inout MixerChannel) {
         if channel.entity == viewEntity {
             channel.leftVolume = channel.masterVolume
             channel.rightVolume = channel.masterVolume
+            channel.isPositional = false
             return
         }
+        guard !voices.isEmpty else {
+            pan(&channel)
+            return
+        }
+        let length = CMath.length(channel.origin - listener.origin)
+        let distance = Double(length * channel.distanceMultiplier)
+        let volume = max(Int(Float(channel.masterVolume) * Float(1.0 - distance)), 0)
+        channel.leftVolume = volume
+        channel.rightVolume = volume
+        channel.isPositional = true
+    }
+
+    /// WinQuake's own panning.
+    func pan(_ channel: inout MixerChannel) {
         var source = channel.origin - listener.origin
         let length = CMath.length(source)
         if length != 0 {

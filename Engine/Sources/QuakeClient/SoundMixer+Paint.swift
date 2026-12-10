@@ -7,6 +7,13 @@
 public protocol MixedAudioSink {
     /// Receives `samples` (left, right, left, …) for the sample frames starting at paint time `time`.
     mutating func write(_ samples: ArraySlice<Int16>, startingAt time: Int)
+    /// Receives one spatial voice's mono `samples` for the sample frames starting at paint time `time`.
+    mutating func writeVoice(_ voice: Int, samples: ArraySlice<Int16>, startingAt time: Int)
+}
+
+extension MixedAudioSink {
+    /// A sink for WinQuake's stereo mix alone ignores spatial voices.
+    public mutating func writeVoice(_ voice: Int, samples: ArraySlice<Int16>, startingAt time: Int) {}
 }
 
 extension SoundMixer {
@@ -18,8 +25,9 @@ extension SoundMixer {
         var combine: Int?
         for index in Self.ambientChannelCount..<channelCount where channels[index].sound != nil {
             spatialize(&channels[index])
+            // A static heard from its own place is never folded into another.
             guard channels[index].leftVolume != 0 || channels[index].rightVolume != 0,
-                index >= Self.firstStaticChannel
+                index >= Self.firstStaticChannel, !channels[index].isPositional
             else { continue }
             if let target = combine, channels[target].sound === channels[index].sound {
                 merge(index, into: target)
@@ -69,6 +77,7 @@ extension SoundMixer {
     /// frame the output is playing, but no more than `capacity` frames ahead of it.
     public mutating func paint(soundTime: Int, capacity: Int, into sink: inout some MixedAudioSink) {
         if paintedTime < soundTime { paintedTime = soundTime }
+        assignVoices()
         var endTime = Int(Float(soundTime) + settings.mixAhead * Float(Self.sampleRate))
         if endTime - soundTime > capacity { endTime = soundTime + capacity }
         paintChannels(until: endTime, into: &sink)
@@ -79,11 +88,16 @@ extension SoundMixer {
         while paintedTime < endTime {
             let blockEnd = min(endTime, paintedTime + Self.paintBufferSize)
             for index in 0..<(blockEnd - paintedTime) { paintBuffer[index] = .zero }
+            let painting = voices.indices.filter { voices[$0].channel != nil }
+            for voice in painting {
+                for index in 0..<(blockEnd - paintedTime) { voiceBuffers[voice][index] = .zero }
+            }
             for index in 0..<channelCount where channels[index].sound != nil {
                 guard channels[index].leftVolume != 0 || channels[index].rightVolume != 0 else { continue }
                 paintChannel(index, until: blockEnd)
             }
             transfer(until: blockEnd, into: &sink)
+            transferVoices(painting, until: blockEnd, into: &sink)
             paintedTime = blockEnd
         }
     }
@@ -96,7 +110,11 @@ extension SoundMixer {
         while time < blockEnd {
             let count = (channels[index].end < blockEnd ? channels[index].end : blockEnd) - time
             if count > 0 {
-                Self.paint(&channels[index], sound: sound, count: count, into: &paintBuffer)
+                if let voice = channels[index].voice {
+                    Self.paint(&channels[index], sound: sound, count: count, into: &voiceBuffers[voice])
+                } else {
+                    Self.paint(&channels[index], sound: sound, count: count, into: &paintBuffer)
+                }
                 time += count
             }
             guard time >= channels[index].end else { continue }

@@ -49,6 +49,9 @@ extension LocalGame {
             ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
             // The software renderer's 2D scale: 1 is WinQuake's pixel for pixel, 0 the largest whole number.
             ("sw_hudscale", "1", true),
+            // Spatial sound: 1 places each sound in the world around the listener (headphones or speakers),
+            // 0 is WinQuake's stereo panning.
+            ("snd_spatial", "0", true),
             // The window's drawable in pixels, kept current by the app for the video menu.
             ("vid_width", "0", false), ("vid_height", "0", false),
         ]

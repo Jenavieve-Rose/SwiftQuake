@@ -5,14 +5,27 @@ import AVFoundation
 import QuakeClient
 
 /// The sound device: AVAudioEngine pulling 11,025 Hz stereo from the ring and converting it to the device's rate.
+/// With spatial sound on, each mixer voice is a mono source placed around the listener by an environment node,
+/// rendered for headphones or speakers as the output device suits.
 ///
-/// The render block only copies out of the ring and never waits for it (audit A8.1). When the output device
+/// The render blocks only copy out of the rings and never wait for them (audit A8.1). When the output device
 /// changes, the engine is rebuilt on the main actor; until then the game paints ahead as usual.
 @MainActor
 final class AudioOutput {
+    /// How many voices spatial sound uses.
+    static let spatialVoiceCount = 16
+    /// How far from the listener a voice is placed, in metres. The mixer has already applied Quake's distance
+    /// falloff, so the environment adds none; this only sets the direction.
+    private static let voiceDistance: Float = 1
+
     let ring = AudioRing()
+    let voiceRings = (0..<AudioOutput.spatialVoiceCount).map { _ in AudioRing(channelCount: 1) }
     private let engine = AVAudioEngine()
     private var source: AVAudioSourceNode?
+    private var environment: AVAudioEnvironmentNode?
+    private var voiceSources: [AVAudioSourceNode] = []
+    /// Whether the voices are connected.
+    private(set) var isSpatial = false
     private var configurationObserver: (any NSObjectProtocol)?
     private(set) var isRunning = false
 
@@ -30,11 +43,32 @@ final class AudioOutput {
         engine.stop()
     }
 
-    /// (Re)connects the ring to the current output device. A missing device leaves the game silent.
+    /// Connects or disconnects the spatial voices.
+    func setSpatial(_ isOn: Bool) {
+        guard isOn != isSpatial else { return }
+        isSpatial = isOn
+        restart()
+    }
+
+    /// Points each voice the way the mixer says, in AVAudio's space: x right, y up, ahead along -z.
+    func place(_ directions: [SIMD3<Float>?]) {
+        for (voice, direction) in zip(voiceSources, directions) {
+            guard let direction else { continue }
+            let point = direction * Self.voiceDistance
+            voice.position = AVAudio3DPoint(x: point.x, y: point.y, z: -point.z)
+        }
+    }
+
+    /// (Re)connects the rings to the current output device. A missing device leaves the game silent.
     func restart() {
         engine.stop()
         if let source { engine.detach(source) }
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(SoundMixer.sampleRate), channels: 2)
+        for voice in voiceSources { engine.detach(voice) }
+        voiceSources = []
+        if let environment { engine.detach(environment) }
+        environment = nil
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(SoundMixer.sampleRate), channels: 2),
+            let monoFormat = AVAudioFormat(standardFormatWithSampleRate: Double(SoundMixer.sampleRate), channels: 1)
         else {
             return
         }
@@ -42,6 +76,7 @@ final class AudioOutput {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         source = node
+        if isSpatial { connectVoices(format: monoFormat) }
         do {
             try engine.start()
             isRunning = true
@@ -55,6 +90,38 @@ final class AudioOutput {
     func resume() {
         guard !engine.isRunning else { return }
         try? engine.start()
+    }
+
+    private func connectVoices(format: AVAudioFormat) {
+        let environment = AVAudioEnvironmentNode()
+        environment.outputType = .auto
+        environment.distanceAttenuationParameters.distanceAttenuationModel = .inverse
+        environment.distanceAttenuationParameters.rolloffFactor = 0
+        environment.listenerPosition = AVAudio3DPoint(x: 0, y: 0, z: 0)
+        engine.attach(environment)
+        engine.connect(environment, to: engine.mainMixerNode, format: nil)
+        for voiceRing in voiceRings {
+            let voice = Self.makeVoiceNode(ring: voiceRing, format: format)
+            engine.attach(voice)
+            engine.connect(voice, to: environment, format: format)
+            voice.renderingAlgorithm = .auto
+            voice.position = AVAudio3DPoint(x: 0, y: 0, z: -Self.voiceDistance)
+            voiceSources.append(voice)
+        }
+        self.environment = environment
+    }
+
+    /// A voice's render block, like the stereo one: it captures only its ring.
+    private nonisolated static func makeVoiceNode(ring: AudioRing, format: AVAudioFormat) -> AVAudioSourceNode {
+        AVAudioSourceNode(format: format) { _, _, frameCount, bufferList -> OSStatus in
+            let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+            guard let first = buffers.first, let mono = first.mData?.assumingMemoryBound(to: Float.self) else {
+                return noErr
+            }
+            let count = Int(frameCount)
+            ring.render(frameCount: count, mono: UnsafeMutableBufferPointer(start: mono, count: count))
+            return noErr
+        }
     }
 
     /// The render block runs on the audio thread, so it is built outside the main actor and captures only the ring.

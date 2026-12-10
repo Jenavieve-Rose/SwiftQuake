@@ -107,7 +107,11 @@ final class GameController {
         } else {
             audio.hearNothing(frameTime: frameTime)
         }
-        audio.paint(into: output.ring)
+        let isSpatial = number("snd_spatial", 0) != 0
+        output.setSpatial(isSpatial)
+        audio.mixer.setSpatialVoices(isSpatial ? AudioOutput.spatialVoiceCount : 0)
+        audio.paint(into: output.ring, voices: isSpatial ? output.voiceRings : [])
+        if isSpatial { output.place(audio.mixer.voiceDirections) }
         let bgmVolume = number("bgmvolume", 1)
         if session.client.isSignedOn {
             music.play(track: session.client.musicTrack.track, volume: bgmVolume)

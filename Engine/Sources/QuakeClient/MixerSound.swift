@@ -66,4 +66,9 @@ struct MixerChannel: Sendable {
     var distanceMultiplier: Float = 0
     /// 0–255 before spatialisation.
     var masterVolume = 0
+    /// Spatial sound: heard from its place in the world rather than panned, so both ears carry the same
+    /// distance-scaled volume until it is given a voice.
+    var isPositional = false
+    /// The spatial voice painting this channel, if it has one.
+    var voice: Int?
 }

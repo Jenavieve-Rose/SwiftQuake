@@ -15,7 +15,7 @@ struct VideoMenuTests {
         ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
         ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true), ("vid_width", "1920", false),
         ("vid_height", "1080", false), ("crosshair", "0", true), ("sw_hudscale", "1", true),
-        ("cl_wheelweapons", "1", true),
+        ("cl_wheelweapons", "1", true), ("snd_spatial", "0", true),
     ]
 
     /// A host with the video variables, its menu open at Video Options.
@@ -134,10 +134,27 @@ struct VideoMenuTests {
         #expect(MetalResolutionChoice.name(0, width: 2880, height: 1800) == "2880x1800")
     }
 
-    @Test("The Options line above Video Options turns the crosshair on and off")
-    func crosshairLine() {
+    @Test("The Options line above Video Options turns spatial sound on and off")
+    func spatialSoundLine() {
         var host = Self.host()
         Self.press([.escape, .upArrow, .enter], on: &host)
+        #expect(Self.value("snd_spatial", host) == 1)
+        var menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
+        let on = Array("on".utf8).enumerated().map { MenuDrawing.character($1 ^ 128, x: 220 + 8 * $0, y: 144) }
+        #expect(on.allSatisfy(menu.contains))
+        Self.press([.leftArrow], on: &host)
+        #expect(Self.value("snd_spatial", host) == 0)
+        menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
+        let label = Array("Spatial Sound".utf8).enumerated().map {
+            MenuDrawing.character($1 ^ 128, x: 88 + 8 * $0, y: 144)
+        }
+        #expect(label.allSatisfy(menu.contains))
+    }
+
+    @Test("The Options line above Spatial Sound turns the crosshair on and off")
+    func crosshairLine() {
+        var host = Self.host()
+        Self.press([.escape, .upArrow, .upArrow, .enter], on: &host)
         #expect(Self.value("crosshair", host) == 1)
         Self.press([.leftArrow], on: &host)
         #expect(Self.value("crosshair", host) == 0)
@@ -151,7 +168,7 @@ struct VideoMenuTests {
     @Test("The Options line above Crosshair turns the mouse wheel's weapon picking on and off")
     func wheelWeaponsLine() {
         var host = Self.host()
-        Self.press([.escape, .upArrow, .upArrow, .enter], on: &host)
+        Self.press([.escape, .upArrow, .upArrow, .upArrow, .enter], on: &host)
         #expect(Self.value("cl_wheelweapons", host) == 0)
         Self.press([.rightArrow], on: &host)
         #expect(Self.value("cl_wheelweapons", host) == 1)
