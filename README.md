@@ -178,13 +178,15 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 * **Game data.** Choose the folder that contains `id1`. It is only ever read, and it is remembered.
 * **Game.** *Quake*, or a mission pack, *Scourge of Armagon* (`hipnotic`) or *Dissolution of Eternity* (`rogue`), when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*, and the engine switches on that pack's status bar, weapons and rules. Without a data folder the launcher says so and asks you to choose one.
 * **Renderer.** **Software** draws *WinQuake*'s picture at the video mode's size (320 × 200 up to 1280 × 1024, chosen in **Options → Video Options** as in *WinQuake*) and shows it stretched to 4:3, as on a CRT; `vid_integerscale 1` scales by whole numbers instead. The last mode, **native 4:3**, matches the display: it renders 4:3 at the screen's height (up to 2040 × 1530), with black bars at the sides. **H** in the same menu (or `sw_hudscale`) scales the status bar, menus and console by whole numbers at high resolutions; the default, 1x, is *WinQuake*'s. **Metal** draws on the GPU at the window's resolution or a lower one, can fill the window (`vid_fill`), and offers *Classic*, *translucent* and *Modern* status bars (`scr_hudstyle`).
-* **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time.
+* **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time. A windowed game opens and resizes in whole multiples of the screen's shown size, so the picture fills the window with no black bars; `vid_fill` and **native 4:3** size freely.
 
 **Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console, and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept per game in `~/Library/Application Support/SwiftQuake`, so the retail folder is never written to. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
 
 **Multiplayer** works from the console, as it did in *WinQuake*, and with *WinQuake* itself. To host, type `maxplayers 4` (deathmatch turns on; add `coop 1` for co-op) and `map e1m1`; other players reach you on UDP port 26000, which `port` changes. To join, type `connect` and the host's address, such as `connect 192.168.1.20`. The port comes from `port`, not from the address, because Quake reads `:` as a separator. `status` lists the players, `say` chats, and `disconnect` leaves. The multiplayer menu still says *No Communications Available*.
 
 Music plays from `music/track02.wav` (or `.ogg`) onwards, in the mission pack's folder first. A missing track is silence.
+
+**Options → Spatial Sound** (`snd_spatial 1`) places each sound in the world around you, for headphones or speakers. It keeps *WinQuake*'s channels, volumes and distance falloff; your own sounds, the ambients and the music stay in the stereo mix. It is off by default, and with it off the mix is *WinQuake*'s, byte for byte.
 
 ## How the engine works
 
