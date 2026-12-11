@@ -16,8 +16,8 @@ extension LocalGame {
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
         "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
-        "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
-        "port", "status",
+        "playdemo", "timedemo", "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift",
+        "connect", "listen", "port", "status",
     ]
 
     /// Registers the game's commands and the variables the client and server read.
@@ -49,6 +49,8 @@ extension LocalGame {
             ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
             // The software renderer's 2D scale: 1 is WinQuake's pixel for pixel, 0 the largest whole number.
             ("sw_hudscale", "1", true),
+            // A Mac addition from later engines: the frame rate in the screen's top right corner, 1 on, 0 off.
+            ("scr_showfps", "0", true),
             // Spatial sound: 1 places each sound in the world around the listener (headphones or speakers),
             // 0 is WinQuake's stereo panning.
             ("snd_spatial", "0", true),
@@ -79,8 +81,10 @@ extension LocalGame {
             let size = QuakeNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
             let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
             _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 120))))
-        case "startdemos", "stopdemo":
-            break  // The start-up demo loop is not played; the main menu opens instead.
+        case "startdemos": break  // The start-up demo loop is not played; the main menu opens instead.
+        case "playdemo": return playDemo(command)
+        case "timedemo": return playDemo(command, isTimedemo: true)
+        case "stopdemo": stopDemo()
         case "load": return load(command, variables: &context.variables)
         case "restart":
             guard let level = server?.levelName else { return "" }

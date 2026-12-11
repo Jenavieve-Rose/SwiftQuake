@@ -34,6 +34,7 @@
 		9D858448E9645485FD22AC59 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C68667366DFB9CCFC9133D /* MusicPlayer.swift */; };
 		A0F3B7707F07E98B17C5FC77 /* QuakeFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F4896150B45A533E137DE5D6 /* QuakeFoundation */; };
 		A42234CE4F3EBAE2091DFF25 /* QuakeHost in Frameworks */ = {isa = PBXBuildFile; productRef = 084436BA9A0A0852B08890D6 /* QuakeHost */; };
+		B32B2A4250555348969E5B80 /* FrameRateCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 816B985A4E68A41A67D4DA09 /* FrameRateCounter.swift */; };
 		C38CBD85FC9A359F48F8AC87 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57994A31BE9832068FDBFCE6 /* GameView.swift */; };
 		C87020744B893EF5C8250F1B /* GameDataLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F264C8B36B7B21E638B2706D /* GameDataLibraryTests.swift */; };
 		CB2C1F4967DF143907444950 /* QuakeTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A030C542342BFA7A81FCBAED /* QuakeTestSupport */; };
@@ -64,6 +65,7 @@
 		66C68667366DFB9CCFC9133D /* MusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayer.swift; sourceTree = "<group>"; };
 		6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
 		7C565AA0D9F46D0A3AF62CEF /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
+		816B985A4E68A41A67D4DA09 /* FrameRateCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRateCounter.swift; sourceTree = "<group>"; };
 		85F7FD9E2813CBB417999309 /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
 		8EBC642311AD003247244C1F /* SwiftQuakeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftQuakeApp.swift; sourceTree = "<group>"; };
 		95C7D100E11375D67D9B3F00 /* WindowFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFit.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				309A5238E286CBD731ACD7CC /* Assets.xcassets */,
 				6E3A7718A1659D332D3FAF8D /* AudioOutput.swift */,
 				DEC5BDB5485021431BA602D4 /* ControllerInput.swift */,
+				816B985A4E68A41A67D4DA09 /* FrameRateCounter.swift */,
 				E696F41B9FCEC5F880731D2C /* GameController.swift */,
 				CE8F3A96D5A5784517B0B034 /* GameDataLibrary.swift */,
 				57994A31BE9832068FDBFCE6 /* GameView.swift */,
@@ -304,6 +307,7 @@
 			files = (
 				1CF4254B77D1315B37687520 /* AudioOutput.swift in Sources */,
 				6DC3D5791E86C7CDC2D34FF9 /* ControllerInput.swift in Sources */,
+				B32B2A4250555348969E5B80 /* FrameRateCounter.swift in Sources */,
 				74DA3B4649A7E90FA16BF8D5 /* GameController.swift in Sources */,
 				5168CA4B927249A40AB6E3FF /* GameDataLibrary.swift in Sources */,
 				C38CBD85FC9A359F48F8AC87 /* GameView.swift in Sources */,

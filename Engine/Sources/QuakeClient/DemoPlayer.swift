@@ -49,6 +49,12 @@ public struct DemoPlayer: Sendable {
         self.init(assets: assets, recording: recording, isTimedemo: isTimedemo)
     }
 
+    /// Lets the game act on the client between host frames: an in-game demo plays through the game's own
+    /// client, so the console and the status bar's settings stay with it (`LocalGame.readDemo`).
+    public mutating func changeClient<Result>(_ change: (inout GameClient) throws -> Result) rethrows -> Result {
+        try change(&client)
+    }
+
     /// Runs one host frame of `delta` seconds and returns its snapshot, or `nil` once playback has ended.
     /// A failure ends playback and is thrown as a `MalformedDataError` naming the record and file offset.
     public mutating func advance(delta: Double, observer: Observer? = nil) throws -> RenderFrame? {

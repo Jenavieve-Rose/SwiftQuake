@@ -69,13 +69,29 @@ final class GameView: NSView {
     @objc private func step(_ link: CADisplayLink) {
         guard let controller else { return }
         let isFullScreen = window?.styleMask.contains(.fullScreen) == true
-        controller.tick(timestamp: link.timestamp, target: target, isFullScreen: isFullScreen)
+        if controller.isTimedemoPlaying {
+            runTimedemoFrames(until: link.targetTimestamp, isFullScreen: isFullScreen)
+        } else {
+            metalLayer.displaySyncEnabled = true
+            controller.tick(timestamp: link.timestamp, target: target, isFullScreen: isFullScreen)
+        }
         updateWindowFit(isFullScreen: isFullScreen)
         if let request = controller.windowRequest {
             controller.windowRequest = nil
             perform(request, isFullScreen: isFullScreen)
         }
         updateMouseCapture(wantsGame: controller.keyDestination == .game)
+    }
+
+    // CL_TimeDemo_f's "as fast as frames come": frames run back to back until the next refresh is due, then
+    // the run loop gets its turn for the keyboard and the window. Frames are shown without waiting for the
+    // display, so the frame rate is the renderer's, not the screen's.
+    private func runTimedemoFrames(until deadline: CFTimeInterval, isFullScreen: Bool) {
+        guard let controller else { return }
+        metalLayer.displaySyncEnabled = false
+        repeat {
+            controller.tick(timestamp: CACurrentMediaTime(), target: target, isFullScreen: isFullScreen)
+        } while controller.isTimedemoPlaying && CACurrentMediaTime() < deadline - 0.001
     }
 
     // VID_SetMode's window side: full screen in the Mac's own way, or a window of the mode's size.

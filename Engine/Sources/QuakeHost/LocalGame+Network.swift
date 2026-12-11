@@ -89,6 +89,7 @@ extension LocalGame {
     /// `CL_Disconnect`: a network server hears `clc_disconnect`, the connection closes, and a
     /// server running here shuts down.
     mutating func disconnect() {
+        stopPlayback()  // CL_Disconnect: `if (cls.demoplayback) CL_StopPlayback ()`.
         connector?.cancel()
         connector = nil
         if case .remote(var remote) = connection {
