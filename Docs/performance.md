@@ -74,6 +74,23 @@ wall time. 2040 is the widest software screen.
 Every size's p99 is now under 5.3 ms, so the software renderer holds 120 fps on its slowest 1% of frames at
 every resolution, up to 3.4 times the frame rate it had at 2040 × 1530.
 
+### On the `v2` branch
+
+The figures above were measured on `main`. On `v2` the work sits on top of Phase 12, and the same demos were run
+five times each, alternating with the Phase 12 build (median frame time in ms):
+
+| Demo | Size | Phase 12 | With this work |
+| --- | --- | ---: | ---: |
+| demo1 | 320×200 | 0.740 | 0.607 |
+| demo1 | 640×480 | 1.700 | 1.006 |
+| demo1 | 1280×1024 | 4.896 | 1.714 |
+| demo2 | 320×200 | 0.721 | 0.568 |
+| demo2 | 640×480 | 1.710 | 0.973 |
+| demo2 | 1280×1024 | 4.903 | 1.654 |
+| demo3 | 320×200 | 0.818 | 0.691 |
+| demo3 | 640×480 | 2.137 | 1.129 |
+| demo3 | 1280×1024 | 5.346 | 2.117 |
+
 ## What is still on one thread
 
 The edge scan itself (`scanRow`, `generateSpans`), model setup before the triangles are recorded, building the
