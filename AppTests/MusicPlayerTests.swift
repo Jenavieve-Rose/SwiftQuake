@@ -14,15 +14,18 @@ struct MusicPlayerTests {
         MusicPlayer(files: try GameFileSystem(directory: try #require(RetailData.directory), game: game))
     }
 
-    @Test("A level's track plays from the music folder, the WAV before the Ogg")
+    @Test("A level's track plays from the music folder, in the first format present")
     func findsTrack() throws {
         let folder = try #require(RetailData.directory)
+        let first = try #require(
+            MusicPlayer.extensions.first { ext in
+                FileManager.default.fileExists(atPath: folder.appending(path: "music/track04." + ext).path)
+            })
         let music = try Self.player()
         music.play(track: 4, volume: 0)
         let url = try #require(music.trackURL)
         #expect(url.deletingPathExtension().lastPathComponent == "track04")
-        let hasWAV = FileManager.default.fileExists(atPath: folder.appending(path: "music/track04.wav").path)
-        #expect(url.pathExtension == (hasWAV ? "wav" : "ogg"))
+        #expect(url.pathExtension == first)
         music.stop()
         #expect(music.trackURL == nil)
     }
