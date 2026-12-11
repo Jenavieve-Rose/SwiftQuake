@@ -184,7 +184,13 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 
 **Multiplayer** works from the console, as it did in *WinQuake*, and with *WinQuake* itself. To host, type `maxplayers 4` (deathmatch turns on; add `coop 1` for co-op) and `map e1m1`; other players reach you on UDP port 26000, which `port` changes. To join, type `connect` and the host's address, such as `connect 192.168.1.20`. The port comes from `port`, not from the address, because Quake reads `:` as a separator. `status` lists the players, `say` chats, and `disconnect` leaves. The multiplayer menu still says *No Communications Available*.
 
-Music plays from `music/track02.wav` (or `.ogg`) onwards, in the mission pack's folder first. A missing track is silence.
+**Music** comes from your own copy of the soundtrack, since *Quake*'s music was CD audio and was never in the game's data files. To hear it:
+
+1. Rip the *Quake* CD (the Music app works; choose Apple Lossless or WAV to keep CD quality), or copy the `music` folder of a digital edition.
+2. Name each file after its CD track number, two digits: `track02` to `track11`. Track 1 was the game's data, so the first song is `track02`.
+3. Put them in a `music` folder inside `id1`, beside `pak0.pak`: `id1/music/track02.m4a`, and so on. Mission packs and mods use their own folder's `music`, then fall back to `id1`'s.
+
+Any format macOS can decode plays: WAV, AIFF, FLAC, Apple Lossless, AAC/M4A, MP3, Ogg Vorbis, Opus and the rest of Core Audio's types, so there is nothing to convert. **Options → CD Music Volume** (`bgmvolume`) sets the level. A missing track is silence and never stops the game. [`Docs/music.md`](Docs/music.md) has the details: every extension, which file wins when a track comes in two formats, and what to check when a level is quiet.
 
 `timedemo demo1` in the console plays a demo as fast as the Mac can draw it and prints the frame rate when it ends, as in *WinQuake*; `playdemo` and `stopdemo` work too. `scr_showfps 1` shows the frame rate in the top right corner (off by default).
 
@@ -479,7 +485,7 @@ SwiftQuake/
 ├── Reference/               the scalar C reference build, capture harness and pinned fixtures
 ├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
 ├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
-└── Docs/                    design-doc snapshot, tool reference, per-phase audit records, release record, README images
+└── Docs/                    design-doc snapshot, music guide, tool reference, per-phase audit records, release record, README images
 ```
 
 Engineering standards (from the [design document](Docs/DesignDoc.html)): Swift 6 mode everywhere; `ExistentialAny`, `MemberImportVisibility`, `InferIsolatedConformances` and `NonisolatedNonsendingByDefault` enabled; warnings are errors; `swift format lint --strict` is clean; no force unwraps, `try!` or `fatalError` outside tests; files stay under about 300 lines and functions under about 40; every file carries an SPDX header.

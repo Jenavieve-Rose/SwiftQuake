@@ -61,6 +61,26 @@ struct GameFileSystemTests {
         #expect(scripts.script(named: "config.cfg") == "episode")
     }
 
+    @Test("Loose files in several formats: the game's folder in full before id1, then the order asked")
+    func looseFilesInAnyFormat() throws {
+        let folder = try GameFolder()
+        let mod = folder.root.appending(path: "mod", directoryHint: .isDirectory)
+        for directory in [folder.id1, mod] {
+            try FileManager.default.createDirectory(
+                at: directory.appending(path: "music"), withIntermediateDirectories: true)
+        }
+        try Data().write(to: folder.id1.appending(path: "music/track02.wav"))
+        for name in ["track02.mp3", "track02.ogg"] { try Data().write(to: mod.appending(path: "music/" + name)) }
+
+        let files = try GameFileSystem(directory: folder.root, game: "mod")
+        let paths = ["wav", "ogg", "mp3", "flac"].map { "music/track02." + $0 } + ["../ID1/music/track02.wav"]
+        let found = files.looseFileURLs(anyOf: paths).map { url in
+            url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent + "/" + url.lastPathComponent
+        }
+        #expect(found == ["mod/track02.ogg", "mod/track02.mp3", "ID1/track02.wav"])
+        #expect(try GameFileSystem(directory: folder.root).looseFileURLs(anyOf: paths).count == 1)
+    }
+
     @Test("A pack entry that points past the end names the entry")
     func corruptPack() throws {
         let folder = try GameFolder()
