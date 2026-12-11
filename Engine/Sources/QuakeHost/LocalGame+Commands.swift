@@ -16,8 +16,8 @@ extension LocalGame {
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
         "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
-        "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
-        "port", "status", "game",
+        "playdemo", "timedemo", "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift",
+        "connect", "listen", "port", "status", "game",
     ]
 
     /// Registers the game's commands and the variables the client and server read.
@@ -46,8 +46,10 @@ extension LocalGame {
             let size = QuakeNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
             let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
             _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 120))))
-        case "startdemos", "stopdemo":
-            break  // The start-up demo loop is not played; the main menu opens instead.
+        case "startdemos": break  // The start-up demo loop is not played; the main menu opens instead.
+        case "playdemo": return playDemo(command)
+        case "timedemo": return playDemo(command, isTimedemo: true)
+        case "stopdemo": stopDemo()
         case "load": return load(command, variables: &context.variables)
         case "restart":
             guard let level = server?.levelName else { return "" }

@@ -45,6 +45,10 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// `nil`, and free, otherwise.
     var serverDatagrams: [ChannelMessage]?
     var latestRenderFrame: RenderFrame?
+    /// The demo being played in the game (`cls.demoplayback`), or nil.
+    var demo: DemoPlayer?
+    /// The frames and wall time of a `timedemo` (`cls.timedemo`, `td_startframe`, `td_starttime`), or nil.
+    var timedemo: TimedemoCount?
     var lastError: String?
     var consoleOutput = ""
     /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
@@ -87,11 +91,13 @@ struct LocalGame: HostFrameRunner, Sendable {
             frameTimeOverride = nil
             realTime = controls.realTime
             network.time = realTime
-            client.startFrame()  // rand() at the top of `_Host_Frame`.
+            // rand() at the top of `_Host_Frame`; a demo's frame draws it as it starts (DemoPlayer).
+            if demo == nil { client.startFrame() }
         case .networkPoll: pollConnector()
         case .sendClientCommand: sendCommand(controls: &controls)
         case .server: runServer(controls: &controls)
-        case .readServer: readServer(controls: &controls)
+        case .readServer:
+            if demo != nil { readDemo(controls: &controls) } else { readServer(controls: &controls) }
         case .screen: updateScreen(controls: controls)
         default: break
         }

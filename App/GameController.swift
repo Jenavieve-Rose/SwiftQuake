@@ -23,6 +23,8 @@ final class GameController {
     private let music: MusicPlayer
     private let gamepad = ControllerInput()
     private var lastTimestamp: CFTimeInterval?
+    /// Counts the frames drawn, for `scr_showfps`.
+    private var frameRate = FrameRateCounter()
     /// The software video mode last applied, so a new `vid_mode` is seen once.
     private var appliedVideoMode: Int?
     /// The `vid_fullscreen` value last written from the window, so a change from the menu stands out.
@@ -67,6 +69,9 @@ final class GameController {
     /// Where typed keys go, so the view knows whether to capture the mouse.
     var keyDestination: KeyDestination { session.keyDestination }
 
+    /// While a `timedemo` plays, the view runs frames back to back instead of once per refresh.
+    var isTimedemoPlaying: Bool { session.isTimedemoPlaying }
+
     func enqueue(_ event: InputEvent) {
         session.enqueue(event)
     }
@@ -75,7 +80,7 @@ final class GameController {
 
     /// One display refresh: a host frame when the clock allows it, then the picture and the sound.
     func tick(timestamp: CFTimeInterval, target: LayerPresentationTarget, isFullScreen: Bool) {
-        let elapsed = lastTimestamp.map { min(timestamp - $0, 0.25) } ?? 0
+        let elapsed = lastTimestamp.map { max(0, min(timestamp - $0, 0.25)) } ?? 0
         lastTimestamp = timestamp
         for event in gamepad.poll() { session.enqueue(.key(event)) }
         let frame = session.advance(by: Float(elapsed))
@@ -89,6 +94,7 @@ final class GameController {
         }
         applySettings(to: target)
         applyVideo(to: target, isFullScreen: isFullScreen)
+        session.framesPerSecond = number("scr_showfps", 0) != 0 ? frameRate.countFrame(at: timestamp) : nil
         draw(on: target)
         updateSound(frameTime: frame?.duration ?? elapsed)
     }

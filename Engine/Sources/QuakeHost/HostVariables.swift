@@ -50,6 +50,10 @@ public enum HostVariables {
     public static let softwareHUDScale = ConsoleVariable(
         "sw_hudscale", defaultValue: "1", flags: .archive,
         help: "Software: pixels per 2D pixel; 1 is WinQuake's, 0 the largest whole number")
+    /// A Mac addition from later engines.
+    public static let showFPS = ConsoleVariable(
+        "scr_showfps", defaultValue: "0", kind: .toggle, flags: .archive,
+        help: "1 shows the frame rate in the screen's top right corner")
     public static let spatialSound = ConsoleVariable(
         "snd_spatial", defaultValue: "0", kind: .toggle, flags: .archive,
         help: "1 places sounds around the listener; 0 is WinQuake's stereo panning")
@@ -70,7 +74,7 @@ public enum HostVariables {
             ClientVariables.mouseForward, ClientVariables.mouseSide, ClientVariables.lookSpring,
             ClientVariables.lookStrafe, consoleSpeed, notifyTime, crosshair, crosshairX, crosshairY,
             ClientVariables.wheelWeapons, ServerVariable.hostName, videoMode, defaultVideoMode, integerScale,
-            fullScreen, fill, resolution, hudStyle, hudScale, statusBarAlpha, softwareHUDScale, spatialSound, width,
-            height,
+            fullScreen, fill, resolution, hudStyle, hudScale, statusBarAlpha, softwareHUDScale, showFPS,
+            spatialSound, width, height,
         ]
 }

@@ -55,6 +55,7 @@ struct ConsoleVariableRegistryTests {
         ("scr_hudscale", "0", true),
         ("scr_sbaralpha", "0.75", true),
         ("sw_hudscale", "1", true),
+        ("scr_showfps", "0", true),
         ("snd_spatial", "0", true),
         ("vid_width", "0", false),
         ("vid_height", "0", false),
