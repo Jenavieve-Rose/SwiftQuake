@@ -43,18 +43,29 @@ extension ClipHull {
         _ child: ClipChild, startFraction: Float, endFraction: Float, _ start: SIMD3<Float>,
         _ end: SIMD3<Float>, _ result: inout TraceResult
     ) -> Bool {
-        guard case .node(let index) = child else {
-            if case .contents(let contents) = child { Self.recordLeaf(contents, in: &result) }
-            return true
-        }
-        let node = nodes[index]
-        let startDistance = node.plane.signedDistance(to: start)
-        let endDistance = node.plane.signedDistance(to: end)
-        if startDistance >= 0 && endDistance >= 0 {
-            return check(node.front, startFraction: startFraction, endFraction: endFraction, start, end, &result)
-        }
-        if startDistance < 0 && endDistance < 0 {
-            return check(node.back, startFraction: startFraction, endFraction: endFraction, start, end, &result)
+        // C calls itself for each node the whole move lies on one side of. Going round again instead keeps a deep
+        // hull from using up a small thread stack.
+        var child = child
+        var node: HullNode
+        var startDistance: Float
+        var endDistance: Float
+        while true {
+            switch child {
+            case .contents(let contents):
+                Self.recordLeaf(contents, in: &result)
+                return true
+            case .node(let index):
+                node = nodes[index]
+            }
+            startDistance = node.plane.signedDistance(to: start)
+            endDistance = node.plane.signedDistance(to: end)
+            if startDistance >= 0 && endDistance >= 0 {
+                child = node.front
+            } else if startDistance < 0 && endDistance < 0 {
+                child = node.back
+            } else {
+                break
+            }
         }
         let isBack = startDistance < 0
         let epsilon = isBack ? Self.surfaceEpsilon : -Self.surfaceEpsilon
