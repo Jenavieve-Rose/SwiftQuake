@@ -14,6 +14,8 @@ struct ReplayCapture {
         var isTimedemo: Bool
         var checkpoints: Set<Int>
         var output: URL
+        /// `--size 640x480`: the software screen to render at (`render` only), else WinQuake's 320 by 200.
+        var screenSize: (width: Int, height: Int)? = nil
     }
 
     struct MissingCheckpoints: Error, CustomStringConvertible {

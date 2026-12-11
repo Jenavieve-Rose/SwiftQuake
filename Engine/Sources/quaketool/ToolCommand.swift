@@ -25,8 +25,9 @@ enum ToolCommand {
     case encounter(data: URL)
     /// `campaign --data <id1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
     case campaign(data: URL, game: String?, map: String)
-    /// `benchmark --data <id1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
-    case benchmark(data: URL, demos: [String], repeats: Int)
+    /// `benchmark --data <id1> [--demo demo1] [--repeats 3] [--sizes 320x200,...]`: timedemo frame times in
+    /// both renderers (10.3), or in the software renderer alone at the sizes given.
+    case benchmark(data: URL, demos: [String], repeats: Int, sizes: [(Int, Int)]?)
     /// `route --data <id1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
     /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
     case route(data: URL, route: URL, output: URL)
@@ -44,10 +45,10 @@ enum ToolCommand {
         usage: quaketool program --data <id1 folder>
                quaketool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields]
                quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
+               quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo] [--size 640x480]
                quaketool encounter --data <id1 folder>
                quaketool campaign --data <id1 folder> [--game <folder>] --map <name>
-               quaketool benchmark --data <id1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
+               quaketool benchmark --data <id1 folder> [--demo demo1,demo2,demo3] [--repeats 3] [--sizes 640x480,...]
                quaketool route --data <id1 folder> --route <route table> --out <folder>
                quaketool mix --data <id1 folder> --script <scene> --output <file>
                quaketool save --data <id1 folder> --load <file.sav> --output <file.sav>
@@ -94,7 +95,14 @@ enum ToolCommand {
             return .render(data: directory, options: try replayOptions(options, flags: flags))
         case "benchmark":
             let demos = (options["--demo"] ?? "demo1,demo2,demo3").split(separator: ",").map(String.init)
-            return .benchmark(data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3))
+            let sizes = options["--sizes"].map { list in
+                list.split(separator: ",").compactMap { size -> (Int, Int)? in
+                    let parts = size.split(separator: "x").compactMap { Int($0) }
+                    return parts.count == 2 ? (parts[0], parts[1]) : nil
+                }
+            }
+            return .benchmark(
+                data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3), sizes: sizes)
         case "campaign":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
             return .campaign(data: directory, game: options["--game"], map: map)
@@ -140,18 +148,8 @@ enum ToolCommand {
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .render(let data, let options):
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
-        case .benchmark(let data, let demos, let repeats):
-            let assets = try GameAssets(directory: data)
-            return Array(
-                try MainActor.assumeIsolated {
-                    var table = Benchmark.header
-                    for demo in demos {
-                        for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats) {
-                            table += try Benchmark(configuration: configuration).run(assets: assets)
-                        }
-                    }
-                    return table
-                }.utf8)
+        case .benchmark(let data, let demos, let repeats, let sizes):
+            return Array(try Self.benchmarkTable(data: data, demos: demos, repeats: repeats, sizes: sizes).utf8)
         case .campaign(let data, let game, let map):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             return Array(try ScriptedPlay.campaign(assets: assets, map: map).utf8)
@@ -176,6 +174,22 @@ enum ToolCommand {
         }
     }
 
+    /// Every demo's timedemo frame times in each benchmark configuration, as one table.
+    private static func benchmarkTable(
+        data: URL, demos: [String], repeats: Int, sizes: [(Int, Int)]?
+    ) throws -> String {
+        let assets = try GameAssets(directory: data)
+        return try MainActor.assumeIsolated {
+            var table = Benchmark.header
+            for demo in demos {
+                for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats, softwareSizes: sizes) {
+                    table += try Benchmark(configuration: configuration).run(assets: assets)
+                }
+            }
+            return table
+        }
+    }
+
     private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {
         guard let demo = options["--demo"], let output = options["--out"] else {
             throw UsageError(description: "--demo and --out are required")
@@ -184,9 +198,14 @@ enum ToolCommand {
             guard let frame = Int(text), frame > 0 else { throw UsageError(description: "bad frame number \(text)") }
             return frame
         }
+        let size = try options["--size"].map { text -> (width: Int, height: Int) in
+            let parts = text.split(separator: "x").compactMap { Int($0) }
+            guard parts.count == 2 else { throw UsageError(description: "bad size \(text): use 640x480") }
+            return (parts[0], parts[1])
+        }
         return ReplayCapture.Options(
             demo: demo, isTimedemo: flags.contains("--timedemo"), checkpoints: Set(frames),
-            output: URL(filePath: output, directoryHint: .isDirectory))
+            output: URL(filePath: output, directoryHint: .isDirectory), screenSize: size)
     }
 
     private static func loadProgram(_ assets: GameAssets) throws -> QuakeProgram {
@@ -196,8 +215,11 @@ enum ToolCommand {
 
     /// The software renderer at WinQuake's 320 by 200 and its largest modes, and Metal in a 1080p window and a
     /// 14-inch Retina window, at classic and native resolution.
-    static func benchmarkConfigurations(demo: String, repeats: Int) -> [Benchmark.Configuration] {
-        let software = [(320, 200), (640, 480), (1280, 1024)].map { width, height in
+    /// With `softwareSizes`, the software renderer at those sizes only.
+    static func benchmarkConfigurations(
+        demo: String, repeats: Int, softwareSizes: [(Int, Int)]? = nil
+    ) -> [Benchmark.Configuration] {
+        let software = (softwareSizes ?? [(320, 200), (640, 480), (1280, 1024)]).map { width, height in
             Benchmark.Configuration(
                 demo: demo, backend: .software, screen: ScreenGeometry(width: width, height: height),
                 targetWidth: width * 2, targetHeight: height * 2, resolution: .classic, repeats: repeats)
@@ -208,6 +230,6 @@ enum ToolCommand {
                 demo: demo, backend: .metal, screen: .classic, targetWidth: width, targetHeight: height,
                 resolution: resolution, repeats: repeats)
         }
-        return software + metal
+        return softwareSizes == nil ? software + metal : software
     }
 }

@@ -56,7 +56,10 @@ struct Span: Sendable {
 enum ScanLimits {
     static let edgeCapacity = 2400
     static let surfaceCapacity = 800
-    static let spanCapacity = 3000
+    /// WinQuake's `MAXSPANS` is 3000, which a large screen fills many times a frame; each time the surfaces are
+    /// drawn and the pool starts again. Opaque spans never overlap and each row is drawn once, so when the pool
+    /// empties changes no pixel, and a larger pool lets the row bands draw a whole frame at once.
+    static let spanCapacity = 65_536
     /// Faces per brush entity after clipping into world leaves (`MAX_BMODEL_VERTS`, `MAX_BMODEL_EDGES`).
     static let brushVertexCapacity = 500
     static let brushEdgeCapacity = 1000

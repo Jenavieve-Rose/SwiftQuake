@@ -7,9 +7,17 @@ import QuakeAssets
 import QuakeClient
 
 /// A brush model and the drawing tables prepared from it.
-struct PreparedBrush: Sendable {
+///
+/// A class, so that taking a level's brush for each face shares it: `BSPMap` is a struct of many arrays, and
+/// copying it retained and released each one, about 3% of a software frame (Docs/performance.md).
+final class PreparedBrush: Sendable {
     let map: BSPMap
     let tables: BrushSurfaces
+
+    init(map: BSPMap, tables: BrushSurfaces) {
+        self.map = map
+        self.tables = tables
+    }
 }
 
 /// What WinQuake remembers about a world map edge between faces (`medge_t.cachededgeoffset`).

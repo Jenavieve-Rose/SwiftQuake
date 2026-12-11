@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Presentation replaces WinQuake's VID_Update and VID_SetPalette (vid_win.c): the indexed screen is expanded
 // through the palette into a texture that shares memory with the CPU, then scaled into the window.
+import Dispatch
 import Metal
 import QuakeAssets
 
@@ -88,11 +89,26 @@ public final class PalettePresenter {
         let destination = UnsafeMutableBufferPointer(
             start: texels.contents().bindMemory(to: UInt32.self, capacity: count), count: count)
         let width = min(framebuffer.width, screenTexture.width)
-        for row in 0..<min(framebuffer.height, height) {
-            let source = row * framebuffer.width
-            let target = row * texelsPerRow
-            for column in 0..<width {
-                destination[target + column] = lookup[Int(framebuffer.pixels[source + column])]
+        let rows = min(framebuffer.height, height, framebuffer.pixels.count / max(framebuffer.width, 1))
+        guard lookup.count == Palette.colorCount else { return }
+        // Read through buffer pointers: the rows above fit both buffers, and a byte indexes all 256 colours.
+        // Bands of rows run on the performance cores at once, as the 3D view's do (ScreenBand.swift); each
+        // writes only its own rows of the texture.
+        framebuffer.pixels.withUnsafeBufferPointer { pixels in
+            lookup.withUnsafeBufferPointer { colors in
+                let buffers = PaletteBuffers(pixels: pixels, colors: colors, texels: destination)
+                let sourceWidth = framebuffer.width
+                let texelsPerRow = texelsPerRow
+                let bands = IndexedFramebuffer.bands(for: 0..<rows)
+                DispatchQueue.concurrentPerform(iterations: bands.count) { index in
+                    for row in Int(bands[index].lowerBound)..<Int(bands[index].upperBound) {
+                        let source = row * sourceWidth
+                        let target = row * texelsPerRow
+                        for column in 0..<width {
+                            buffers.texels[target + column] = buffers.colors[Int(buffers.pixels[source + column])]
+                        }
+                    }
+                }
             }
         }
     }
@@ -182,4 +198,11 @@ public final class PalettePresenter {
 /// Metal could not provide something the presenter needs.
 public enum PresentationError: Error, Equatable {
     case unavailable(String)
+}
+
+/// The buffers `upload` reads and writes, shared by its bands; each band writes only its own rows.
+private struct PaletteBuffers: @unchecked Sendable {
+    let pixels: UnsafeBufferPointer<UInt8>
+    let colors: UnsafeBufferPointer<UInt32>
+    let texels: UnsafeMutableBufferPointer<UInt32>
 }

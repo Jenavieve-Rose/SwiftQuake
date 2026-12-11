@@ -4,9 +4,8 @@
 
 extension AliasRasterizer {
     /// D_PolysetDrawFinalVerts: every vertex as one pixel; the right and bottom edges are left out.
-    func drawPoints(
-        _ vertices: ArraySlice<FinalVertex>, setup: AliasDrawSetup, view: PixelRect,
-        into framebuffer: inout IndexedFramebuffer
+    func drawPoints<Target: AliasDrawTarget>(
+        _ vertices: ArraySlice<FinalVertex>, setup: AliasDrawSetup, view: PixelRect, into framebuffer: inout Target
     ) {
         for vertex in vertices where vertex.x < Int32(view.right) && vertex.y < Int32(view.bottom) {
             Self.plot(vertex, colormapRow: Int(vertex.light & 0xFF00), setup: setup, into: &framebuffer)
@@ -14,9 +13,9 @@ extension AliasRasterizer {
     }
 
     /// D_DrawSubdiv for one triangle: cull by winding, fix the seam, then subdivide down to pixels.
-    func drawSubdivided(
+    func drawSubdivided<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let downward: Int32 = (first.y &- second.y) &* (first.x &- third.x)
         let across: Int32 = (first.x &- second.x) &* (first.y &- third.y)
@@ -34,9 +33,9 @@ extension AliasRasterizer {
 
     // D_PolysetRecursiveTriangle: split the first long edge found and draw its midpoint, until every edge
     // spans at most one pixel. Midpoints on trailing edges are left for the neighbouring triangle.
-    private static func subdivide(
+    private static func subdivide<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, colormapRow: Int, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let (start, end, opposite): (FinalVertex, FinalVertex, FinalVertex)
         if isLong(first, second) {
@@ -69,16 +68,13 @@ extension AliasRasterizer {
 
     // One depth-tested pixel, shaded through the colormap row chosen for the triangle or vertex.
     @inline(__always)
-    private static func plot(
-        _ vertex: FinalVertex, colormapRow: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    private static func plot<Target: AliasDrawTarget>(
+        _ vertex: FinalVertex, colormapRow: Int, setup: AliasDrawSetup, into framebuffer: inout Target
     ) {
-        let offset = Int(vertex.y) * framebuffer.width + Int(vertex.x)
-        guard vertex.x >= 0, vertex.y >= 0, offset < framebuffer.pixels.count else { return }
-        let depth = vertex.depth >> 16
-        guard depth >= Int32(framebuffer.depth[offset]) else { return }
-        framebuffer.depth[offset] = Int16(truncatingIfNeeded: depth)
+        let offset = Int(vertex.y) * framebuffer.rowWidth + Int(vertex.x)
+        guard vertex.x >= 0, vertex.y >= 0, offset < framebuffer.pixelCount else { return }
         let texel = Int(vertex.t >> 16) * Int(setup.skinWidth) + Int(vertex.s >> 16)
-        let source = texel >= 0 && texel < setup.skin.count ? Int(setup.skin[texel]) : 0
-        framebuffer.pixels[offset] = setup.colormap[source + colormapRow]
+        framebuffer.drawAliasPixel(
+            at: offset, depth: vertex.depth >> 16, texel: texel, colormapRow: colormapRow, setup: setup)
     }
 }

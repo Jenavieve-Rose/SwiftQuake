@@ -8,14 +8,17 @@ extension SoftwareRenderer {
     /// `PARTICLE_Z_CLIP`: particles nearer than this are skipped.
     static let particleNearClip: Float = 8
 
-    /// R_DrawParticles: every particle, in the order the client keeps them.
+    /// R_DrawParticles: every particle, in the order the client keeps them. Each square is recorded, then the
+    /// row bands draw them (BandDrawRecorder.swift).
     func drawParticles(_ particles: [Particle]) {
+        bandDraws.prepare(width: framebuffer.width, height: framebuffer.height)
         let right = view.right * projection.xScaleShrink
         let up = view.up * projection.yScaleShrink
         // By index: an iterator over the array allocates per element in unoptimised builds.
         for index in particles.indices {
             drawParticle(particles[index], right: right, up: up)
         }
+        drawRecordedRows()
     }
 
     // D_DrawParticle.
@@ -34,13 +37,7 @@ extension SoftwareRenderer {
         let size = Int(
             (depth >> projection.particleSizeShift).clamped(
                 low: projection.particleMinimumSize, high: projection.particleMaximumSize))
-        let color = UInt8(truncatingIfNeeded: particle.color)
-        for row in 0..<size {
-            let start = (v + row) * framebuffer.width + u
-            for offset in start..<(start + size) where Int32(framebuffer.depth[offset]) <= depth {
-                framebuffer.depth[offset] = Int16(truncatingIfNeeded: depth)
-                framebuffer.pixels[offset] = color
-            }
-        }
+        bandDraws.drawParticle(
+            column: u, row: v, size: size, depth: depth, color: UInt8(truncatingIfNeeded: particle.color))
     }
 }

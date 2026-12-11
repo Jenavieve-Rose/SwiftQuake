@@ -87,6 +87,13 @@ struct DepthRuleTests {
         }
     }
 
+    /// Draws one sprite: its spans are recorded for the row bands, then drawn, as at the end of
+    /// R_DrawEntitiesOnList (BandDrawRecorder.swift).
+    private func drawSprite(_ sprite: SpriteModel, pose: EntityPose, with renderer: SoftwareRenderer) {
+        renderer.drawSprite(sprite, pose: pose)
+        renderer.drawRecordedRows()
+    }
+
     @Test("Sprites skip index 255 and draw over equal depth but not nearer depth")
     func spriteMaskAndTies() throws {
         let fixture = try RendererFixture()
@@ -94,7 +101,7 @@ struct DepthRuleTests {
         var pose = EntityPose(id: 1)
         pose.origin = SIMD3(64, 0, 0)
         let sprite = try Self.checkerSprite
-        renderer.drawSprite(sprite, pose: pose)
+        drawSprite(sprite, pose: pose, with: renderer)
         let first = renderer.framebuffer
         let drawn = first.pixels.indices.filter { first.pixels[$0] == Self.spriteColor }
         let holes = first.pixels.indices.filter { first.pixels[$0] == Self.background && first.depth[$0] == 0 }
@@ -103,14 +110,14 @@ struct DepthRuleTests {
         #expect(holes.count > 64_000 - 2 * drawn.count, "masked texels kept the background")
 
         for index in drawn { renderer.framebuffer.pixels[index] = Self.background }
-        renderer.drawSprite(sprite, pose: pose)
+        drawSprite(sprite, pose: pose, with: renderer)
         #expect(drawn.allSatisfy { renderer.framebuffer.pixels[$0] == Self.spriteColor }, "a tie was not drawn")
 
         for index in drawn {
             renderer.framebuffer.pixels[index] = Self.background
             renderer.framebuffer.depth[index] += 1
         }
-        renderer.drawSprite(sprite, pose: pose)
+        drawSprite(sprite, pose: pose, with: renderer)
         #expect(drawn.allSatisfy { renderer.framebuffer.pixels[$0] == Self.background }, "drew behind nearer depth")
     }
 

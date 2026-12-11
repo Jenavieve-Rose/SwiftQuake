@@ -45,7 +45,7 @@ package struct AliasLighting: Sendable, Equatable {
 }
 
 /// Everything one alias model draw shares between setup, clipping and rasterizing.
-struct AliasDrawSetup {
+struct AliasDrawSetup: Sendable {
     var skin: [UInt8] = []
     var skinWidth: Int32 = 0
     /// Half the skin width in 16.16, added to seam vertices of back-facing triangles.

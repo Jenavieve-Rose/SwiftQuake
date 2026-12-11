@@ -14,6 +14,35 @@ struct CachedSurface: Sendable {
     var lastUsedFrame: Int
 }
 
+/// What D_CacheSurface needs to build one surface, gathered on the renderer's thread; `pixels()` reads nothing
+/// else, so many builds can run at once.
+struct SurfaceBuild: Sendable {
+    let key: SurfaceCacheKey
+    let textureIndex: Int
+    let lightAdjust: [4 of Int]
+    let hasDynamicLight: Bool
+    let texture: BrushTexture
+    let mipLevel: Int
+    let textureMinimum: SIMD2<Int32>
+    let size: SIMD2<Int>
+    let lightWidth: Int
+    let lights: [Int32]
+    let colormap: [UInt8]
+
+    /// The lit texels (D_CacheSurface's R_DrawSurface).
+    func pixels() -> [UInt8] {
+        SurfaceBuilder.build(
+            texture: texture, mipLevel: mipLevel, textureMinimum: textureMinimum, size: size, lightWidth: lightWidth,
+            lights: lights, colormap: colormap)
+    }
+}
+
+/// A surface from the cache, or the build that makes it.
+enum SurfaceLookup {
+    case cached(CachedSurface)
+    case build(SurfaceBuild)
+}
+
 /// Which face and mip level a cached surface belongs to.
 struct SurfaceCacheKey: Sendable, Hashable {
     let face: FaceReference

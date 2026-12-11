@@ -94,47 +94,51 @@ package struct SkyLayer: Sendable {
 
     /// D_DrawSkyScans8.
     func drawSpans(
-        spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, pixels: inout [UInt8],
-        rowWidth: Int
+        spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, into band: ScreenBand
+    ) {
+        SpanDrawing.forEachSpan(spans, from: first, in: band) { span, start in
+            drawSpan(span, start: start, view: view, projection: projection, pixels: band.pixels)
+        }
+    }
+
+    // One span in runs of 32 pixels, each run's end found by a perspective divide.
+    private func drawSpan(
+        _ span: Span, start: Int, view: ViewOrientation, projection: ViewProjection,
+        pixels: UnsafeMutableBufferPointer<UInt8>
     ) {
         let coordinateMask: Int32 = 0x007F_0000
-        var current = first
-        while let index = current {
-            let span = spans[index]
-            current = span.next
-            var destination = rowWidth * Int(span.v) + Int(span.u)
-            var count = span.count
-            var u = span.u
-            var (s, t) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-            var sStep: Int32 = 0
-            var tStep: Int32 = 0
-            var sNext: Int32 = 0
-            var tNext: Int32 = 0
+        var destination = start
+        var count = span.count
+        var u = span.u
+        var (s, t) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+        var sStep: Int32 = 0
+        var tStep: Int32 = 0
+        var sNext: Int32 = 0
+        var tNext: Int32 = 0
+        repeat {
+            let runCount = count >= Self.spanStep ? Self.spanStep : count
+            count -= runCount
+            if count != 0 {
+                u += runCount
+                (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+                sStep = (sNext &- s) >> Self.spanShift
+                tStep = (tNext &- t) >> Self.spanShift
+            } else if runCount - 1 > 0 {
+                u += runCount - 1
+                (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+                sStep = (sNext &- s) / (runCount - 1)
+                tStep = (tNext &- t) / (runCount - 1)
+            }
+            var remainingPixels = runCount
             repeat {
-                let runCount = count >= Self.spanStep ? Self.spanStep : count
-                count -= runCount
-                if count != 0 {
-                    u += runCount
-                    (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-                    sStep = (sNext &- s) >> Self.spanShift
-                    tStep = (tNext &- t) >> Self.spanShift
-                } else if runCount - 1 > 0 {
-                    u += runCount - 1
-                    (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-                    sStep = (sNext &- s) / (runCount - 1)
-                    tStep = (tNext &- t) / (runCount - 1)
-                }
-                var remainingPixels = runCount
-                repeat {
-                    pixels[destination] = tile[Int(((t & coordinateMask) >> 8) + ((s & coordinateMask) >> 16))]
-                    destination += 1
-                    s &+= sStep
-                    t &+= tStep
-                    remainingPixels -= 1
-                } while remainingPixels > 0
-                s = sNext
-                t = tNext
-            } while count > 0
-        }
+                pixels[destination] = tile[Int(((t & coordinateMask) >> 8) + ((s & coordinateMask) >> 16))]
+                destination += 1
+                s &+= sStep
+                t &+= tStep
+                remainingPixels -= 1
+            } while remainingPixels > 0
+            s = sNext
+            t = tNext
+        } while count > 0
     }
 }

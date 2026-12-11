@@ -43,7 +43,7 @@ struct AliasEdgeTable {
 }
 
 /// D_PolysetCalcGradients: how s, t, light and inverse depth change per pixel across and per row down.
-struct AliasGradients {
+struct AliasGradients: Sendable {
     var lightX: Int32 = 0
     var lightY: Int32 = 0
     var sX: Int32 = 0
@@ -159,47 +159,28 @@ extension AliasRasterizer {
     }
 
     /// D_PolysetDrawSpans8: each package's row from the left edge to the right edge, depth tested.
-    mutating func drawPackages(from start: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer) {
+    mutating func drawPackages<Target: AliasDrawTarget>(
+        from start: Int, setup: AliasDrawSetup, into target: inout Target
+    ) {
         var index = start
-        let pixelCount = framebuffer.pixels.count
+        let pixelCount = target.pixelCount
         repeat {
             let package = packages[index]
             let count = spanCount &- package.count
             spanCount &+= stepper.step() ? countExtraStep : stepper.baseStep
             if count > 0, package.destination >= 0, package.destination + Int(count) <= pixelCount {
-                drawSpan(package, count: Int(count), setup: setup, into: &framebuffer)
+                target.drawAliasSpan(run(package, count: Int(count)), setup: setup)
             }
             index += 1
         } while index < packages.count && packages[index].count != Self.endMarker
     }
 
-    @inline(__always)
-    private func drawSpan(
-        _ package: AliasSpanPackage, count: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
-    ) {
-        var texel = package.texel
-        var sFraction = package.sFraction
-        var tFraction = package.tFraction
-        var light = package.light
-        var depth = package.depth
-        let skinCount = setup.skin.count
-        for destination in package.destination..<(package.destination + count) {
-            if (depth >> 16) >= Int32(framebuffer.depth[destination]) {
-                let source = texel >= 0 && texel < skinCount ? Int(setup.skin[texel]) : 0
-                framebuffer.pixels[destination] = setup.colormap[source + Int(light & 0xFF00)]
-                framebuffer.depth[destination] = Int16(truncatingIfNeeded: depth >> 16)
-            }
-            depth &+= gradients.depthX
-            light &+= gradients.lightX
-            texel += gradients.texelStepX
-            sFraction &+= gradients.sFractionX
-            texel += Int(sFraction >> 16)
-            sFraction &= 0xFFFF
-            tFraction &+= gradients.tFractionX
-            if tFraction & 0x10000 != 0 {
-                texel += Int(setup.skinWidth)
-                tFraction &= 0xFFFF
-            }
-        }
+    // A package's row with the triangle's steps across (AliasSpanRun.draw).
+    private func run(_ package: AliasSpanPackage, count: Int) -> AliasSpanRun {
+        AliasSpanRun(
+            destination: package.destination, count: count, texel: package.texel, sFraction: package.sFraction,
+            tFraction: package.tFraction, light: package.light, depth: package.depth, depthStep: gradients.depthX,
+            lightStep: gradients.lightX, texelStep: gradients.texelStepX, sFractionStep: gradients.sFractionX,
+            tFractionStep: gradients.tFractionX)
     }
 }

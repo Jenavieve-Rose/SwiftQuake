@@ -66,15 +66,15 @@ struct AliasRasterizer {
     var rowWidth = ViewProjection.screenWidth
 
     /// D_DrawNonSubdiv for one triangle: cull back faces by winding, fix the seam, then rasterize.
-    mutating func drawSpans(
+    mutating func drawSpans<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let downward: Int32 = (first.y &- second.y) &* (first.x &- third.x)
         let across: Int32 = (first.x &- second.x) &* (first.y &- third.y)
         let denominator = downward &- across
         guard denominator < 0 else { return }
-        rowWidth = framebuffer.width
+        rowWidth = framebuffer.rowWidth
         points = [first, second, third]
         if !facesFront {
             for index in 0..<3 where points[index].flags.contains(.onSeam) {
@@ -87,8 +87,8 @@ struct AliasRasterizer {
     }
 
     // D_RasterizeAliasPolySmooth: walk the left edges into packages, then the right edges to draw them.
-    private mutating func rasterize(
-        _ table: AliasEdgeTable, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    private mutating func rasterize<Target: AliasDrawTarget>(
+        _ table: AliasEdgeTable, setup: AliasDrawSetup, into framebuffer: inout Target
     ) {
         let leftTop = points[table.left[0]]
         let rightTop = points[table.right[0]]
