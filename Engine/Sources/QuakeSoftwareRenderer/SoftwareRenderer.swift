@@ -69,19 +69,12 @@ public final class SoftwareRenderer {
     var capacity = ScanCapacity()
     /// Pixels of the last frame's view no surface covered: where the background showed through, or a span was
     /// dropped. A sealed level seen from inside leaves none unless a pool ran out.
-    public internal(set) var undrawnPixelCount = 0
+    public var undrawnPixelCount: Int { scan.undrawnPixelCount }
     /// Faces, brush-clip pieces and spans the last frame dropped because a pool was full.
-    public internal(set) var poolRefusalCount = 0
+    public var poolRefusalCount: Int { scan.poolRefusalCount }
     /// The edge, surface and brush-edge pools as they stand: WinQuake's sizes until a frame needed more.
     public var poolSizes: [3 of Int] { [capacity.edges, capacity.surfaces, capacity.brushEdges] }
-    var edges: [ScanEdge]
-    var edgeCount = EdgeNode.firstEmitted
-    var surfaces: [ScanSurface]
-    var surfaceCount = SurfaceSlot.firstFace
-    var spans: [Span]
-    var spanCount = 0
-    var newEdges: [Int?]
-    var removeEdges: [Int?]
+    var scan: ScanState
     var currentKey: Int32 = 0
     var currentBrushKey: Int32 = 0
     var emitter = EdgeEmitterState()
@@ -89,13 +82,13 @@ public final class SoftwareRenderer {
     /// The entity whose faces are being emitted, as an index into `entities`.
     var currentEntity = 0
     var isInSubmodel = false
-    var currentRow: Int32 = 0
-    var currentRowFloat: Float = 0
 
     var sky = SkyLayer()
     var surfaceCache: SurfaceCache
     var turbulence = TurbulenceTables()
     var aliasState = AliasDrawState()
+    /// The model rows and points, sprite spans and particle rows waiting for the row bands to draw them.
+    var bandDraws = BandDrawRecorder()
     var spriteClip = SpriteClipBuffers()
     var spriteRasterizer = SpriteRasterizer()
 
@@ -113,18 +106,13 @@ public final class SoftwareRenderer {
         surfaceCache = SurfaceCache(byteBudget: ScreenGeometry.classic.surfaceCacheBytes)
         projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false)
         view = ViewOrientation(camera: Camera(), screenEdges: projection.screenEdges)
-        edges = Array(repeating: ScanEdge(), count: ScanLimits.edgeCapacity + EdgeNode.firstEmitted)
-        surfaces = Array(repeating: ScanSurface(), count: ScanLimits.surfaceCapacity + SurfaceSlot.firstFace)
-        spans = Array(repeating: Span(u: 0, v: 0, count: 0, next: nil), count: ScanLimits.spanCapacity)
-        newEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
-        removeEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
+        scan = ScanState(screenHeight: ViewProjection.screenHeight)
     }
 
     private func allocateScreen() {
         framebuffer = IndexedFramebuffer(width: screen.width, height: screen.height)
         warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
-        newEdges = Array(repeating: nil, count: screen.height + 1)
-        removeEdges = Array(repeating: nil, count: screen.height + 1)
+        scan.resizeRows(toScreenHeight: screen.height)
         surfaceCache = SurfaceCache(byteBudget: screen.surfaceCacheBytes)
         screenOverlay.state.console.resize(toScreenWidth: screen.width)
         projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false, screen: screen)

@@ -121,6 +121,15 @@ package struct ScreenOverlay: Sendable {
             drawConsoleOrNotify(hud, notifyTime: notifyTime, into: &framebuffer)
         }
         drawMenu(hud.screen.menu, into: &framebuffer)
+        if let rate = hud.screen.framesPerSecond { drawFrameRate(rate, into: &framebuffer) }
+    }
+
+    // `scr_showfps`, a Mac addition from later engines: the frame rate in the top right corner, over
+    // everything else.
+    private func drawFrameRate(_ rate: Int, into framebuffer: inout IndexedFramebuffer) {
+        let text = Array("\(rate) fps".utf8)
+        framebuffer.drawString(
+            text, x: framebuffer.canvasWidth - 8 * (text.count + 1), y: 8, sheet: pictures.characters)
     }
 
     /// The console's height in this screen's rows: the client counts it out of 200.

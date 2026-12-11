@@ -62,8 +62,7 @@ extension SoftwareRenderer {
         let prepared = PreparedWorld(world: level)
         world = prepared
         capacity = ScanCapacity(level.profile)
-        edges = Array(repeating: ScanEdge(), count: capacity.edges + EdgeNode.firstEmitted)
-        surfaces = Array(repeating: ScanSurface(), count: capacity.surfaces + SurfaceSlot.firstFace)
+        scan.resizePools(to: capacity)
         brushClip = BrushClipState(edgeCapacity: capacity.brushEdges)
         surfaceCache.removeAll()
         oldViewLeaf = nil
@@ -76,7 +75,7 @@ extension SoftwareRenderer {
     /// R_SetupFrame: the frame count, view rectangle, camera axes, frustum and sky time.
     private func setUpFrame(_ frame: RenderFrame) {
         frameCount += 1
-        poolRefusalCount = 0
+        scan.poolRefusalCount = 0
         // A scaled status bar takes as many more rows of the screen (`sb_lines` times the scale).
         framebuffer.overlayScale = resolvedHUDScale
         let intermission = frame.hud.intermission != nil

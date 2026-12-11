@@ -28,7 +28,7 @@ struct BrushClipState: Sendable {
 
 extension SoftwareRenderer {
     private func refuseBrushPiece() -> [2 of Int?]? {
-        poolRefusalCount += 1
+        scan.poolRefusalCount += 1
         return nil
     }
 

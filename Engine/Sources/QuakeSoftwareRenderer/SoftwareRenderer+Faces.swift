@@ -12,17 +12,19 @@ extension SoftwareRenderer {
     /// grow double instead.
     private func hasRoom(forEdges count: Int) -> Bool {
         if capacity.grows {
-            if surfaceCount >= surfaceLimit {
-                surfaces += Array(repeating: ScanSurface(), count: capacity.surfaces)
+            if scan.surfaceCount >= surfaceLimit {
+                scan.surfaces += Array(repeating: ScanSurface(), count: capacity.surfaces)
                 capacity.surfaces *= 2
             }
-            while (edgeCount - EdgeNode.firstEmitted) + count + 4 >= capacity.edges {
-                edges += Array(repeating: ScanEdge(), count: capacity.edges)
+            while (scan.edgeCount - EdgeNode.firstEmitted) + count + 4 >= capacity.edges {
+                scan.edges += Array(repeating: ScanEdge(), count: capacity.edges)
                 capacity.edges *= 2
             }
         }
-        guard surfaceCount < surfaceLimit, (edgeCount - EdgeNode.firstEmitted) + count + 4 < capacity.edges else {
-            poolRefusalCount += 1
+        guard scan.surfaceCount < surfaceLimit,
+            (scan.edgeCount - EdgeNode.firstEmitted) + count + 4 < capacity.edges
+        else {
+            scan.poolRefusalCount += 1
             return false
         }
         return true
@@ -44,22 +46,21 @@ extension SoftwareRenderer {
         beginFace()
         var makesLeftEdge = false
         var makesRightEdge = false
-        let map = brush.map
         let isWorldMap = face.brush == 0
         for surfaceEdge in surface.surfaceEdgeRange {
-            let signed = map.surfaceEdges[surfaceEdge]
+            let signed = brush.map.surfaceEdges[surfaceEdge]
             let edgeIndex = abs(signed)
             if !isInSubmodel, reusesCachedEdge(edgeIndex) {
                 emitter.lastVertexValid = false
                 continue
             }
-            emitter.cacheEntry = .emitted(index: edgeCount)
+            emitter.cacheEntry = .emitted(index: scan.edgeCount)
             emitter.owner = isWorldMap ? edgeIndex : nil
             emitter.leftClipped = false
             emitter.rightClipped = false
-            let vertices = map.edges[edgeIndex]
+            let vertices = brush.map.edges[edgeIndex]
             let (first, second) = signed > 0 ? (vertices.x, vertices.y) : (vertices.y, vertices.x)
-            clipEdge(map.vertices[first], map.vertices[second], planes: clipFlags)
+            clipEdge(brush.map.vertices[first], brush.map.vertices[second], planes: clipFlags)
             if isWorldMap { world?.edgeCache[edgeIndex] = emitter.cacheEntry }
             makesLeftEdge = makesLeftEdge || emitter.leftClipped
             makesRightEdge = makesRightEdge || emitter.rightClipped
@@ -67,7 +68,7 @@ extension SoftwareRenderer {
         }
         closeClippedOutline(left: makesLeftEdge, right: makesRightEdge, clipFlags: clipFlags, resetsVertex: true)
         guard emitter.emitted else { return }
-        addSurface(face, flags: surface.flags, planeIndex: surface.planeIndex, map: map, key: currentKey)
+        addSurface(face, flags: surface.flags, planeIndex: surface.planeIndex, brush: brush, key: currentKey)
         currentKey &+= 1
     }
 
@@ -78,7 +79,7 @@ extension SoftwareRenderer {
         case .fullyClipped(let frame):
             return frame == frameCount
         case .emitted(let index):
-            guard index < edgeCount, edges[index].owner == edgeIndex else { return false }
+            guard index < scan.edgeCount, scan.edges[index].owner == edgeIndex else { return false }
             emitCachedEdge(index)
             return true
         case .uncacheable:
@@ -123,13 +124,15 @@ extension SoftwareRenderer {
         }
         closeClippedOutline(left: makesLeftEdge, right: makesRightEdge, clipFlags: clipFlags, resetsVertex: false)
         guard emitter.emitted else { return }
-        addSurface(face, flags: surface.flags, planeIndex: surface.planeIndex, map: brush.map, key: currentBrushKey)
-        surfaces[surfaceCount - 1].isInSubmodel = true
+        addSurface(face, flags: surface.flags, planeIndex: surface.planeIndex, brush: brush, key: currentBrushKey)
+        scan.surfaces[scan.surfaceCount - 1].isInSubmodel = true
     }
 
     // The new surface and the plane of inverse depth across the screen that its spans are drawn with.
-    private func addSurface(_ face: FaceReference, flags: SurfaceFlags, planeIndex: Int, map: BSPMap, key: Int32) {
-        let plane = map.planes[planeIndex]
+    private func addSurface(
+        _ face: FaceReference, flags: SurfaceFlags, planeIndex: Int, brush: PreparedBrush, key: Int32
+    ) {
+        let plane = brush.map.planes[planeIndex]
         var surface = ScanSurface()
         surface.face = face
         surface.nearInverseDepth = emitter.nearInverseDepth
@@ -144,7 +147,7 @@ extension SoftwareRenderer {
         surface.inverseDepthOrigin =
             normal.z * distanceInverse - projection.xCenter * surface.inverseDepthStepU - projection.yCenter
             * surface.inverseDepthStepV
-        surfaces[surfaceCount] = surface
-        surfaceCount += 1
+        scan.surfaces[scan.surfaceCount] = surface
+        scan.surfaceCount += 1
     }
 }

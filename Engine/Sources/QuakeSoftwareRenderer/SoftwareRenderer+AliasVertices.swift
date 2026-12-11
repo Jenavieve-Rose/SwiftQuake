@@ -25,7 +25,7 @@ extension SoftwareRenderer {
         if setup.subdivides {
             aliasState.rasterizer.drawPoints(
                 aliasState.finalVertices[0..<model.vertexCount], setup: setup, view: projection.rect,
-                into: &framebuffer)
+                into: &bandDraws)
         }
         for triangle in model.triangles {
             drawAliasTriangle(
@@ -75,10 +75,10 @@ extension SoftwareRenderer {
     func drawAliasTriangle(_ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool) {
         if aliasState.setup.subdivides {
             aliasState.rasterizer.drawSubdivided(
-                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &framebuffer)
+                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &bandDraws)
         } else {
             aliasState.rasterizer.drawSpans(
-                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &framebuffer)
+                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &bandDraws)
         }
     }
 

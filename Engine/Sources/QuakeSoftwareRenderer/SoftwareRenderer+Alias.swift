@@ -151,6 +151,8 @@ extension SoftwareRenderer {
         let frame = model.frames.indices.contains(entity.frame) ? model.frames[entity.frame] : model.frames[0]
         let pose = frame.poses.element(clientTime: time, syncBase: entity.syncBase)
         aliasState.setup = setup
+        bandDraws.prepare(width: framebuffer.width, height: framebuffer.height)
+        bandDraws.begin(setup)
         if acceptance.contains(.unclipped) {
             drawUnclippedAlias(model, pose: pose)
         } else {

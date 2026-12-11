@@ -17,6 +17,7 @@ struct RenderCapture {
         var player = try DemoPlayer(assets: assets, demoNamed: options.demo, isTimedemo: options.isTimedemo)
         let renderer = try SoftwareRenderer(assets: assets)
         renderer.settings.notifyTime = 0
+        if let size = options.screenSize { renderer.screen = ScreenGeometry(width: size.width, height: size.height) }
         var clock = HostClock()
         var saved: Set<Int> = []
         while player.ending == nil {

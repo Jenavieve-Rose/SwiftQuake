@@ -130,15 +130,11 @@ extension SoftwareRenderer {
             if case .uncacheable = emitter.cacheEntry {} else { emitter.cacheEntry = .fullyClipped(frame: frameCount) }
             return
         }
-        let index = edgeCount
-        edgeCount += 1
         let (edge, firstRow, lastRow) = scanEdge(
             from: SIMD2(u0, v0), ceiling: ceilingV0, to: SIMD2(projected.u, projected.v), ceiling: ceilingV1,
             nearInverseDepth: inverseDepth0)
         let sortU = edge.trailingSurface != 0 ? edge.u &+ 1 : edge.u
-        insertNewEdge(index, edge: edge, row: Int(firstRow), sortU: sortU)
-        edges[index].nextRemoval = removeEdges[Int(lastRow)]
-        removeEdges[Int(lastRow)] = index
+        scan.file(edge, firstRow: Int(firstRow), lastRow: Int(lastRow), sortU: sortU)
     }
 
     // The edge's rows, from the higher end's rounded-up row to the row above the lower end's, and its column
@@ -157,13 +153,13 @@ extension SoftwareRenderer {
         if ceilingV0 <= ceilingV1 {
             firstRow = ceilingV0
             lastRow = ceilingV1 - 1
-            edge.trailingSurface = surfaceCount
+            edge.trailingSurface = scan.surfaceCount
             uStep = (end.x - start.x) / (end.y - start.y)
             u = start.x + (Float(firstRow) - start.y) * uStep
         } else {
             lastRow = ceilingV0 - 1
             firstRow = ceilingV1
-            edge.leadingSurface = surfaceCount
+            edge.leadingSurface = scan.surfaceCount
             uStep = (start.x - end.x) / (start.y - end.y)
             u = end.x + (Float(firstRow) - end.y) * uStep
         }
@@ -177,33 +173,10 @@ extension SoftwareRenderer {
     static let fixed20One: Int32 = 0x10_0000
     static let fixed20Fraction: Int32 = 0xF_FFFF
 
-    // Trailing edges sort after leading edges at the same column. A row's chain ends at the sentinel node,
-    // which never takes part in it.
-    private func insertNewEdge(_ index: Int, edge: ScanEdge, row: Int, sortU: Int32) {
-        edges[index] = edge
-        guard let first = newEdges[row], edges[first].u < sortU else {
-            edges[index].next = newEdges[row] ?? EdgeNode.sentinel
-            newEdges[row] = index
-            return
-        }
-        var check = first
-        while edges[check].next != EdgeNode.sentinel, edges[edges[check].next].u < sortU {
-            check = edges[check].next
-        }
-        edges[index].next = edges[check].next
-        edges[check].next = index
-    }
-
     /// R_EmitCachedEdge: a map edge already emitted this frame now also bounds the current surface.
     func emitCachedEdge(_ index: Int) {
-        if edges[index].trailingSurface == 0 {
-            edges[index].trailingSurface = surfaceCount
-        } else {
-            edges[index].leadingSurface = surfaceCount
-        }
-        if edges[index].nearInverseDepth > emitter.nearInverseDepth {
-            emitter.nearInverseDepth = edges[index].nearInverseDepth
-        }
+        let nearInverseDepth = scan.reuseEdge(index)
+        if nearInverseDepth > emitter.nearInverseDepth { emitter.nearInverseDepth = nearInverseDepth }
         emitter.emitted = true
     }
 }

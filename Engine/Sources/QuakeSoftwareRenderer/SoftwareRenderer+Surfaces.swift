@@ -18,35 +18,74 @@ extension SoftwareRenderer {
     }
 
     /// D_DrawSurfaces: fills every surface's spans, then their depth.
+    ///
+    /// Each surface's fill is worked out in surface order, building any lit surface it needs as WinQuake
+    /// does; then the screen's bands fill them at once, each band its own rows (ScreenBand.swift). Opaque
+    /// spans never overlap, so the order the bands run in does not change a pixel.
     func drawSurfaces() {
-        let worldOrigin = view.transform(view.modelOrigin)
-        let rowWidth = framebuffer.width
-        for index in SurfaceSlot.background..<surfaceCount {
-            let surface = surfaces[index]
-            guard let first = surface.spans else { continue }
-            var gradients = SpanGradients(surface: surface)
-            if surface.flags.contains(.sky) {
-                if !sky.isMade { sky.make() }
-                sky.drawSpans(
-                    spans: spans, first: first, view: view, projection: projection, pixels: &framebuffer.pixels,
-                    rowWidth: rowWidth)
-            } else if surface.flags.contains(.background) {
-                gradients = SpanGradients(surface: ScanSurface())
-                gradients.inverseDepthOrigin = Self.backgroundDepth
-                SpanDrawing.drawSolid(
-                    spans: spans, first: first, color: settings.clearColor, pixels: &framebuffer.pixels,
-                    rowWidth: rowWidth)
-            } else {
-                drawFaceSpans(surface, first: first, gradients: &gradients, worldOrigin: worldOrigin)
+        let bands = IndexedFramebuffer.bands(for: projection.rect.y..<projection.rect.bottom)
+        let fills = surfaceFills(bands: bands)
+        let spans = scan.spans
+        let sky = sky
+        let projection = projection
+        let turbulence = turbulence
+        let time = time
+        framebuffer.withBands(bands) { index, band in
+            for fill in fills {
+                fill.draw(
+                    band: index, band, spans: spans, sky: sky, projection: projection, turbulence: turbulence,
+                    time: time)
             }
-            SpanDrawing.drawDepth(
-                spans: spans, first: first, gradients: gradients, depth: &framebuffer.depth, rowWidth: rowWidth)
         }
     }
 
-    // A brush entity's face is textured in the entity's own frame, then the world axes come back.
-    private func drawFaceSpans(
-        _ surface: ScanSurface, first: Int, gradients: inout SpanGradients, worldOrigin: SIMD3<Float>
+    // How each surface with spans is filled, in surface order. Surfaces that must be lit afresh are built
+    // together on every core once the list is made, then cached in the order WinQuake builds them.
+    private func surfaceFills(bands: [Range<Int32>]) -> [SurfaceFill] {
+        let worldOrigin = view.transform(view.modelOrigin)
+        var fills: [SurfaceFill] = []
+        var builds: [(fill: Int, build: SurfaceBuild)] = []
+        for index in SurfaceSlot.background..<scan.surfaceCount {
+            let surface = scan.surfaces[index]
+            guard let first = surface.spans else { continue }
+            var gradients = SpanGradients(surface: surface)
+            var kind = SurfaceFill.Kind.depthOnly
+            if surface.flags.contains(.sky) {
+                if !sky.isMade { sky.make() }
+                kind = .sky(view: view)
+            } else if surface.flags.contains(.background) {
+                gradients = SpanGradients(surface: ScanSurface())
+                gradients.inverseDepthOrigin = Self.backgroundDepth
+                kind = .solid(settings.clearColor)
+            } else {
+                drawFace(
+                    surface, gradients: &gradients, worldOrigin: worldOrigin,
+                    turbulent: { _, texture in kind = .turbulent(texture: texture) },
+                    textured: { _, lookup in
+                        switch lookup {
+                        case .cached(let cached):
+                            kind = .textured(texture: cached.pixels, width: cached.width)
+                        case .build(let build):
+                            kind = .textured(texture: [], width: build.size.x)
+                            builds.append((fills.count, build))
+                        }
+                    })
+            }
+            fills.append(SurfaceFill(kind: kind, gradients: gradients, first: first, spans: scan.spans, bands: bands))
+        }
+        let pixels = ProcessorCores.map(builds.map(\.build)) { $0.pixels() }
+        for (index, pending) in builds.enumerated() {
+            let cached = store(pending.build, pixels: pixels[index])
+            fills[pending.fill].kind = .textured(texture: cached.pixels, width: cached.width)
+        }
+        return fills
+    }
+
+    /// A brush entity's face is textured in the entity's own frame, then the world axes come back. A liquid
+    /// is drawn from its full-size texture; anything else from its lit surface in the cache.
+    func drawFace(
+        _ surface: ScanSurface, gradients: inout SpanGradients, worldOrigin: SIMD3<Float>,
+        turbulent: (SpanGradients, [UInt8]) -> Void, textured: (SpanGradients, SurfaceLookup) -> Void
     ) {
         guard let brush = world?.brushes[surface.face.brush] else { return }
         let face = brush.tables.surfaces[surface.face.surface]
@@ -63,21 +102,16 @@ extension SoftwareRenderer {
             gradients.calculate(
                 surface: face, textureVectors: vectors, mipLevel: 0, view: view, projection: projection,
                 transformedOrigin: transformedOrigin)
-            TurbulentSpans.draw(
-                spans: spans, first: first, gradients: gradients,
-                texture: brush.tables.textures[face.textureIndex].mipLevels.first ?? [], tables: turbulence,
-                time: time, pixels: &framebuffer.pixels, rowWidth: framebuffer.width)
+            turbulent(gradients, brush.tables.textures[face.textureIndex].mipLevels.first ?? [])
         } else {
             let scale =
                 surface.nearInverseDepth * projection.scaleForMip * brush.tables.mipAdjust[face.textureInfoIndex]
             let mipLevel = Self.mipLevel(forScale: scale)
-            if let cached = cachedSurface(surface.face, mipLevel: mipLevel, entityFrame: entityFrame) {
+            if let cached = surfaceLookup(surface.face, mipLevel: mipLevel, entityFrame: entityFrame) {
                 gradients.calculate(
                     surface: face, textureVectors: vectors, mipLevel: mipLevel, view: view, projection: projection,
                     transformedOrigin: transformedOrigin)
-                SpanDrawing.drawTextured(
-                    spans: spans, first: first, gradients: gradients, texture: cached.pixels,
-                    textureWidth: cached.width, pixels: &framebuffer.pixels, rowWidth: framebuffer.width)
+                textured(gradients, cached)
             }
         }
         if surface.isInSubmodel { view.restoreBase(screenEdges: projection.screenEdges) }

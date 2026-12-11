@@ -122,11 +122,12 @@ extension SoftwareRenderer {
                 v: projection.yCenter - projection.yScale * inverse * camera.y)
         }
         spriteClip.points[count] = spriteClip.points[0]
+        bandDraws.prepare(width: framebuffer.width, height: framebuffer.height)
         spriteRasterizer.draw(
             image: frame.image, points: spriteClip.points, count: count,
             gradients: SpriteGradients(
                 description: description, view: view, projection: projection, image: frame.image),
-            projection: projection, into: &framebuffer)
+            projection: projection, into: &bandDraws)
     }
 
     // R_ClipSpriteFace: keep the side of `plane` the view looks into, adding a corner where an edge crosses it.
