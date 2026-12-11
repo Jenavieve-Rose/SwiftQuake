@@ -7,7 +7,8 @@ import QuakeFoundation
 /// Where a game's scripts come from and where its settings are saved.
 ///
 /// The game directory is treated as read-only. `config.cfg` is saved to a per-game folder in
-/// Application Support and read back from there first, so the retail files are never modified.
+/// Application Support, named after the game folder, and read back from there first, so the retail files are
+/// never modified.
 public struct GameProfile: ScriptSource {
     public static let startupScript = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\nstuffcmds\n"
     /// Keeps the host usable before any game data has been chosen.
@@ -40,11 +41,37 @@ public struct GameProfile: ScriptSource {
         return Self.builtInScript(named: name)
     }
 
-    /// Writes the interpreter's archived bindings and variables to `config.cfg` atomically.
-    public func saveConfiguration(of interpreter: CommandInterpreter) throws {
+    /// Writes the interpreter's archived bindings and variables to `config.cfg` atomically, then `+mlook` while
+    /// mouse look is on, as Host_WriteConfiguration (host.c) does.
+    public func saveConfiguration(of interpreter: CommandInterpreter, isMouseLooking: Bool = false) throws {
         try FileManager.default.createDirectory(at: settingsDirectory, withIntermediateDirectories: true)
         let file = settingsDirectory.appending(path: Self.configurationFileName)
-        try Data(interpreter.archivedConfiguration.utf8).write(to: file, options: .atomic)
+        let text = interpreter.archivedConfiguration + (isMouseLooking ? "+mlook\n" : "")
+        try Data(text.utf8).write(to: file, options: .atomic)
+    }
+
+    /// Whether SwiftQuake has saved a `config.cfg` for this game yet. Until it has, the game starts with mouse look.
+    public var hasSavedConfiguration: Bool {
+        FileManager.default.fileExists(atPath: settingsDirectory.appending(path: Self.configurationFileName).path)
+    }
+
+    /// Moves the settings and saves of SwiftQuake 1.3 and earlier, kept in a folder named from a hash of the game
+    /// folder's path, into this game's named folder. Nothing already there is replaced.
+    public func moveLegacySettings(from originalGameDirectory: URL) {
+        let original = originalGameDirectory.resolvingSymlinksInPath().standardizedFileURL
+        let legacy = settingsDirectory.deletingLastPathComponent().appending(
+            path: Self.legacyFolderName(for: original), directoryHint: .isDirectory)
+        let manager = FileManager.default
+        guard legacy != settingsDirectory, let items = try? manager.contentsOfDirectory(atPath: legacy.path) else {
+            return
+        }
+        try? manager.createDirectory(at: settingsDirectory, withIntermediateDirectories: true)
+        for item in items where !manager.fileExists(atPath: settingsDirectory.appending(path: item).path) {
+            try? manager.moveItem(at: legacy.appending(path: item), to: settingsDirectory.appending(path: item))
+        }
+        if (try? manager.contentsOfDirectory(atPath: legacy.path))?.allSatisfy({ $0 == ".DS_Store" }) == true {
+            try? manager.removeItem(at: legacy)
+        }
     }
 
     // MARK: Lookup
@@ -84,8 +111,13 @@ public struct GameProfile: ScriptSource {
             && !path.split(separator: "/").contains("..")
     }
 
-    /// Each game directory gets its own settings folder, named from a hash of its path.
+    /// Each game directory gets its own settings folder, named after it in lower case: `id1`, `hipnotic`, `rogue`.
     static func folderName(for gameDirectory: URL) -> String {
+        gameDirectory.lastPathComponent.lowercased()
+    }
+
+    /// SwiftQuake 1.3 and earlier named the settings folder from a hash of the game folder's path.
+    static func legacyFolderName(for gameDirectory: URL) -> String {
         SHA256.hash(data: Data(gameDirectory.path.utf8))
             .prefix(12)
             .map { byte in String(byte, radix: 16).leftPadded(to: 2) }

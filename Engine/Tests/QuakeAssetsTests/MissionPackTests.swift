@@ -43,7 +43,7 @@ struct MissionPackTests {
     @Test("Music is found loose, the game's folder first")
     func findsMusic() throws {
         let files = try GameFileSystem(directory: base, game: "id1")
-        let url = files.looseFileURL("music/track02.wav") ?? files.looseFileURL("music/track02.ogg")
+        let url = files.looseFileURLs(anyOf: ["wav", "ogg", "flac", "mp3", "m4a"].map { "music/track02." + $0 }).first
         if FileManager.default.fileExists(atPath: base.appending(path: "music").path) { #expect(url != nil) }
         #expect(files.looseFileURL("../id1/music/track02.wav") == nil)
     }

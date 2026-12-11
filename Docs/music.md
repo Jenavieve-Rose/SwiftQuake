@@ -44,8 +44,12 @@ Quake/
     └── music/
 ```
 
-A mission pack or mod looks in its own `music` folder first, then in `id1`'s. Nothing needs restarting except the
-level: the next level that starts, or `map e1m1` in the console, plays its track.
+A mission pack or mod looks in its own `music` folder first, then in `id1`'s.
+
+SwiftQuake copies your Quake folder into `~/Library/Application Support/SwiftQuake` and plays from the copy. Music
+added to your folder later is copied the next time the launcher opens, so reopen SwiftQuake after adding tracks.
+You can also put them straight into the copy, in `~/Library/Application Support/SwiftQuake/id1/music`. The next
+level that starts, or `map e1m1` in the console, plays its track.
 
 ## Formats
 
@@ -73,6 +77,7 @@ CD did. It is saved with the game's other settings.
 A missing track is silence and never stops the game. If a level is quiet:
 
 * Check the name: `track02`, not `track2`, `Track 02` or `01 Quake`.
-* Check the place: `id1/music/`, inside the folder you chose in the launcher, not beside it.
+* Check the place: `id1/music/`, inside the folder you chose in the launcher, not beside it. Then reopen
+  SwiftQuake so the launcher copies the new files, or look in `~/Library/Application Support/SwiftQuake/id1/music`.
 * Check the file plays in QuickTime Player. Copy-protected purchases (`.m4p`) cannot be played.
 * Check **CD Music Volume** is above 0.

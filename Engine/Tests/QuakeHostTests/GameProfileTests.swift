@@ -2,8 +2,9 @@
 import Foundation
 import QuakeCommands
 import QuakeFoundation
-import QuakeHost
 import Testing
+
+@testable import QuakeHost
 
 @Suite("Game profile")
 struct GameProfileTests {
@@ -89,7 +90,43 @@ struct GameProfileTests {
         let id1 = GameProfile(gameDirectory: URL(filePath: "/games/id1"), supportDirectory: support)
         let rogue = GameProfile(gameDirectory: URL(filePath: "/games/rogue"), supportDirectory: support)
         #expect(id1.settingsDirectory != rogue.settingsDirectory)
-        #expect(id1.settingsDirectory.lastPathComponent.count == 24)
+        #expect(id1.settingsDirectory.lastPathComponent == "id1")
+        #expect(rogue.settingsDirectory.lastPathComponent == "rogue")
+        let upper = GameProfile(gameDirectory: URL(filePath: "/games/ID1"), supportDirectory: support)
+        #expect(upper.settingsDirectory == id1.settingsDirectory)
+    }
+
+    @Test("Settings and saves in the old hashed folder move into the named one, keeping what is there")
+    func movesLegacySettings() throws {
+        let folder = TemporaryFolder()
+        let original = folder.url.appending(path: "Quake/id1")
+        try FileManager.default.createDirectory(at: original, withIntermediateDirectories: true)
+        let support = folder.url.appending(path: "support")
+        let legacy = GameProfile.legacyFolderName(for: original.resolvingSymlinksInPath().standardizedFileURL)
+        try folder.write("old config", to: "support/\(legacy)/config.cfg")
+        try folder.write("old save", to: "support/\(legacy)/s0.sav")
+        try folder.write("new save", to: "support/id1/s1.sav")
+        try folder.write("kept", to: "support/id1/s0.sav")
+
+        let profile = GameProfile(gameDirectory: support.appending(path: "id1"), supportDirectory: support)
+        profile.moveLegacySettings(from: original)
+        #expect(profile.script(named: "config.cfg") == "old config")
+        #expect(try String(contentsOf: support.appending(path: "id1/s0.sav"), encoding: .utf8) == "kept")
+        #expect(try String(contentsOf: support.appending(path: "id1/s1.sav"), encoding: .utf8) == "new save")
+        #expect(FileManager.default.fileExists(atPath: support.appending(path: "\(legacy)/s0.sav").path))
+    }
+
+    @Test("Mouse look is saved as +mlook, and a first start has no saved configuration")
+    func savesMouseLook() throws {
+        let folder = TemporaryFolder()
+        let profile = GameProfile(
+            gameDirectory: folder.url.appending(path: "id1"), supportDirectory: folder.url.appending(path: "support"))
+        #expect(!profile.hasSavedConfiguration)
+        try profile.saveConfiguration(of: GameHost().interpreter, isMouseLooking: true)
+        #expect(profile.hasSavedConfiguration)
+        #expect(profile.script(named: "config.cfg")?.hasSuffix("+mlook\n") == true)
+        try profile.saveConfiguration(of: GameHost().interpreter)
+        #expect(profile.script(named: "config.cfg")?.contains("mlook") == false)
     }
 
     @Test("Paths that could leave the game folder are refused", arguments: ["../outside", "/etc/hosts", "a\\b", ""])

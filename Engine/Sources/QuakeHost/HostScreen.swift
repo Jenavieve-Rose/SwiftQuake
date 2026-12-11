@@ -28,6 +28,12 @@ struct HostScreen: Sendable {
 
     /// A screen command, or `nil` for any other.
     mutating func run(_ command: ConsoleCommand, context: MenuContext) -> String? {
+        // Host_Map_f (host_cmd.c) removes the console or menu before the level loads; the command itself still
+        // goes on to the game.
+        if command.name.lowercased() == "map", !command.arguments.isEmpty {
+            destination = .game
+            return nil
+        }
         switch command.name.lowercased() {
         case "toggleconsole": toggleConsole(context: context)
         case "togglemenu": toggleMenu(context: context)
@@ -73,6 +79,12 @@ struct HostScreen: Sendable {
             if let command { interpreter.enqueue(command) }
             if isFinished { destination = .game }
         case .menu:
+            // WinQuake's menus swallow the console key, so the console needs escape first. The Mac version opens it
+            // over any menu, but leaves the key to the keys menu while it waits for one to bind.
+            if !menu.isGrabbingKey, key.number == UInt8(ascii: "`") || key.number == UInt8(ascii: "~") {
+                destination = .console
+                return ""
+            }
             apply(
                 menu.press(key, context: context, interpreter: &interpreter), context: context,
                 interpreter: &interpreter)

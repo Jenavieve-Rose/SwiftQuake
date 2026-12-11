@@ -38,9 +38,13 @@ struct LaunchView: View {
                         Button("Choose…") { isChoosingFolder = true }
                     }
                 }
+                copyStatus
             } footer: {
-                Text("The folder that contains id1. It is only read, never changed.")
-                    .foregroundStyle(.secondary)
+                Text(
+                    "The folder that contains id1. SwiftQuake copies every game folder in it into its own folder in "
+                        + "Application Support and plays from there; your folder is only read, never changed."
+                )
+                .foregroundStyle(.secondary)
             }
             Section {
                 Picker("Game", selection: $settings.game) {
@@ -67,7 +71,7 @@ struct LaunchView: View {
                 Button("Play", action: start)
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.large)
-                    .disabled(choice == nil)
+                    .disabled(choice == nil || isCopying)
             }
             .padding([.horizontal, .bottom], 20)
         }
@@ -78,9 +82,11 @@ struct LaunchView: View {
             library.choose(folder)
             settings.folder = library.folder
             if !library.games.contains(settings.game) { settings.game = "id1" }
+            library.copyIntoLibrary()
         }
         .onAppear {
             if !library.games.contains(settings.game) { settings.game = "id1" }
+            library.copyIntoLibrary()
         }
     }
 
@@ -98,6 +104,38 @@ struct LaunchView: View {
         }
     }
 
+    private var isCopying: Bool {
+        if case .copying = library.copyState { true } else { false }
+    }
+
+    @ViewBuilder private var copyStatus: some View {
+        switch library.copyState {
+        case .copying(let copied, let total):
+            VStack(alignment: .leading, spacing: 4) {
+                if total > 0 {
+                    ProgressView(value: Double(copied), total: Double(total))
+                    Text("Copying your game files: \(Self.size(copied)) of \(Self.size(total))")
+                } else {
+                    ProgressView()
+                    Text("Checking your game files…")
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        case .failed(let reason):
+            Text("The copy failed (\(reason)). The game plays from your folder instead.")
+                .font(.callout)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+        case .idle, .done:
+            EmptyView()
+        }
+    }
+
+    private static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     private var rendererNote: String {
         switch settings.renderer {
         case .software: "The original 320×200 picture, scaled by whole numbers with square pixels."
@@ -106,10 +144,10 @@ struct LaunchView: View {
     }
 
     private var choice: LaunchChoice? {
-        guard let folder = library.folder, library.games.contains(settings.game) else { return nil }
+        guard let folder = library.playFolder, library.games.contains(settings.game) else { return nil }
         return LaunchChoice(
             folder: folder, game: settings.game, renderer: settings.renderer.rawValue,
-            startsFullScreen: settings.startsFullScreen)
+            startsFullScreen: settings.startsFullScreen, originalFolder: library.folder)
     }
 
     private func start() {

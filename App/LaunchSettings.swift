@@ -44,8 +44,12 @@ final class LaunchSettings {
 
 /// What the launcher hands the game window.
 struct LaunchChoice: Hashable, Codable {
+    /// Where the game runs from: SwiftQuake's library in Application Support, or the chosen folder if the copy
+    /// could not be made.
     var folder: URL
     var game: String
     var renderer: String
     var startsFullScreen: Bool
+    /// The folder the player chose, when the game runs from the library: its 1.3 settings folder is moved across.
+    var originalFolder: URL? = nil
 }

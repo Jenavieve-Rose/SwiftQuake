@@ -41,7 +41,10 @@ struct MusicPlayerTests {
     func missionPackFirst() throws {
         let folder = try #require(RetailData.directory)
         let pack = folder.deletingLastPathComponent().appending(path: "hipnotic")
-        try #require(FileManager.default.fileExists(atPath: pack.appending(path: "music/track02.wav").path))
+        try #require(
+            MusicPlayer.extensions.contains { ext in
+                FileManager.default.fileExists(atPath: pack.appending(path: "music/track02." + ext).path)
+            })
         let music = try Self.player(game: "hipnotic")
         music.play(track: 2, volume: 0)
         #expect(music.trackURL?.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "hipnotic")

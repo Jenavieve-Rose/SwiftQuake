@@ -38,18 +38,16 @@ final class GameController {
     /// Called when the player quits from the game's menu or console.
     var onQuit: () -> Void = {}
 
-    /// `supportDirectory` holds each game's `config.cfg` and saves; by default `~/Library/Application Support/SwiftQuake`.
+    /// `supportDirectory` holds each game's `config.cfg` and saves, in a folder named after the game; by default
+    /// `~/Library/Application Support/SwiftQuake`, which also holds the copied game folders.
     init(choice: LaunchChoice, supportDirectory: URL? = nil) throws {
         self.choice = choice
         let files = try GameFileSystem(directory: choice.folder, game: choice.game)
         let assets = try GameAssets(files: files)
-        let support =
-            try supportDirectory
-            ?? FileManager.default.url(
-                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-            ).appending(path: "SwiftQuake", directoryHint: .isDirectory)
+        let support = supportDirectory ?? GameDataLibrary.defaultLibraryFolder
         profile = GameProfile(
             gameDirectory: files.directory, supportDirectory: support, gameFiles: PackedScripts(files: files))
+        Self.moveLegacySettings(of: profile, choice: choice)
         session = try GameSession(assets: assets)
         session.saveDirectory = SaveDirectory(profile: profile)
         display = try GameDisplay(assets: assets, backend: GameDisplay.Backend(rawValue: choice.renderer) ?? .software)
@@ -60,6 +58,9 @@ final class GameController {
         music = MusicPlayer(files: files)
         let launchArguments = choice.game == "id1" ? [] : ["-game", choice.game]
         session.start(scripts: profile, launchArguments: launchArguments)
+        // SwiftQuake starts a game with mouse look on; config.cfg keeps the player's choice after that. The newline
+        // first ends quake.rc's last line, which may have none.
+        if !profile.hasSavedConfiguration { session.enqueue("\n+mlook\n") }
         // WinQuake plays the start-up demos here; SwiftQuake opens the main menu instead.
         session.openMainMenu()
     }
@@ -258,7 +259,16 @@ final class GameController {
 
     /// Host_WriteConfiguration: bindings and archived variables go to this game's `config.cfg`.
     func saveConfiguration() {
-        try? profile.saveConfiguration(of: session.host.interpreter)
+        try? profile.saveConfiguration(
+            of: session.host.interpreter, isMouseLooking: session.host.buttons.isHeld(.mouseLook))
+    }
+
+    /// SwiftQuake 1.3 kept settings in a folder named from a hash of the game folder's path; they move into the
+    /// game's named folder the first time it runs.
+    private static func moveLegacySettings(of profile: GameProfile, choice: LaunchChoice) {
+        let original = choice.originalFolder ?? choice.folder
+        guard let originalFiles = try? GameFileSystem(directory: original, game: choice.game) else { return }
+        profile.moveLegacySettings(from: originalFiles.directory)
     }
 
     /// `Host_Shutdown`: the configuration is written, a server tells its players it is going, the
