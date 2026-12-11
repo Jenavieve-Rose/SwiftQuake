@@ -121,6 +121,13 @@ public struct GameFileSystem: Sendable {
         return layers.lazy.compactMap { Self.looseFile(path, in: $0.directory) }.first
     }
 
+    /// Every loose file found among `paths`, each folder in full before the next: the game's folder before `id1`,
+    /// then `paths` in the order given. For a file that may come in several formats, such as a music track.
+    public func looseFileURLs(anyOf paths: [String]) -> [URL] {
+        let paths = paths.filter(Self.isValidRelativePath)
+        return layers.flatMap { layer in paths.compactMap { Self.looseFile($0, in: layer.directory) } }
+    }
+
     /// A loose file may be a link to anywhere, as WinQuake and vkQuake open it with `fopen`. The path itself
     /// cannot leave the folder: `isValidRelativePath` refuses `..` and empty components.
     private static func looseFile(_ path: String, in directory: URL) -> URL? {
