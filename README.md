@@ -210,6 +210,8 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 
 Music plays from `music/track02.wav` (or `.ogg`) onwards, in the mission pack's folder first. A missing track is silence.
 
+`timedemo demo1` in the console plays a demo as fast as the Mac can draw it and prints the frame rate when it ends, as in *WinQuake*; `playdemo` and `stopdemo` work too. `scr_showfps 1` shows the frame rate in the top right corner (off by default).
+
 **Options → Spatial Sound** (`snd_spatial 1`) places each sound in the world around you, for headphones or speakers. It keeps *WinQuake*'s channels, volumes and distance falloff; your own sounds, the ambients and the music stay in the stereo mix. It is off by default, and with it off the mix is *WinQuake*'s, byte for byte.
 
 ## How the engine works
@@ -312,6 +314,8 @@ In SwiftQuake the C encoding "a negative child index means a leaf" becomes `BSPC
 
 Phase 5 ports all of it to `QuakeSoftwareRenderer`, with C's arithmetic kept exactly: the same `Float` and `Double` promotions, saturating conversions, wrapping integers and depth-test directions. Alias models draw opaque with ties winning (`>=`); sprites skip index 255 and particles draw over equal depth (`<=`); sky scrolls in two layers, water ripples through `Turbulent8`'s sine table, and the whole view warps under water. The status bar, console and pictures draw from `gfx.wad` and `conchars`. A Metal presenter expands the 320 × 200 indices through the palette into a shared-memory texture and shows it at the largest 4:3 size the window allows, at any Retina scale.
 
+On a Mac it runs on every performance core: the rows of each frame are cut into bands that draw the world's spans, the surface cache's misses, the models, sprites and particles at once, each band only its own rows, so the picture is byte for byte the single-threaded one. At 2040 × 1530 that is up to 3.4 times the frame rate, and every software size holds 120 fps on its slowest 1% of frames. [`Docs/performance.md`](Docs/performance.md) has what changed and the numbers.
+
 The parity harness captures this pipeline stage by stage. `Reference/verify_software.py` plays each retail demo in both engines and compares, at frames 32, 128 and 256, the view after the world, models, weapon and particles and the finished screen: 54 images, 0 differing palette indices. Below is a frame rendered by the original C code, built for arm64 by `Reference/build.py`, of a synthetic test room with generated textures and a 16-unit step. SwiftQuake's renderer draws the same room and matches all 64,000 indices.
 
 <p align="center">
@@ -403,6 +407,7 @@ Phase 12 taught the extended profile modern content. Maps can be BSP2 or 2PSB, w
 | Architecture | arm64 only. The x86 assembly in *WinQuake* (`*.s`) is replaced by the Swift form of its portable `nonintel.c` and C paths |
 | Byte order | Every read goes through `BinaryReader`, so the code never depends on host byte order |
 | Floating point | No x87 80-bit intermediates. The C reference is built with `-ffp-contract=off`, so fused multiply-add cannot hide differences |
+| Cores | The software renderer draws each frame in bands of rows across the performance cores (`hw.perflevel0.physicalcpu`) with `DispatchQueue.concurrentPerform`; each band owns its rows, so the result never depends on scheduling |
 | Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture, and the Metal renderer's per-frame uploads are written in place by the CPU and read by the GPU without a copy |
 | Audio | The original 11,025 Hz mixer paints into a ring that an `AVAudioSourceNode` reads. `AVAudioEngine` resamples to the device, and the render callback never waits for the game |
 | Networking | Network.framework UDP on port 26000, IPv4, as `net_udp.c`. Datagram headers are converted to big-endian and payloads to little-endian explicitly, never by casting memory |
