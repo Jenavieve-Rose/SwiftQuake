@@ -6,12 +6,26 @@ import QuakeFoundation
 
 extension SoftwareRenderer {
     /// The highest surface slot a face may take (`surf_max`): the pool's size plus the slot before it.
-    var surfaceLimit: Int { ScanLimits.surfaceCapacity + 1 }
+    var surfaceLimit: Int { capacity.surfaces + 1 }
 
-    /// Whether the pools can take a face with `edgeCount` edges; a face that does not fit is skipped.
+    /// Whether the pools can take a face with `edgeCount` edges; a face that does not fit is skipped. Pools that
+    /// grow double instead.
     private func hasRoom(forEdges count: Int) -> Bool {
-        guard surfaceCount < surfaceLimit else { return false }
-        return (edgeCount - EdgeNode.firstEmitted) + count + 4 < ScanLimits.edgeCapacity
+        if capacity.grows {
+            if surfaceCount >= surfaceLimit {
+                surfaces += Array(repeating: ScanSurface(), count: capacity.surfaces)
+                capacity.surfaces *= 2
+            }
+            while (edgeCount - EdgeNode.firstEmitted) + count + 4 >= capacity.edges {
+                edges += Array(repeating: ScanEdge(), count: capacity.edges)
+                capacity.edges *= 2
+            }
+        }
+        guard surfaceCount < surfaceLimit, (edgeCount - EdgeNode.firstEmitted) + count + 4 < capacity.edges else {
+            poolRefusalCount += 1
+            return false
+        }
+        return true
     }
 
     private func beginFace() {

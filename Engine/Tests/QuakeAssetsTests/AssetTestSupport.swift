@@ -28,3 +28,25 @@ extension Data {
         Swift.withUnsafeBytes(of: value.littleEndian) { replaceSubrange(offset..<offset + $0.count, with: $0) }
     }
 }
+
+/// A folder holding `id1` and some mods, removed when the test ends.
+final class TemporaryInstall {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    func write(_ text: String, to path: String) throws {
+        try write(Data(text.utf8), to: path)
+    }
+
+    func write(_ data: Data, to path: String) throws {
+        let url = root.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
+    func folder(_ name: String) throws {
+        try FileManager.default.createDirectory(
+            at: root.appending(path: name, directoryHint: .isDirectory), withIntermediateDirectories: true)
+    }
+}

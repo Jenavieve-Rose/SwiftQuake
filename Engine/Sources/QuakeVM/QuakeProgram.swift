@@ -53,16 +53,16 @@ public struct QuakeProgram: Sendable {
     public let crc: Int
     public let statements: [Statement]
     public let globalDefinitions: [Definition]
-    public let fieldDefinitions: [Definition]
+    public internal(set) var fieldDefinitions: [Definition]
     public let functions: [Function]
     /// The string pool. Offset 0 is the empty string.
     public let stringPool: [UInt8]
     /// Global values when the program loads.
     public let initialGlobals: [UInt32]
-    public let wordsPerEntity: Int
+    public internal(set) var wordsPerEntity: Int
 
     let globalsByName: [String: Definition]
-    let fieldsByName: [String: Definition]
+    var fieldsByName: [String: Definition]
     let functionsByName: [String: Int]
 
     // MARK: Lookup

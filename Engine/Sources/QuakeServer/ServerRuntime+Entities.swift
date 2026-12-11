@@ -46,9 +46,10 @@ extension ServerRuntime {
     }
 
     /// `SV_WriteEntitiesToClient`: an update for every entity the client might see, with only
-    /// the fields that differ from its baseline.
+    /// the fields that differ from its baseline. Under the extended profile, entities and models past the
+    /// client's limits are not sent, as vkQuake does.
     mutating func writeEntities(
-        for client: EntityID, to message: inout NetworkMessageWriter, machine: VirtualMachine
+        for client: EntityID, to message: inout NetworkMessageWriter, limits: ClientLimits, machine: VirtualMachine
     ) throws(VirtualMachineError.Fault) {
         let entities = machine.entities
         let visible = try fatVisibility(from: entities[client, fields.origin] + entities[client, fields.viewOffset])
@@ -56,13 +57,14 @@ extension ServerRuntime {
             let entity = EntityID(index)
             if entity != client {
                 // Ignore entities without a visible model, and those outside the visible set.
-                guard entities[entity, fields.modelIndex] != 0,
-                    try !machine.strings.isEmpty(entities[entity, fields.model])
+                guard index < limits.entities, entities[entity, fields.modelIndex] != 0,
+                    try !machine.strings.isEmpty(entities[entity, fields.model]),
+                    entities[entity, fields.modelIndex] < Float(limits.models)
                 else { continue }
                 let leaves = world.touchedLeaves[entity] ?? []
                 guard leaves.contains(where: { visible[$0 >> 3] & (1 << ($0 & 7)) != 0 }) else { continue }
             }
-            if QuakeProtocol.maximumDatagram - message.count < 16 {
+            if limits.unreliableMessage - message.count < 16 {
                 print("packet overflow\n")
                 return
             }
@@ -149,10 +151,14 @@ extension ServerRuntime {
                 signon.writeCoordinate(converting: baseline.origin[axis])
                 signon.writeAngle(converting: baseline.angles[axis])
             }
-            levelBuiltins.signon.writeBytes(signon.bytes)
+            if levelBuiltins.profile.follows(.signonStatics) {
+                prespawnBaselines.append(signon.bytes)
+            } else {
+                levelBuiltins.signon.writeBytes(signon.bytes)
+            }
         }
         // WinQuake's sign-on is a fixed buffer; SZ_GetSpace stops the level when it fills (sv_main.c, common.c).
-        let signonLimit = EngineProfile.classic.limits.signon
+        let signonLimit = levelBuiltins.limits.signon
         if signonLimit.overflow == .hostError && levelBuiltins.signon.count > signonLimit.capacity {
             throw .programError("SZ_GetSpace: overflow without allowoverflow set")
         }

@@ -11,7 +11,7 @@
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
 [![1.x: all 11 phases closed](https://img.shields.io/badge/1.x-all%2011%20phases%20closed-2ea043)](#roadmap)
-[![2.0: Phase 11 closed](https://img.shields.io/badge/2.0%20(v2)-Phase%2011%20of%2026%20closed-9a4a1c)](#swiftquake-20)
+[![2.0: Phase 12 closed](https://img.shields.io/badge/2.0%20(v2)-Phase%2012%20of%2026%20closed-9a4a1c)](#swiftquake-20)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Quake1cover.jpg" alt="Quake (1996) box art" height="330">&nbsp;&nbsp;<img src="https://upload.wikimedia.org/wikipedia/en/a/a7/Quake_gameplay.png" alt="Quake gameplay in the original software renderer" height="330">
 
@@ -111,12 +111,12 @@ flowchart LR
 
 On the `v2` branch, 2.0 adds **feature parity with vkQuake 1.37**, so that *Dimension of the Past*, *The Immortal Lock* and *Arcane Dimensions* play. The work runs in sixteen more gated phases, 11 to 26, in the [2.0 design document](Docs/DesignDoc-2.0.html). Classic *Quake* does not change: with retail data, every 1.x parity result stays byte-identical, and every 2.0 gate proves that again. New behaviour is proven against a deterministic vkQuake build, in the same way that 1.x was proven against *WinQuake*. Nothing merges into `main` until Phase 26 closes.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: 2.0 roadmap progress. Phase 11 has 21 of 21 rows ticked; Phases 12 to 26 have not started." width="860"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: 2.0 roadmap progress. Phase 11 has 21 of 21 rows ticked and Phase 12 has 20 of 20; Phases 13 to 26 have not started." width="860"></p>
 
 | Phase | Its exit gate |
 | --- | --- |
 | 11 · Foundation and vkQuake oracle | vkQuake is calibrated against *WinQuake* on every id1 capture, with 20 differences ledgered; Swift classic spawns match it; classic output is unchanged ✅ |
-| 12 · Formats, file system and limits | Every installed map decodes and validates; *Dimension of the Past* draws in software |
+| 12 · Formats, file system and limits | All 410 installed maps and every installed image decode as vkQuake decodes them; *Dimension of the Past* and *The Immortal Lock* draw whole in software ✅ |
 | 13 · Demos and protocols | Protocols 666, 999 and FTE byte for byte like vkQuake, including netplay |
 | 14 · QuakeC extensions | *Dimension of the Past* plays start to finish in software |
 | 15 · Server scale | *The Immortal Lock* spawns and soaks headless within budget |
@@ -239,7 +239,8 @@ flowchart TB
         CMD["QuakeCommands<br/>tokenizer · buffer · cvars · bindings"]
     end
     subgraph DATA["Data"]
-        AST["QuakeAssets<br/>PAK · BSP29 · MDL · SPR · WAD2 · WAV"]
+        AST["QuakeAssets<br/>PAK · BSP29 · BSP2 · 2PSB · .lit · .vis · .ent<br/>MDL · SPR · WAD2 · WAD3 · WAV"]
+        IMG["QuakeImages<br/>TGA · PCX · LMP · PNG and JPEG via ImageIO"]
         FND["QuakeFoundation<br/>BinaryReader · message codec · errors"]
     end
     APPS --> RENDER --> GAME --> RUNTIME --> DATA
@@ -393,6 +394,8 @@ The extended profile's oracle is vkQuake 1.37, built from a pinned tarball with 
 
 A Phase 11 measurement spike set the speed budgets for *The Immortal Lock*'s 503 MB map ([`Docs/scale-spike.md`](Docs/scale-spike.md)).
 
+Phase 12 taught the extended profile modern content. Maps can be BSP2 or 2PSB, with coloured lighting from `.lit` files and replacement `.vis` and `.ent` files beside them. Textures can come from external WADs, or from TGA, PCX, PNG, JPEG and LMP files in a `textures` folder. Mods can be loose folders, stacked with the `game` command. A new `QuakeImages` module holds the image decoders, written in Swift except for PNG and JPEG, which ImageIO reads. `parity2.sh` checks all 410 maps installed on the test machine against vkQuake, lump by lump, and every installed image pixel by pixel. The limits are vkQuake's: 32,000 entities, 8,192 models, 2,048 sounds and 64,000-byte messages. Under the extended profile the software renderer's edge and surface pools grow as a level needs, and the one-pixel seams *WinQuake* leaves where faces meet are closed, so *The Immortal Lock* draws whole at 1600 × 1200. Under classic the fixed pools and the seams stay exactly as *WinQuake* has them. Every decoder survives 10,000 corrupted copies of a valid file without a crash. Console variables are declared once per module with a type and help text, and `cvarlist` lists them.
+
 ### Apple Silicon specifics
 
 | Concern | Approach |
@@ -432,6 +435,7 @@ timeline
          : Phase 9: Swift and C peers play together over UDP
          : Phase 10: both mission packs and every level checked against C; release built from source
          : Phase 11 (2.0): vkQuake 1.37 joins WinQuake as a second oracle
+         : Phase 12 (2.0): BSP2 maps, sidecars, modern images and vkQuake's limits
 ```
 
 **1996: a true 3D world.** *Doom* faked 3D with a 2D map and height values. *Quake* was id Software's leap to fully three-dimensional levels, polygonal monsters and free mouse look, and it ran in software on a 75 MHz Pentium. John Carmack wrote the engine, and Michael Abrash joined id to help tune the renderer's inner loops in hand-written assembly. John Romero led the design of the levels and the game until he left id after it shipped.
@@ -493,6 +497,9 @@ All four charts are generated from the repository by [`Docs/images/make_images.p
 | Metal calibration room | all 64,000 pixels show the panel a CPU ray cast finds; depth within 0.00001 | T7.1, T7.2 |
 | Metal palette | all 256 entries read back from the drawable in their exact colour | T7.3 |
 | Metal status bar | 15,360 pixels identical to the software renderer in nine retail frames | T7.4 |
+| Installed maps (2.0) | all 410 `.bsp` files of id1, the mission packs and four mods match vkQuake on every lump | T12.2 |
+| `immortal.bsp` (2.0) | 503 MB read and decoded in 1.31 s, against a 2.0 s budget | T12.2 |
+| Profile choice (2.0) | all 95 retail maps select classic; all 65 mod maps select extended, with the reason logged | A12.2 |
 
 ## Repository layout
 

@@ -17,6 +17,8 @@ public struct VirtualMachine: Sendable {
     public static let localStackCapacity = EngineProfile.classic.limits.localStack.capacity
 
     public let program: QuakeProgram
+    /// The caps of the profile the machine runs under: call depth, local stack and entities.
+    public let limits: EngineLimits
     public var globals: GlobalMemory
     public var entities: EntityStore
     public var strings: StringTable
@@ -47,10 +49,12 @@ public struct VirtualMachine: Sendable {
     private var localStack: [UInt32] = []
 
     /// A fresh machine with the program's initial globals, the world and `clientSlots` players.
-    public init(program: QuakeProgram, clientSlots: Int = 1) {
+    public init(program: QuakeProgram, clientSlots: Int = 1, limits: EngineLimits = .classic) {
         self.program = program
+        self.limits = limits
         globals = GlobalMemory(program.initialGlobals)
-        entities = EntityStore(wordsPerEntity: program.wordsPerEntity, clientSlots: clientSlots)
+        entities = EntityStore(
+            wordsPerEntity: program.wordsPerEntity, clientSlots: clientSlots, capacity: limits.entities.capacity)
         strings = StringTable(pool: program.stringPool)
         systemGlobals = SystemGlobals(program)
         systemFields = SystemFields(program)
@@ -112,12 +116,12 @@ public struct VirtualMachine: Sendable {
     private mutating func enter(_ index: Int, returningTo resume: Int?) throws(VirtualMachineError.Fault) -> Int {
         let function = program.functions[index]
         guard case .bytecode(let firstStatement) = function.body else { throw .invalidFunction(index) }
-        guard callStack.count + 1 < Self.maximumCallDepth else {
-            throw .callStackOverflow(limit: Self.maximumCallDepth)
+        guard callStack.count + 1 < limits.callDepth.capacity else {
+            throw .callStackOverflow(limit: limits.callDepth.capacity)
         }
         let locals = function.locals
-        guard localStack.count + locals.count <= Self.localStackCapacity else {
-            throw .localStackOverflow(limit: Self.localStackCapacity)
+        guard localStack.count + locals.count <= limits.localStack.capacity else {
+            throw .localStackOverflow(limit: limits.localStack.capacity)
         }
         localStack.append(contentsOf: globals.words[locals])
         callStack.append(CallFrame(function: index, savedLocalCount: locals.count, returnStatement: resume))

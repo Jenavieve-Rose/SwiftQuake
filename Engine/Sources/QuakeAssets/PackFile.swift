@@ -7,6 +7,8 @@ import QuakeFoundation
 public struct PackFile: Sendable {
     static let directoryEntrySize = 64
     static let pathFieldSize = 56
+    /// `MAX_FILES_IN_PACK`, the same in WinQuake and vkQuake: a larger directory is refused.
+    public static let maximumFileCount = 2048
 
     public let name: String
     /// Entry paths in directory order. Later duplicates of a path are ignored, as in WinQuake.
@@ -26,6 +28,9 @@ public struct PackFile: Sendable {
         try header.require(
             directoryOffset >= 12 && directoryLength.isMultiple(of: Self.directoryEntrySize),
             "invalid pack directory")
+        try header.require(
+            directoryLength / Self.directoryEntrySize <= Self.maximumFileCount,
+            "more than \(Self.maximumFileCount) files")
         var directory = try BinaryReader(data, file: name).subreader(
             at: directoryOffset, length: directoryLength, section: "directory")
 

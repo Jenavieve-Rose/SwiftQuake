@@ -2,6 +2,7 @@
 import Foundation
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 import QuakeHost
 import QuakeMetalRenderer
 import QuakeServer
@@ -12,17 +13,21 @@ import QuakeVM
 enum ToolCommand {
     /// `program --data <id1>`: the facts of the game's `progs.dat`.
     case program(data: URL)
-    /// `spawn --data <id1> [--game <folder>] --map <name> [--fields]`: the C reference's spawn trace for a map,
-    /// with `--game` naming a mission pack folder beside `id1`.
-    case spawn(data: URL, game: String?, map: String, includesFields: Bool)
+    /// `spawn --data <id1> [--game <folder>] --map <name> [--fields] [--profile extended]`: the C reference's
+    /// spawn trace for a map, with `--game` naming a mission pack folder beside `id1`.
+    case spawn(data: URL, game: String?, map: String, includesFields: Bool, profile: EngineProfile)
     /// `replay --data <id1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
     /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
     case replay(data: URL, options: ReplayCapture.Options)
     /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
     /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
     case render(data: URL, options: ReplayCapture.Options)
-    /// `encounter --data <id1>`: the C reference's local-play encounter on `e1m1`, as a table.
-    case encounter(data: URL)
+    /// `encounter --data <id1> [--game <folder>] [--map <name>] [--profile extended]`: the C reference's
+    /// local-play encounter, on `e1m1` unless another map is named, as a table.
+    case encounter(data: URL, game: String?, map: String, profile: EngineProfile?)
+    /// `undrawn --data <id1> [--game <folder>] --map <name> [--profile …]`: undrawn software pixels along the
+    /// encounter (2.0 Phase 12, T12.7); see `UndrawnCapture`.
+    case undrawn(data: URL, game: String?, capture: UndrawnCapture)
     /// `campaign --data <id1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
     case campaign(data: URL, game: String?, map: String)
     /// `benchmark --data <id1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
@@ -45,6 +50,9 @@ enum ToolCommand {
     /// `profile --data <id1> [--game <folder>] --map <name> [--protocol <n>]`: the profile and protocol the level
     /// loads with, and the reasons (2.0 chunk 11.8).
     case profile(data: URL, game: String?, map: String, requestedProtocol: Int32)
+    /// `assets --data <id1> [--game <a;b>] --kind <kind> …`: a capture of decoded game data for the vkQuake
+    /// verifiers (2.0 Phase 12); see `AssetCapture`.
+    case assets(data: URL, game: String?, capture: AssetCapture)
 
     /// What a `wire` line records.
     enum WireTarget {
@@ -55,10 +63,11 @@ enum ToolCommand {
 
     static let usage = """
         usage: quaketool program --data <id1 folder>
-               quaketool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields]
+               quaketool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields] [--profile classic|extended]
                quaketool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                quaketool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               quaketool encounter --data <id1 folder>
+               quaketool encounter --data <id1 folder> [--game <folder>] [--map <name>] [--profile classic|extended]
+               quaketool undrawn --data <id1 folder> [--game <folder>] --map <name> [--profile classic|extended]
                quaketool campaign --data <id1 folder> [--game <folder>] --map <name>
                quaketool benchmark --data <id1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
                quaketool route --data <id1 folder> --route <route table> --out <folder>
@@ -67,6 +76,7 @@ enum ToolCommand {
                quaketool netpeer --data <id1 folder>
                quaketool wire --data <id1 folder> (--demo <name> | --encounter | --map <name> [--game <folder>])
                quaketool profile --data <id1 folder> [--game <folder>] --map <name> [--protocol <n>]
+               quaketool assets --data <id1 folder> [--game <a;b>] (--kind paths --probes <file> | --kind bsp --maps <file> | --kind images --names <file>)
 
         """
 
@@ -101,8 +111,12 @@ enum ToolCommand {
             return .program(data: directory)
         case "spawn":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+            guard let profile = EngineProfile(rawValue: options["--profile"] ?? "classic") else {
+                throw UsageError(description: "--profile must be classic or extended")
+            }
             return .spawn(
-                data: directory, game: options["--game"], map: map, includesFields: flags.contains("--fields"))
+                data: directory, game: options["--game"], map: map, includesFields: flags.contains("--fields"),
+                profile: profile)
         case "replay":
             return .replay(data: directory, options: try replayOptions(options, flags: flags))
         case "render":
@@ -114,7 +128,24 @@ enum ToolCommand {
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
             return .campaign(data: directory, game: options["--game"], map: map)
         case "encounter":
-            return .encounter(data: directory)
+            let profile = try options["--profile"].map { name throws(UsageError) in
+                guard let profile = EngineProfile(rawValue: name) else {
+                    throw UsageError(description: "--profile must be classic or extended")
+                }
+                return profile
+            }
+            return .encounter(
+                data: directory, game: options["--game"], map: options["--map"] ?? "e1m1", profile: profile)
+        case "undrawn":
+            guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+            let profile = try options["--profile"].map { name throws(UsageError) in
+                guard let profile = EngineProfile(rawValue: name) else {
+                    throw UsageError(description: "--profile must be classic or extended")
+                }
+                return profile
+            }
+            let capture = UndrawnCapture(map: map, profile: profile)
+            return .undrawn(data: directory, game: options["--game"], capture: capture)
         case "route":
             guard let route = options["--route"], let output = options["--out"] else {
                 throw UsageError(description: "--route and --out are required")
@@ -147,6 +178,8 @@ enum ToolCommand {
                 throw UsageError(description: "--protocol takes a number")
             }
             return .profile(data: directory, game: options["--game"], map: map, requestedProtocol: requested)
+        case "assets":
+            return .assets(data: directory, game: options["--game"], capture: try AssetCapture(options: options))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -158,11 +191,12 @@ enum ToolCommand {
         case .program(let data):
             let program = try Self.loadProgram(GameAssets(directory: data))
             return Array(ProgramFacts(program).description.utf8)
-        case .spawn(let data, let game, let map, let includesFields):
+        case .spawn(let data, let game, let map, let includesFields, let profile):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             let level = try GameServer.spawnLevel(
-                named: map, map: try assets.map(named: map), program: try Self.loadProgram(assets),
-                resources: assets, recordsTrace: includesFields)
+                named: map, map: try assets.map(named: map, profile: profile),
+                program: try Self.loadProgram(assets).adapted(to: profile),
+                resources: assets, recordsTrace: includesFields, profile: profile)
             return SpawnTrace(level, includesFields: includesFields).bytes
         case .replay(let data, let options):
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
@@ -183,8 +217,12 @@ enum ToolCommand {
         case .campaign(let data, let game, let map):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             return Array(try ScriptedPlay.campaign(assets: assets, map: map).utf8)
-        case .encounter(let data):
-            return Array(try ScriptedPlay.encounter(assets: GameAssets(directory: data)).utf8)
+        case .encounter(let data, let game, let map, let profile):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            return Array(try ScriptedPlay.encounter(assets: assets, map: map, profile: profile).utf8)
+        case .undrawn(let data, let game, let capture):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            return Array(try capture.run(assets: assets).utf8)
         case .route(let data, let route, let output):
             let legs = try ScriptedPlay.Waypoint.parse(String(contentsOf: route, encoding: .utf8))
             let record = try ScriptedPlay.route(legs, assets: GameAssets(directory: data))
@@ -210,6 +248,8 @@ enum ToolCommand {
                 programData: try assets.files.file("progs.dat").contents, resources: assets,
                 requestedProtocol: requestedProtocol)
             return Array("\(map)\t\(selection)\n".utf8)
+        case .assets(let data, let game, let capture):
+            return try capture.run(files: GameFileSystem(directory: data, game: game))
         }
     }
 

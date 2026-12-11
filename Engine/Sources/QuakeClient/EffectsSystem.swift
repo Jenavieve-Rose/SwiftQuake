@@ -47,29 +47,30 @@ struct EffectsSystem: Sendable {
         var endTime: Float
     }
 
-    static let particleCapacity = EngineProfile.classic.limits.particles.capacity
-    static let lightCapacity = EngineProfile.classic.limits.dynamicLights.capacity
-    static let beamCapacity = EngineProfile.classic.limits.beams.capacity
     static let explosionRamp = [111, 109, 107, 105, 103, 101, 99, 97]
     static let fadingExplosionRamp = [111, 110, 109, 108, 107, 106, 104, 102]
     static let fireRamp = [109, 107, 6, 5, 4, 3]
 
     /// Oldest first. WinQuake's linked list draws them newest first.
     var particles: [ActiveParticle] = []
-    var lights = [DynamicLight](repeating: DynamicLight(), count: lightCapacity)
-    var beams: [Beam?] = Array(repeating: nil, count: beamCapacity)
+    /// The level's caps on particles, lights, beams and beam segments: WinQuake's, or vkQuake's under the extended
+    /// profile.
+    private(set) var limits = EngineLimits.classic
+    var lights = [DynamicLight](repeating: DynamicLight(), count: EngineLimits.classic.dynamicLights.capacity)
+    var beams: [Beam?] = Array(repeating: nil, count: EngineLimits.classic.beams.capacity)
     /// Alternates the side tracer particles drift to.
     var tracerCount = 0
     /// The bright-field sphere's per-normal spin rates, drawn from the random generator on first use.
     var brightFieldRates: [SIMD3<Float>] = []
 
-    var hasParticleRoom: Bool { particles.count < Self.particleCapacity }
+    var hasParticleRoom: Bool { particles.count < limits.particles.capacity }
 
-    /// Clears everything for a new level (`CL_ClearState`, `R_ClearParticles`).
-    mutating func removeAll() {
+    /// Clears everything for a new level (`CL_ClearState`, `R_ClearParticles`), sized for its profile.
+    mutating func removeAll(limits: EngineLimits = .classic) {
+        self.limits = limits
         particles.removeAll()
-        lights = Array(repeating: DynamicLight(), count: Self.lightCapacity)
-        beams = Array(repeating: nil, count: Self.beamCapacity)
+        lights = Array(repeating: DynamicLight(), count: limits.dynamicLights.capacity)
+        beams = Array(repeating: nil, count: limits.beams.capacity)
     }
 
     mutating func addParticle(

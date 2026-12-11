@@ -9,6 +9,12 @@ public struct GameFile: Sendable {
     public let contents: Data
     /// The pack name, or the directory name for a loose file.
     public let source: String
+    /// The name of the game folder the file was found in, such as `id1`.
+    public let folder: String
+    /// The folder's place on the search path, vkQuake's `path_id` order: `id1` is 0 and each folder stacked on it
+    /// one more. A pack and the loose files of one folder share it. Sidecars use it to refuse a file from a folder
+    /// beneath the map's.
+    public let priority: Int
 }
 
 /// The game's search path: `pak0.pak`, `pak1.pak`, … then loose files in the game directory.
@@ -40,39 +46,42 @@ public struct GameFileSystem: Sendable {
         let layer = try Self.layer(at: try Self.gameDirectory(for: selected))
         directory = layer.directory
         layers = [layer]
+        gameNames = []
     }
 
     /// `-game`: the folder named `game` beside `id1`, searched first, then `id1`. `nil` or `id1` is the base game.
+    /// Several folders may be stacked with `;` (`quoth;mymod`), the last searched first, as vkQuake's `game`.
     public init(directory selected: URL, game: String?) throws {
-        let base = try Self.layer(at: try Self.gameDirectory(for: selected))
-        guard let game, game.lowercased() != "id1" else {
-            self.directory = base.directory
-            layers = [base]
-            return
-        }
-        guard Self.isValidRelativePath(game), !game.contains("/"),
-            let folder = Self.file(
-                named: game.lowercased(), in: try Self.contents(of: base.directory.deletingLastPathComponent())),
-            Self.isDirectory(folder)
-        else {
-            throw MalformedDataError(file: game, section: "game directory", offset: 0, reason: "no such game folder")
-        }
-        let layer = try Self.layer(at: folder.resolvingSymlinksInPath().standardizedFileURL)
-        directory = layer.directory
-        layers = [layer, base]
+        try self.init(directory: selected, games: Self.gameNames(from: game ?? ""))
     }
 
-    /// The game folders beside `id1` that hold a `pak0.pak`, such as `hipnotic` and `rogue`; `id1` first.
-    public static func games(in selected: URL) -> [String] {
-        guard let base = try? gameDirectory(for: selected),
-            let siblings = try? contents(of: base.deletingLastPathComponent())
-        else { return [] }
-        let others = siblings.filter { folder in
-            isDirectory(folder) && folder.standardizedFileURL != base.standardizedFileURL
-                && (try? contents(of: folder)).flatMap { file(named: "pak0.pak", in: $0) } != nil
+    /// The base game with `games` stacked on it, oldest first: the last is searched first and is the game
+    /// directory. `id1` and repeated names are left out, as in vkQuake's `COM_ResetGameDirectories`.
+    public init(directory selected: URL, games: [String]) throws {
+        let base = try Self.layer(at: try Self.gameDirectory(for: selected))
+        let siblings = try Self.contents(of: base.directory.deletingLastPathComponent())
+        var layers = [base]
+        var names: [String] = []
+        for game in games where game.lowercased() != "id1" && !names.contains(game.lowercased()) {
+            guard !Self.isForbiddenGameName(game), let folder = Self.file(named: game.lowercased(), in: siblings),
+                Self.isDirectory(folder)
+            else {
+                throw MalformedDataError(
+                    file: game, section: "game directory", offset: 0, reason: "no such game folder")
+            }
+            layers.insert(try Self.layer(at: folder.resolvingSymlinksInPath().standardizedFileURL), at: 0)
+            names.append(game.lowercased())
         }
-        return ["id1"] + others.map { $0.lastPathComponent.lowercased() }
+        directory = layers[0].directory
+        self.layers = layers
+        gameNames = names
     }
+
+    /// The mod folders stacked on `id1`, oldest first; empty for the base game.
+    public let gameNames: [String]
+
+    /// The search path as vkQuake prints it for `game`: `id1`, or the stacked folders joined by `;`.
+    public var gameDescription: String { gameNames.isEmpty ? "id1" : gameNames.joined(separator: ";") }
 
     private static func layer(at directory: URL) throws -> Layer {
         let listing = try contents(of: directory)
@@ -88,15 +97,18 @@ public struct GameFileSystem: Sendable {
         guard Self.isValidRelativePath(path) else {
             throw MalformedDataError(file: path, section: "game directory", offset: 0, reason: "invalid relative path")
         }
-        for layer in layers {
+        for (index, layer) in layers.enumerated() {
+            let priority = layers.count - 1 - index
+            let folder = layer.directory.lastPathComponent
             for pack in layer.packs {
                 if let contents = pack.contents(of: path) {
-                    return GameFile(path: path, contents: contents, source: pack.name)
+                    return GameFile(
+                        path: path, contents: contents, source: pack.name, folder: folder, priority: priority)
                 }
             }
             if let url = Self.looseFile(path, in: layer.directory) {
                 return GameFile(
-                    path: path, contents: try Data(contentsOf: url), source: layer.directory.lastPathComponent)
+                    path: path, contents: try Data(contentsOf: url), source: folder, folder: folder, priority: priority)
             }
         }
         throw MalformedDataError(file: path, section: "game directory", offset: 0, reason: "file not found")
@@ -109,10 +121,13 @@ public struct GameFileSystem: Sendable {
         return layers.lazy.compactMap { Self.looseFile(path, in: $0.directory) }.first
     }
 
+    /// A loose file may be a link to anywhere, as WinQuake and vkQuake open it with `fopen`. The path itself
+    /// cannot leave the folder: `isValidRelativePath` refuses `..` and empty components.
     private static func looseFile(_ path: String, in directory: URL) -> URL? {
-        let url = directory.appending(path: path).resolvingSymlinksInPath().standardizedFileURL
+        let url = directory.appending(path: path).standardizedFileURL
+        var isDirectory: ObjCBool = false
         guard url.pathComponents.starts(with: directory.pathComponents),
-            FileManager.default.fileExists(atPath: url.path)
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue
         else { return nil }
         return url
     }
@@ -123,7 +138,7 @@ public struct GameFileSystem: Sendable {
 
     // MARK: Directory discovery
 
-    private static func gameDirectory(for selected: URL) throws -> URL {
+    static func gameDirectory(for selected: URL) throws -> URL {
         let selected = selected.resolvingSymlinksInPath().standardizedFileURL
         let listing = try contents(of: selected)
         if file(named: "pak0.pak", in: listing) == nil,
@@ -134,19 +149,19 @@ public struct GameFileSystem: Sendable {
         return selected
     }
 
-    private static func contents(of directory: URL) throws -> [URL] {
+    static func contents(of directory: URL) throws -> [URL] {
         try FileManager.default
             .contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey])
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     /// Exact case first, then case-insensitive, since the retail CD used upper-case names.
-    private static func file(named name: String, in listing: [URL]) -> URL? {
+    static func file(named name: String, in listing: [URL]) -> URL? {
         listing.first { $0.lastPathComponent == name }
             ?? listing.first { $0.lastPathComponent.lowercased() == name }
     }
 
-    private static func isDirectory(_ url: URL) -> Bool {
+    static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
 

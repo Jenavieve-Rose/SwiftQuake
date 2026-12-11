@@ -35,6 +35,8 @@ final class GameController {
     private(set) var windowUnit: (width: Int, height: Int)?
     /// Called when the player quits from the game's menu or console.
     var onQuit: () -> Void = {}
+    /// Called with the new `-game` value when `game` switches mod; the window then starts a new controller.
+    var onSwitchGame: (String) -> Void = { _ in }
 
     /// `supportDirectory` holds each game's `config.cfg` and saves; by default `~/Library/Application Support/SwiftQuake`.
     init(choice: LaunchChoice, supportDirectory: URL? = nil) throws {
@@ -79,6 +81,10 @@ final class GameController {
         let frame = session.advance(by: Float(elapsed))
         if session.isQuitRequested {
             quit()
+            return
+        }
+        if let games = session.requestedGames {
+            switchGame(to: games.isEmpty ? "id1" : games.joined(separator: ";"))
             return
         }
         applySettings(to: target)
@@ -260,6 +266,14 @@ final class GameController {
     func shutDown() {
         saveConfiguration()
         session.shutDown()
+    }
+
+    /// `COM_SwitchGame`: the configuration is written and this game ends; the window opens the new one.
+    private func switchGame(to game: String) {
+        shutDown()
+        music.stop()
+        output.pause()
+        onSwitchGame(game)
     }
 
     private func quit() {

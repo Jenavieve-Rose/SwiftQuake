@@ -49,6 +49,11 @@ public struct GameClient: Sendable {
     public internal(set) var frameNumber = 0
     /// WinQuake's one `rand()`. A host running a local server shares it with the server.
     public var random = QuakeRandomGenerator()
+    /// The profile the local server chose for the level, so the client decodes the map the same way; `nil` for a
+    /// server over the network, whose maps load classic unless only the extended rules read them.
+    public var levelProfile: EngineProfile?
+    /// vkQuake's per-frame particle draws, made under the extended profile (ledger L16).
+    var scriptedParticleClock = ScriptedParticleClock()
     /// The name and color the client signs on with.
     public var identity = PlayerIdentity()
     /// The reliable message being built for the server (`cls.message`).

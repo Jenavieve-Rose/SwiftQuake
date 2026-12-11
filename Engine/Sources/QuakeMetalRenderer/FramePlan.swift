@@ -4,6 +4,7 @@
 import Metal
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 import QuakeSoftwareRenderer
 import simd
 
@@ -75,15 +76,18 @@ struct FrameBuilder {
         entityList = drawList
     }
 
-    /// `MAX_VISEDICTS`.
-    static let drawListCapacity = 256
+    /// `MAX_VISEDICTS` under the classic profile; the extended profile draws every entity in view.
+    var drawListCapacity: Int {
+        let limit = frame.world.profile.limits.visibleEntities
+        return limit.overflow == .grows ? .max : limit.capacity
+    }
 
     /// The entities R_DrawBEntitiesOnList and R_DrawEntitiesOnList walk (`cl_visedicts`): the moving ones,
     /// then the static ones R_StoreEfrags files from leaves in the PVS that the frustum touches.
     var drawList: [EntityPose] {
-        var list = Array(frame.visibleEntities.prefix(Self.drawListCapacity))
+        var list = Array(frame.visibleEntities.prefix(drawListCapacity))
         let map = frame.world.map
-        for entity in frame.staticEntities where list.count < Self.drawListCapacity {
+        for entity in frame.staticEntities where list.count < drawListCapacity {
             let isSeen = entity.leaves.contains { leaf in
                 map.leaves.indices.contains(leaf) && frame.potentiallyVisibleSet.contains(leaf: leaf)
                     && view.mayShow(map.leaves[leaf].bounds)

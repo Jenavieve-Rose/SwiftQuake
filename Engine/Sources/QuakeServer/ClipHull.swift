@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Hulls follow id Software's WinQuake model.c (Mod_MakeHull0, Mod_LoadClipnodes) and world.c
-// (SV_InitBoxHull, SV_HullForBox, SV_HullPointContents).
+// (SV_InitBoxHull, SV_HullForBox, SV_HullPointContents), and vkQuake 1.37's mathlib.h
+// (DoublePrecisionDotProduct) for the extended profile.
 import QuakeAssets
+import QuakeFoundation
 
 /// One splitting plane of a collision hull.
 struct HullPlane: Sendable {
@@ -9,11 +11,14 @@ struct HullPlane: Sendable {
     let distance: Float
     /// The axis of an axial plane, which lets a point test read one coordinate.
     let axis: Int?
+    /// Measure distances to this slanted plane in double precision, as vkQuake does (ledger L13).
+    let measuresInDouble: Bool
 
-    init(_ plane: BSPMap.Plane) {
+    init(_ plane: BSPMap.Plane, measuresInDouble: Bool = false) {
         normal = plane.normal
         distance = plane.distance
         axis = plane.kind.axis
+        self.measuresInDouble = measuresInDouble
     }
 
     init(axis: Int, distance: Float) {
@@ -22,12 +27,20 @@ struct HullPlane: Sendable {
         self.normal = normal
         self.distance = distance
         self.axis = axis
+        measuresInDouble = false
     }
 
     /// The signed distance of a point, computed as WinQuake's hull code does: one coordinate for an
-    /// axial plane, otherwise a dot product in C's left-to-right order.
+    /// axial plane, otherwise a dot product in C's left-to-right order. Under the extended profile the dot
+    /// product and the subtraction run in double and the result is rounded once to float.
     func signedDistance(to point: SIMD3<Float>) -> Float {
         if let axis { return point[axis] - distance }
+        if measuresInDouble {
+            let dot =
+                Double(normal.x) * Double(point.x) + Double(normal.y) * Double(point.y)
+                + Double(normal.z) * Double(point.z)
+            return Float(dot - Double(distance))
+        }
         return point.x * normal.x + point.y * normal.y + point.z * normal.z - distance
     }
 }
@@ -93,7 +106,8 @@ struct MapHulls: Sendable {
     private let clipNodes: [HullNode]
     private let roots: [(point: ClipChild, player: ClipChild, large: ClipChild)]
 
-    init(_ map: BSPMap) {
+    init(_ map: BSPMap, profile: EngineProfile = .classic) {
+        let double = profile.follows(.doublePrecisionPlanes)
         func clipChild(_ child: BSPChild) -> ClipChild {
             switch child {
             case .node(let index): .node(index)
@@ -102,11 +116,13 @@ struct MapHulls: Sendable {
         }
         pointNodes = map.nodes.map { node in
             HullNode(
-                plane: HullPlane(map.planes[node.planeIndex]), front: clipChild(node.front),
+                plane: HullPlane(map.planes[node.planeIndex], measuresInDouble: double), front: clipChild(node.front),
                 back: clipChild(node.back))
         }
         clipNodes = map.clipNodes.map { node in
-            HullNode(plane: HullPlane(map.planes[node.planeIndex]), front: node.front, back: node.back)
+            HullNode(
+                plane: HullPlane(map.planes[node.planeIndex], measuresInDouble: double), front: node.front,
+                back: node.back)
         }
         roots = map.submodels.map { submodel in
             (clipChild(submodel.pointHullRoot), submodel.clipHullRoots[0], submodel.clipHullRoots[1])

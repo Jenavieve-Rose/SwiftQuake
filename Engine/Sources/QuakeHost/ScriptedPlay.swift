@@ -44,9 +44,12 @@ public enum ScriptedPlay {
     /// A session at the start of a retail game: `quake.rc` runs, then `+map e1m1`. Only the
     /// scripts inside the pack files run, as in the C reference's run folder, so a player's own
     /// `config.cfg` (always run, say) cannot change the result.
-    public static func retailSession(assets: GameAssets) throws -> GameSession {
+    public static func retailSession(
+        assets: GameAssets, map: String = "e1m1", profile: EngineProfile? = nil
+    ) throws -> GameSession {
         var session = try GameSession(assets: assets)
-        session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: ["+map", "e1m1"])
+        session.forcedProfile = profile
+        session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: ["+map", map])
         return session
     }
 
@@ -73,8 +76,10 @@ public enum ScriptedPlay {
     }
 
     /// The encounter: once signed on, run forward; fire from the 61st frame; 120 rows.
-    public static func encounter(assets: GameAssets) throws -> String {
-        var session = try retailSession(assets: assets)
+    public static func encounter(
+        assets: GameAssets, map: String = "e1m1", profile: EngineProfile? = nil
+    ) throws -> String {
+        var session = try retailSession(assets: assets, map: map, profile: profile)
         return try playEncounter(&session)
     }
 

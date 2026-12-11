@@ -20,6 +20,8 @@ public struct SpawnTrace: Sendable {
             lines += Self.globals(of: level.machine)
             lines += Self.fields(of: level.machine)
             lines.append("signon " + level.signon.map { Self.hexadecimal($0) }.joined())
+            lines += level.staticEntities.map(Self.line)
+            lines += level.ambientSounds.map(Self.line)
             lines += level.lightStyles.keys.sorted().compactMap { style in
                 level.lightStyles[style].map { "style \(style)=\($0)" }
             }
@@ -56,6 +58,23 @@ public struct SpawnTrace: Sendable {
         case .entity(let entity): String(entity.index)
         default: value.words.map(String.init).joined(separator: ",")
         }
+    }
+
+    /// A queued static entity, with floats as their raw bits, as `capture_vk.c` prints it.
+    private static func line(_ state: StaticEntityState) -> String {
+        "static model=\(state.modelIndex) frame=\(state.frame) colormap=\(state.colormap) skin=\(state.skin)"
+            + " effects=\(state.effects) alpha=\(state.alpha) scale=\(state.scale)"
+            + " colormod=\(state.colormod.x),\(state.colormod.y),\(state.colormod.z)"
+            + " origin=\(bits(state.origin)) angles=\(bits(state.angles))"
+    }
+
+    private static func line(_ sound: AmbientSound) -> String {
+        "ambient sound=\(sound.soundIndex) volume=\(sound.volume.bitPattern)"
+            + " attenuation=\(sound.attenuation.bitPattern) origin=\(bits(sound.origin))"
+    }
+
+    private static func bits(_ vector: SIMD3<Float>) -> String {
+        "\(vector.x.bitPattern),\(vector.y.bitPattern),\(vector.z.bitPattern)"
     }
 
     private static func hexadecimal(_ byte: UInt8) -> String {

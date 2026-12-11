@@ -26,7 +26,8 @@
 <text class="value" x="790" y="94">21/21</text>
 <text class="label" x="348" y="124" text-anchor="end">Phase 12 · Formats, file system and limits</text>
 <rect class="track" x="360" y="112" width="420" height="16" rx="4"/>
-<text class="value" x="790" y="124">0/20</text>
+<path d="M360,112 H776.0 Q780.0,112 780.0,116 V124 Q780.0,128 776.0,128 H360 Z" style="fill:var(--s1)"/>
+<text class="value" x="790" y="124">20/20</text>
 <text class="label" x="348" y="154" text-anchor="end">Phase 13 · Demos and protocols</text>
 <rect class="track" x="360" y="142" width="420" height="16" rx="4"/>
 <text class="value" x="790" y="154">0/20</text>

@@ -27,7 +27,7 @@ public struct GameServer: Sendable {
     public init(
         level name: String, map: BSPMap, program: QuakeProgram, resources: (any LevelResourceProvider)?,
         consoleVariables: [String: String], random: QuakeRandomGenerator, maximumClients: Int = 1,
-        previous: GameServer? = nil, missionPack: MissionPack? = nil
+        previous: GameServer? = nil, missionPack: MissionPack? = nil, profile: EngineProfile = .classic
     ) throws(VirtualMachineError) {
         let maxClients = previous?.runtime.maxClients ?? min(max(maximumClients, 1), ServerRuntime.maximumClientLimit)
         var variables = consoleVariables
@@ -40,6 +40,7 @@ public struct GameServer: Sendable {
         spawner.settings.coop = QuakeNumber.value(of: variables["coop"] ?? "0")
         spawner.settings.serverFlags = previous?.runtime.serverFlags ?? 0
         spawner.settings.clientSlots = maxClients
+        spawner.settings.profile = profile
         spawner.settings.consoleVariables = variables
         spawner.random = random
         let (level, host) = try spawner.spawn(
@@ -63,10 +64,11 @@ public struct GameServer: Sendable {
     /// clients, as the mission packs' do. For the reference spawn trace.
     public static func spawnLevel(
         named name: String, map: BSPMap, program: QuakeProgram, resources: (any LevelResourceProvider)?,
-        recordsTrace: Bool
+        recordsTrace: Bool, profile: EngineProfile = .classic
     ) throws(VirtualMachineError) -> SpawnedLevel {
         var spawner = LevelSpawner(program: program, resources: resources)
         spawner.recordsTrace = recordsTrace
+        spawner.settings.profile = profile
         return try spawner.spawn(
             entities: map.entities, submodelBounds: map.submodels.map(\.cullingBounds), named: name
         ) { builtins throws(VirtualMachineError) in

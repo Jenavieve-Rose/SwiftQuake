@@ -36,10 +36,13 @@ extension ServerRuntime {
             throw .programError("SV_StartSound: attenuation = \(attenuation)")
         }
         guard (0...7).contains(channel) else { throw .programError("SV_StartSound: channel = \(channel)") }
-        guard datagram.count <= QuakeProtocol.maximumDatagram - 16 else { return }
+        let limits = broadcastLimits
+        guard datagram.count <= limits.unreliableMessage - 16 else { return }
         guard let soundIndex = levelBuiltins.soundPrecache.dropFirst().firstIndex(of: sample) else {
             return print("SV_StartSound: \(sample) not precacheed\n")
         }
+        // vkQuake sends no sound a client cannot name, nor one from an entity past its limit.
+        guard soundIndex < limits.sounds && entity.index < limits.entities else { return }
         var present: SoundFieldFlags = []
         if volume != Int(QuakeProtocol.defaultSoundVolume) { present.insert(.volume) }
         if attenuation != QuakeProtocol.defaultSoundAttenuation { present.insert(.attenuation) }
@@ -60,7 +63,7 @@ extension ServerRuntime {
 
     /// PF_particle through `SV_StartParticle`: a particle burst in this frame's datagram.
     mutating func particle(machine: VirtualMachine) {
-        guard datagram.count <= QuakeProtocol.maximumDatagram - 16 else { return }
+        guard datagram.count <= broadcastLimits.unreliableMessage - 16 else { return }
         let origin: SIMD3<Float> = machine.globals.argument(0)
         let direction: SIMD3<Float> = machine.globals.argument(1)
         let color = machine.globals.argument(2, as: Float.self).truncatedToInt32

@@ -15,6 +15,8 @@ public struct LevelSpawner: Sendable {
         /// Cross-level flags such as the collected sigils.
         public var serverFlags: Float = 0
         public var clientSlots = 1
+        /// The profile whose limits the level runs under.
+        public var profile: EngineProfile = .classic
         /// Further console variables QuakeC may read with `cvar`.
         public var consoleVariables: [String: String] = [:]
 
@@ -73,13 +75,15 @@ public struct LevelSpawner: Sendable {
         entities mapEntities: [BSPMap.Entity], submodelBounds: [BSPBounds], named name: String,
         makeHost: (LevelBuiltins) throws(VirtualMachineError) -> Host
     ) throws(VirtualMachineError) -> (level: SpawnedLevel, host: Host) {
-        var machine = VirtualMachine(program: program, clientSlots: settings.clientSlots)
+        var machine = VirtualMachine(
+            program: program, clientSlots: settings.clientSlots, limits: settings.profile.limits)
         machine.random = random
         let mapPath = "maps/\(name).bsp"
         var host = try makeHost(
             LevelBuiltins(
                 mapPath: mapPath, submodelBounds: submodelBounds, program: program, resources: resources,
-                consoleVariables: consoleVariables(), recordsTrace: recordsTrace))
+                consoleVariables: consoleVariables(), recordsTrace: recordsTrace,
+                profile: settings.profile))
         let fields = LevelFields(program)
         var spawned: [SpawnedLevel.Entity] = []
         try Self.lift { () throws(VirtualMachineError.Fault) in
@@ -95,11 +99,17 @@ public struct LevelSpawner: Sendable {
             try Self.lift { () throws(VirtualMachineError.Fault) in
                 machine.globals[try require(machine.systemGlobals.selfEntity, "self")] = id
             }
+            if settings.profile.follows(.signonStatics) {
+                host.levelBuiltins.reserveSignonSpace(Self.spawnSignonReserve)
+            }
             try machine.execute(function.function, builtins: &host)
         }
         machine.isLevelActive = true
         return (SpawnedLevel(machine: machine, entities: spawned, builtins: host.levelBuiltins), host)
     }
+
+    /// vkQuake reserves this much sign-on space before each spawn function (`ED_LoadFromFile`).
+    static let spawnSignonReserve = 512
 
     /// Runs engine-side work whose faults happen outside any QuakeC function.
     private static func lift<Result>(

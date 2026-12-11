@@ -120,9 +120,16 @@ extension ServerRuntime {
         reliableDatagram.write(UInt8(isPaused ? 1 : 0))
     }
 
-    /// Host_PreSpawn_f: the static entities and baselines, then sign-on stage 2.
+    /// Host_PreSpawn_f: the static entities and baselines, then sign-on stage 2. Under the extended profile
+    /// vkQuake's prespawn stages send the baselines, queued statics, ambient sounds and sign-on buffers over as many
+    /// frames as they need (`continuePrespawn`).
     private mutating func preSpawn(_ index: Int) {
         guard !clients[index].isSpawned else { return print("prespawn not valid -- allready spawned\n") }
+        if levelBuiltins.profile.follows(.signonStatics) {
+            clients[index].prespawn = PrespawnProgress()
+            clients[index].sendsSignon = true
+            return
+        }
         clients[index].message.writeBytes(levelBuiltins.signon.bytes)
         clients[index].message.write(ServerCommand.signOnNumber.rawValue)
         clients[index].message.write(UInt8(2))

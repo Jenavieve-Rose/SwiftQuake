@@ -14,15 +14,34 @@ struct BrushEdge: Sendable {
 
 /// The edge pool R_RecursiveClipBPoly fills, and the crossing points it remembers between calls.
 struct BrushClipState: Sendable {
-    var edges = [BrushEdge](repeating: BrushEdge(), count: ScanLimits.brushEdgeCapacity)
+    var edges: [BrushEdge]
     var edgeCount = 0
     var vertexCount = 0
     /// Where the outline last entered and left the front side; kept between calls as WinQuake's statics are.
     var frontEnter = SIMD3<Float>.zero
     var frontExit = SIMD3<Float>.zero
+
+    init(edgeCapacity: Int = ScanLimits.brushEdgeCapacity) {
+        edges = Array(repeating: BrushEdge(), count: edgeCapacity)
+    }
 }
 
 extension SoftwareRenderer {
+    private func refuseBrushPiece() -> [2 of Int?]? {
+        poolRefusalCount += 1
+        return nil
+    }
+
+    /// Under the extended profile the brush-clipping pools double before they would refuse a crossing.
+    private func growBrushPools() {
+        guard capacity.grows else { return }
+        if brushClip.vertexCount + 1 >= capacity.brushVertices { capacity.brushVertices *= 2 }
+        if brushClip.edgeCount + 3 >= capacity.brushEdges {
+            brushClip.edges += Array(repeating: BrushEdge(), count: capacity.brushEdges)
+            capacity.brushEdges *= 2
+        }
+    }
+
     /// R_DrawSolidClippedSubmodelPolygons: each face toward the camera is cut along the world's planes
     /// below `topNode`, and each piece is drawn with the key of the leaf it lands in.
     func drawClippedSubmodelFaces(_ model: BrushEntityModel, pose: EntityPose, topNode: BSPChild, clipFlags: UInt8) {
@@ -33,6 +52,7 @@ extension SoftwareRenderer {
             guard facesCamera(surface, map: map), !surface.surfaceEdgeRange.isEmpty else { continue }
             brushClip.vertexCount = 0
             brushClip.edgeCount = surface.surfaceEdgeRange.count
+            while capacity.grows && brushClip.edgeCount + 3 >= capacity.brushEdges { growBrushPools() }
             for (position, surfaceEdge) in surface.surfaceEdgeRange.enumerated() {
                 let signed = map.surfaceEdges[surfaceEdge]
                 let vertices = map.edges[abs(signed)]
@@ -97,21 +117,23 @@ extension SoftwareRenderer {
                 sides[side] = index
                 continue
             }
-            guard brushClip.vertexCount < ScanLimits.brushVertexCapacity else { return nil }
+            growBrushPools()
+            guard brushClip.vertexCount < capacity.brushVertices else { return refuseBrushPiece() }
             let fraction = lastDistance / (lastDistance - distance)
             let crossing = SIMD3(
                 edge.start.x + fraction * (edge.end.x - edge.start.x),
                 edge.start.y + fraction * (edge.end.y - edge.start.y),
                 edge.start.z + fraction * (edge.end.z - edge.start.z))
             brushClip.vertexCount += 1
-            guard brushClip.edgeCount < ScanLimits.brushEdgeCapacity - 1 else { return nil }
+            guard brushClip.edgeCount < capacity.brushEdges - 1 else { return refuseBrushPiece() }
             appendBrushEdge(edge.start, crossing, to: &sides[lastSide])
             appendBrushEdge(crossing, edge.end, to: &sides[side])
             if side == 0 { brushClip.frontEnter = crossing } else { brushClip.frontExit = crossing }
             makesClippedEdge = true
         }
         if makesClippedEdge {
-            guard brushClip.edgeCount < ScanLimits.brushEdgeCapacity - 2 else { return nil }
+            growBrushPools()
+            guard brushClip.edgeCount < capacity.brushEdges - 2 else { return refuseBrushPiece() }
             appendBrushEdge(brushClip.frontExit, brushClip.frontEnter, to: &sides[0])
             appendBrushEdge(brushClip.frontEnter, brushClip.frontExit, to: &sides[1])
         }

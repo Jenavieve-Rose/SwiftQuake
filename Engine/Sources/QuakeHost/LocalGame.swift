@@ -39,6 +39,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var frameTimeOverride: Double?
     var isMenuOpen = false
     var recordsPlayerTouches = false
+    /// A profile every level loads with, in place of `ProfileSelection`; the oracle comparisons force extended.
+    var forcedProfile: EngineProfile?
     /// Every message the local server delivered to this client, in order, while recording (the wire golden);
     /// `nil`, and free, otherwise.
     var serverDatagrams: [ChannelMessage]?
@@ -47,6 +49,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     var consoleOutput = ""
     /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
     var saves: SaveDirectory?
+    /// The folders `game` asked for, oldest first, until the app switches to them (`COM_SwitchGame`).
+    var requestedGames: [String]?
 
     init(assets: GameAssets, program: QuakeProgram, transport: (any DatagramNetwork)? = UDPTransport()) {
         self.assets = assets

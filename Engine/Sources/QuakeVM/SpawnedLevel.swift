@@ -22,6 +22,9 @@ public struct SpawnedLevel: Sendable {
     public let signon: [UInt8]
     /// Builtin calls and pointer stores, when the spawner recorded them.
     public let trace: [String]?
+    /// Under the extended profile, the statics and ambient sounds queued for prespawn (ledger L04).
+    public let staticEntities: [StaticEntityState]
+    public let ambientSounds: [AmbientSound]
     public let consoleVariables: [String: String]
 
     init(machine: VirtualMachine, entities: [Entity], builtins: LevelBuiltins) {
@@ -32,6 +35,8 @@ public struct SpawnedLevel: Sendable {
         lightStyles = builtins.lightStyles.compactMapValues { try? machine.strings.string($0) }
         signon = builtins.signon.bytes
         trace = builtins.trace
+        staticEntities = builtins.staticEntities
+        ambientSounds = builtins.ambientSounds
         consoleVariables = builtins.consoleVariables
     }
 }

@@ -89,6 +89,7 @@ extension SoftwareRenderer {
     func scanEdges() {
         let rect = projection.rect
         spanCount = 0
+        undrawnPixelCount = 0
         let spanLimit = ScanLimits.spanCapacity - rect.width
         resetActiveEdgeTable()
         let lastRow = max(rect.y, rect.bottom - 1)
@@ -139,7 +140,12 @@ extension SoftwareRenderer {
     /// Records a span on a surface (`span_p++`).
     @inline(__always)
     func addSpan(to surface: Int, from start: Int32, to end: Int32) {
-        guard spanCount < ScanLimits.spanCapacity else { return }
+        guard spanCount < ScanLimits.spanCapacity else {
+            undrawnPixelCount += Int(end &- start)
+            poolRefusalCount += 1
+            return
+        }
+        if surface == SurfaceSlot.background { undrawnPixelCount += Int(end &- start) }
         spans[spanCount] = Span(u: start, v: currentRow, count: end &- start, next: surfaces[surface].spans)
         surfaces[surface].spans = spanCount
         spanCount += 1

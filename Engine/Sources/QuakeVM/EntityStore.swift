@@ -8,8 +8,10 @@ import QuakeFoundation
 /// This is the only place that turns an entity and a field offset into a word index, and the
 /// only place that encodes or resolves the field pointers made by the `address` instruction.
 public struct EntityStore: Sendable {
-    /// WinQuake's `MAX_EDICTS`.
+    /// WinQuake's `MAX_EDICTS`, the classic capacity.
     public static let capacity = EngineProfile.classic.limits.entities.capacity
+    /// `MAX_EDICTS` of the profile the store was made for (vkQuake's `max_edicts` at its 32,000 ceiling).
+    public let capacity: Int
     /// WinQuake relaxes reuse for edicts freed in the first two seconds of a level.
     static let earlyReuseTime: Float = 2
     /// Otherwise a freed edict waits half a second so clients see it removed first.
@@ -23,8 +25,9 @@ public struct EntityStore: Sendable {
     private var freeTimes: [Float]
 
     /// A store holding the world and `clientSlots` player entities, all in use and zeroed.
-    init(wordsPerEntity: Int, clientSlots: Int) {
+    init(wordsPerEntity: Int, clientSlots: Int, capacity: Int = EntityStore.capacity) {
         self.wordsPerEntity = wordsPerEntity
+        self.capacity = capacity
         reservedCount = clientSlots + 1
         words = Array(repeating: 0, count: wordsPerEntity * reservedCount)
         freeFlags = Array(repeating: false, count: reservedCount)
@@ -101,7 +104,7 @@ public struct EntityStore: Sendable {
             clear(EntityID(reusable))
             return EntityID(reusable)
         }
-        guard count < Self.capacity else { throw .noFreeEntities }
+        guard count < capacity else { throw .noFreeEntities }
         words.append(contentsOf: repeatElement(0, count: wordsPerEntity))
         freeFlags.append(false)
         freeTimes.append(0)

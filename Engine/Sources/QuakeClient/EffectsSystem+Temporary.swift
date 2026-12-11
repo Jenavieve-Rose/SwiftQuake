@@ -5,9 +5,9 @@ import QuakeFoundation
 
 extension EffectsSystem {
     /// The most beam segments drawn in one frame (`MAX_TEMP_ENTITIES`).
-    static let maximumBeamSegments = 64
+    var maximumBeamSegments: Int { limits.temporaryEntities.capacity }
     /// Segment entity numbers start here, above server and static entities.
-    static let beamSegmentBase = 1024
+    var beamSegmentBase: Int { limits.clientEntities.capacity > 1024 ? 1 << 20 : 1024 }
 
     /// Starts a temporary entity's effect and returns the sound it makes, if any.
     mutating func spawn(_ entity: TemporaryEntity, time: Double, random: inout QuakeRandomGenerator) -> LocalSound? {
@@ -85,7 +85,7 @@ extension EffectsSystem {
         random: inout QuakeRandomGenerator
     ) -> [EntityPose] {
         var segments: [EntityPose] = []
-        let limit = min(Self.maximumBeamSegments, room)
+        let limit = min(maximumBeamSegments, room)
         for slot in beams.indices {
             guard var beam = beams[slot], Double(beam.endTime) >= time else { continue }
             if beam.entity == viewer.id {
@@ -99,7 +99,7 @@ extension EffectsSystem {
             var position = beam.start
             while remaining > 0 {
                 guard segments.count < limit else { return segments }
-                var segment = EntityPose(id: Self.beamSegmentBase + slot * Self.maximumBeamSegments + segments.count)
+                var segment = EntityPose(id: beamSegmentBase + slot * maximumBeamSegments + segments.count)
                 segment.model = modelIndex(beam.kind)
                 segment.origin = position
                 segment.angles = SIMD3(orientation.x, orientation.y, Float(random.next() % 360))

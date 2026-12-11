@@ -3,6 +3,7 @@
 // R_SetupFrame, R_EdgeDrawing) and r_sky.c (R_InitSky, called as each map's textures load).
 import QuakeAssets
 import QuakeClient
+import QuakeFoundation
 
 extension SoftwareRenderer {
     /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
@@ -60,6 +61,10 @@ extension SoftwareRenderer {
         guard world?.identity != level.identity else { return }
         let prepared = PreparedWorld(world: level)
         world = prepared
+        capacity = ScanCapacity(level.profile)
+        edges = Array(repeating: ScanEdge(), count: capacity.edges + EdgeNode.firstEmitted)
+        surfaces = Array(repeating: ScanSurface(), count: capacity.surfaces + SurfaceSlot.firstFace)
+        brushClip = BrushClipState(edgeCapacity: capacity.brushEdges)
         surfaceCache.removeAll()
         oldViewLeaf = nil
         staticPoses = []
@@ -71,6 +76,7 @@ extension SoftwareRenderer {
     /// R_SetupFrame: the frame count, view rectangle, camera axes, frustum and sky time.
     private func setUpFrame(_ frame: RenderFrame) {
         frameCount += 1
+        poolRefusalCount = 0
         // A scaled status bar takes as many more rows of the screen (`sb_lines` times the scale).
         framebuffer.overlayScale = resolvedHUDScale
         let intermission = frame.hud.intermission != nil
@@ -84,6 +90,6 @@ extension SoftwareRenderer {
         sky.setFrame(clientTime: time)
         entities.removeAll(keepingCapacity: true)
         entities.append(EntityPose(id: 0))
-        entities.append(contentsOf: frame.visibleEntities.prefix(ScanLimits.visibleEntityCapacity))
+        entities.append(contentsOf: frame.visibleEntities.prefix(capacity.visibleEntities))
     }
 }

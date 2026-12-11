@@ -2,23 +2,62 @@
 // Variable behavior follows id Software's WinQuake cvar.c.
 import QuakeFoundation
 
-/// A named setting the console can read and assign, such as `sensitivity`.
+/// A named setting the console can read and assign, such as `sensitivity`, declared by the module that reads it
+/// (2.0 Phase 12): its default text, what kind of value it holds, its flags and a line of help.
+///
+/// The value is always kept as the text the player typed, as `cvar_t.string` is: the default `"2.0"` stays
+/// `"2.0"` in `config.cfg` and on the console. The kind says how the engine reads it.
 public struct ConsoleVariable: Sendable, Hashable {
-    public let name: String
-    public let defaultValue: String
-    /// Archived variables are written to `config.cfg`.
-    public let isArchived: Bool
-
-    public init(_ name: String, defaultValue: String, isArchived: Bool = false) {
-        self.name = name
-        self.defaultValue = defaultValue
-        self.isArchived = isArchived
+    /// How the engine reads the text.
+    public enum Kind: Sendable, Hashable {
+        /// A number, read with `Q_atof`.
+        case number
+        /// 0 or 1.
+        case toggle
+        /// Text used as it is, such as a player name.
+        case text
     }
 
-    public static let hostFrameRate = ConsoleVariable("host_framerate", defaultValue: "0")
-    public static let sensitivity = ConsoleVariable("sensitivity", defaultValue: "3", isArchived: true)
-    public static let soundVolume = ConsoleVariable("volume", defaultValue: "0.7", isArchived: true)
-    public static let musicVolume = ConsoleVariable("bgmvolume", defaultValue: "1", isArchived: true)
+    public struct Flags: OptionSet, Sendable, Hashable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+
+        /// Written to `config.cfg` (`cvar_t.archive`, vkQuake's `CVAR_ARCHIVE`).
+        public static let archive = Flags(rawValue: 1 << 0)
+        /// A change is announced to every player (`cvar_t.server`, vkQuake's `CVAR_NOTIFY`).
+        public static let announce = Flags(rawValue: 1 << 1)
+    }
+
+    public let name: String
+    public let defaultValue: String
+    public let kind: Kind
+    public let flags: Flags
+    /// One line saying what the variable does.
+    public let help: String
+
+    /// Archived variables are written to `config.cfg`.
+    public var isArchived: Bool { flags.contains(.archive) }
+
+    public init(_ name: String, defaultValue: String, kind: Kind = .number, flags: Flags = [], help: String = "") {
+        self.name = name
+        self.defaultValue = defaultValue
+        self.kind = kind
+        self.flags = flags
+        self.help = help
+    }
+
+    public init(_ name: String, defaultValue: String, isArchived: Bool) {
+        self.init(name, defaultValue: defaultValue, flags: isArchived ? .archive : [])
+    }
+
+    public static let hostFrameRate = ConsoleVariable(
+        "host_framerate", defaultValue: "0", help: "Seconds each host frame advances the game; 0 follows the clock")
+    public static let sensitivity = ConsoleVariable(
+        "sensitivity", defaultValue: "3", flags: .archive, help: "Mouse speed")
+    public static let soundVolume = ConsoleVariable(
+        "volume", defaultValue: "0.7", flags: .archive, help: "Sound effects volume, 0 to 1")
+    public static let musicVolume = ConsoleVariable(
+        "bgmvolume", defaultValue: "1", flags: .archive, help: "Music volume, 0 to 1")
 
     /// The variables the engine registers before any script runs.
     public static let engineDefaults: [ConsoleVariable] = [hostFrameRate, sensitivity, soundVolume, musicVolume]
@@ -51,6 +90,11 @@ public struct ConsoleVariables: Sendable, Equatable {
 
     /// Every variable's name, newest first, as `cvar_vars` lists them.
     public var namesNewestFirst: [String] { registrationOrder.reversed() }
+
+    /// The registered definition of a variable, as its module declared it.
+    public func definition(named name: String) -> ConsoleVariable? {
+        definitions[name]
+    }
 
     public func isRegistered(_ name: String) -> Bool {
         definitions[name] != nil

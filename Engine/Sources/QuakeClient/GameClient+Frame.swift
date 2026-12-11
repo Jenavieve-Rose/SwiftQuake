@@ -8,6 +8,12 @@ extension GameClient {
     /// The most entities drawn in one frame (`MAX_VISEDICTS`).
     static let maximumVisibleEntities = EngineProfile.classic.limits.visibleEntities.capacity
 
+    /// `MAX_VISEDICTS`: WinQuake drops entities past 256; vkQuake's list grows.
+    var visibleEntityCapacity: Int {
+        let limit = (levelProfile ?? .classic).limits.visibleEntities
+        return limit.overflow == .grows ? .max : limit.capacity
+    }
+
     /// Finishes the host frame: places entities, effects and the camera and returns the snapshot.
     /// Returns `nil` before the server has described a level.
     ///
@@ -26,7 +32,7 @@ extension GameClient {
             state.entities.indices.contains(state.viewEntity)
             ? state.entities[state.viewEntity].pose : EntityPose(id: state.viewEntity)
         visible += effects.beamSegments(
-            time: state.time, viewer: player, room: Self.maximumVisibleEntities - visible.count,
+            time: state.time, viewer: player, room: visibleEntityCapacity - visible.count,
             modelIndex: { world.modelIndex(of: $0.modelPath) ?? 0 }, random: &random)
         if let pitchDrift, showsPlayerView { driftPitch(settings: pitchDrift, frameTime: delta) }
         view.update(viewInput(delta: delta), player: &player)
@@ -89,7 +95,7 @@ extension GameClient {
                 random: &random)
             entity.forcesLink = false
             state.entities[number] = entity
-            if number != state.viewEntity && visible.count < Self.maximumVisibleEntities {
+            if number != state.viewEntity && visible.count < visibleEntityCapacity {
                 visible.append(entity.pose)
             }
         }

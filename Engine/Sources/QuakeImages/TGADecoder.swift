@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// A port of stb_image 2.30's TGA loader (`stbi__tga_test`, `stbi__tga_load`), which vkQuake 1.37 decodes TGA files
+// with, including its quirks: the colour-map start is skipped as bytes before the palette, an index past the
+// palette reads entry 0, and bytes past the end of the file read as zero.
+import Foundation
+
+enum TGADecoder {
+    /// `stbi__tga_test`: whether the header describes a TGA stb_image accepts.
+    static func accepts(_ bytes: [UInt8]) -> Bool {
+        var reader = LenientReader(bytes)
+        reader.skip(1)
+        let colorType = reader.byte()
+        guard colorType <= 1 else { return false }
+        let imageType = reader.byte()
+        if colorType == 1 {
+            guard imageType == 1 || imageType == 9 else { return false }
+            reader.skip(4)
+            guard [8, 15, 16, 24, 32].contains(reader.byte()) else { return false }
+            reader.skip(4)
+        } else {
+            guard [2, 3, 10, 11].contains(imageType) else { return false }
+            reader.skip(9)
+        }
+        guard reader.littleEndian16() >= 1, reader.littleEndian16() >= 1 else { return false }
+        let bitsPerPixel = reader.byte()
+        if colorType == 1, bitsPerPixel != 8, bitsPerPixel != 16 { return false }
+        return [8, 15, 16, 24, 32].contains(bitsPerPixel)
+    }
+
+    /// `stbi__tga_get_comp`: the components a pixel decodes to, and whether it is packed 5-5-5.
+    private static func components(bitsPerPixel: Int, isGrey: Bool) -> (count: Int, isRGB16: Bool)? {
+        switch bitsPerPixel {
+        case 8: (1, false)
+        case 16 where isGrey: (2, false)
+        case 15, 16: (3, true)
+        case 24, 32: (bitsPerPixel / 8, false)
+        default: nil
+        }
+    }
+
+    /// `stbi__tga_load` followed by stb's conversion to four components.
+    static func decode(_ bytes: [UInt8]) -> DecodedImage? {
+        var reader = LenientReader(bytes)
+        let idLength = reader.byte()
+        let isIndexed = reader.byte() != 0
+        var imageType = reader.byte()
+        let paletteStart = reader.littleEndian16()
+        let paletteLength = reader.littleEndian16()
+        let paletteBits = reader.byte()
+        reader.skip(4)  // x and y origin, unused by stb
+        let width = reader.littleEndian16()
+        let height = reader.littleEndian16()
+        let bitsPerPixel = reader.byte()
+        let isBottomUp = (reader.byte() >> 5) & 1 == 0
+        let isRLE = imageType >= 8
+        if isRLE { imageType -= 8 }
+        guard
+            let (components, isRGB16) = isIndexed
+                ? Self.components(bitsPerPixel: paletteBits, isGrey: false)
+                : Self.components(bitsPerPixel: bitsPerPixel, isGrey: imageType == 3),
+            width > 0, height > 0,
+            // `stbi__mad3sizes_valid`, for the decoded buffer and the four-component copy stb converts it to: each
+            // size must fit in an `int`.
+            width * height * 4 <= Int(Int32.max),
+            // A packet gives at most 128 pixels for two or more bytes, so a whole file holds at most 128 pixels a
+            // byte. stb would read a larger claim from zeros past the end; it is refused before allocating.
+            width * height <= 128 * bytes.count
+        else { return nil }
+        reader.skip(idLength)
+
+        var data = [UInt8](repeating: 0, count: width * height * components)
+        if !isIndexed && !isRLE && !isRGB16 {
+            for row in 0..<height {
+                let target = (isBottomUp ? height - row - 1 : row) * width * components
+                for index in 0..<width * components { data[target + index] = UInt8(reader.byte()) }
+            }
+        } else {
+            var palette: [UInt8] = []
+            if isIndexed {
+                guard paletteLength > 0 else { return nil }
+                reader.skip(paletteStart)
+                for _ in 0..<paletteLength {
+                    if isRGB16 {
+                        palette += rgb16(&reader)
+                    } else {
+                        guard reader.position + components <= bytes.count else { return nil }
+                        for _ in 0..<components { palette.append(UInt8(reader.byte())) }
+                    }
+                }
+            }
+            var pixel = [UInt8](repeating: 0, count: 4)
+            var runLength = 0
+            var isRepeating = false
+            for index in 0..<width * height {
+                var readsPixel = true
+                if isRLE {
+                    if runLength == 0 {
+                        let command = reader.byte()
+                        runLength = 1 + (command & 127)
+                        isRepeating = command >> 7 != 0
+                    } else if isRepeating {
+                        readsPixel = false
+                    }
+                }
+                if readsPixel {
+                    if isIndexed {
+                        var entry = bitsPerPixel == 8 ? reader.byte() : reader.littleEndian16()
+                        if entry >= paletteLength { entry = 0 }
+                        for component in 0..<components { pixel[component] = palette[entry * components + component] }
+                    } else if isRGB16 {
+                        let rgb = rgb16(&reader)
+                        pixel[0] = rgb[0]
+                        pixel[1] = rgb[1]
+                        pixel[2] = rgb[2]
+                    } else {
+                        for component in 0..<components { pixel[component] = UInt8(reader.byte()) }
+                    }
+                }
+                for component in 0..<components { data[index * components + component] = pixel[component] }
+                runLength -= 1
+            }
+            if isBottomUp {
+                let rowBytes = width * components
+                for row in 0..<height / 2 {
+                    let top = row * rowBytes
+                    let bottom = (height - 1 - row) * rowBytes
+                    for offset in 0..<rowBytes { data.swapAt(top + offset, bottom + offset) }
+                }
+            }
+        }
+        if components >= 3 && !isRGB16 {
+            for index in stride(from: 0, to: data.count, by: components) { data.swapAt(index, index + 2) }
+        }
+        return DecodedImage(
+            width: width, height: height, format: .rgba, pixels: expandToRGBA(data, components: components))
+    }
+
+    /// `stbi__tga_read_rgb16`: five bits per channel, scaled to 0...255 by integer division.
+    private static func rgb16(_ reader: inout LenientReader) -> [UInt8] {
+        let value = reader.littleEndian16()
+        return [10, 5, 0].map { shift in UInt8(((value >> shift) & 31) * 255 / 31) }
+    }
+
+    /// `stbi__convert_format` to four components: grey is copied to red, green and blue; missing alpha is 255.
+    static func expandToRGBA(_ data: [UInt8], components: Int) -> [UInt8] {
+        guard components != 4 else { return data }
+        var rgba: [UInt8] = []
+        rgba.reserveCapacity(data.count / components * 4)
+        for index in stride(from: 0, to: data.count, by: components) {
+            switch components {
+            case 1: rgba += [data[index], data[index], data[index], 255]
+            case 2: rgba += [data[index], data[index], data[index], data[index + 1]]
+            default: rgba += [data[index], data[index + 1], data[index + 2], 255]
+            }
+        }
+        return rgba
+    }
+}

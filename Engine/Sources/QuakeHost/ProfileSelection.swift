@@ -7,7 +7,8 @@ import QuakeVM
 
 /// The profile and protocol a level loads with, and why (2.0 design, section 6).
 ///
-/// Classic is the default. A level is extended when its map is BSP2 or 2PSB, when its QuakeC calls a builtin WinQuake
+/// Classic is the default. A level is extended when its map is BSP2 or 2PSB, when its BSP29 map only decodes under
+/// the extended limits (vkQuake's index, extent, light style and texture rules), when its QuakeC calls a builtin WinQuake
 /// does not have, when `sv_protocol` asks for more than 15, or when spawning it under the classic limits overflows
 /// one. The reasons are logged, so a retail install can never drift onto the new code path unnoticed.
 ///
@@ -19,6 +20,8 @@ public struct ProfileSelection: Sendable, Equatable, CustomStringConvertible {
     public enum Reason: Sendable, Equatable, CustomStringConvertible {
         /// The map is not BSP version 29: `BSP2`, `2PSB` or another version number.
         case mapFormat(String)
+        /// The map is BSP29 but WinQuake's loader refuses it and the extended loader accepts it; the classic error.
+        case mapContent(String)
         /// Spawning the level under the classic limits overflows one (`ED_Alloc` or a precache list).
         case classicOverflow(String)
         /// `progs.dat` does not load under WinQuake's rules (version 6, its types, its bounds).
@@ -31,6 +34,7 @@ public struct ProfileSelection: Sendable, Equatable, CustomStringConvertible {
         public var description: String {
             switch self {
             case .mapFormat(let format): "map format \(format)"
+            case .mapContent(let error): "classic map load fails: \(error)"
             case .classicOverflow(let message): "classic spawn fails: \(message)"
             case .programFormat(let message): message
             case .extensionBuiltin(let name, let number): "QuakeC calls builtin #\(number) \(name)"
@@ -92,7 +96,15 @@ public struct ProfileSelection: Sendable, Equatable, CustomStringConvertible {
             let text = String(decoding: header, as: UTF8.self)
             reasons.append(.mapFormat(["BSP2", "2PSB"].contains(text) ? text : "version \(version)"))
         } else {
-            classicMap = try? BSPMap(data: mapData, file: "maps/\(name).bsp", source: "")
+            let file = "maps/\(name).bsp"
+            do {
+                classicMap = try BSPMap(data: mapData, file: file, source: "")
+            } catch {
+                // A map neither profile reads is broken, not extended: loading it reports the error.
+                if (try? BSPMap(data: mapData, file: file, source: "", profile: .extended)) != nil {
+                    reasons.append(.mapContent(String(describing: error)))
+                }
+            }
         }
         reasons += extensionCalls(in: program)
         if requestedProtocol > QuakeProtocol.version { reasons.append(.protocolSetting(requestedProtocol)) }

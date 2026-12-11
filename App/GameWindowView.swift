@@ -33,16 +33,33 @@ private struct GameViewRepresentable: NSViewRepresentable {
 
     func makeNSView(context: Context) -> GameView {
         let view = GameView(frame: NSRect(x: 0, y: 0, width: 960, height: 600))
+        start(choice, in: view, coordinator: context.coordinator, isFirst: true)
+        return view
+    }
+
+    /// Starts a game in the view. `game` at the console starts the next one in the same window.
+    private func start(_ choice: LaunchChoice, in view: GameView, coordinator: GameWindowCoordinator, isFirst: Bool) {
         do {
             let controller = try GameController(choice: choice)
             controller.onQuit = { NSApp.terminate(nil) }
+            controller.onSwitchGame = { [weak view] game in
+                guard let view else { return }
+                var next = choice
+                next.game = game
+                view.window?.title = GameDataLibrary.title(of: game)
+                start(next, in: view, coordinator: coordinator, isFirst: false)
+            }
             view.controller = controller
-            context.coordinator.attach(view: view, controller: controller, choice: choice)
+            if isFirst {
+                coordinator.attach(view: view, controller: controller, choice: choice)
+            } else {
+                coordinator.replace(controller: controller)
+            }
         } catch {
+            view.controller = nil
             let message = String(describing: error)
             Task { @MainActor in failure = message }
         }
-        return view
     }
 
     func updateNSView(_ view: GameView, context: Context) {}
@@ -75,6 +92,11 @@ final class GameWindowCoordinator {
         observe(workspace, NSWorkspace.willSleepNotification) { coordinator, _ in coordinator.controller?.loseFocus() }
         observe(workspace, NSWorkspace.didWakeNotification) { coordinator, _ in coordinator.controller?.didWake() }
         Task { @MainActor in self.placeWindow(fullScreen: choice.startsFullScreen) }
+    }
+
+    /// The game in the window changed (`game` at the console).
+    func replace(controller: GameController) {
+        self.controller = controller
     }
 
     func detach() {

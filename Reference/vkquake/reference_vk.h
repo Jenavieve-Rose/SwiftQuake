@@ -9,4 +9,8 @@ void   Ref_SpawnComplete (void);
 void   Ref_QCCall (int slot);
 void   Ref_QCWrite (int op, int address, const int *value);
 void   Ref_EncounterTouch (int function);
+void   Ref_FoundIn (const char *source);
+struct qmodel_s;
+void   Ref_BrushLoaded (struct qmodel_s *mod);
+int	   Ref_WantsSurfaceExtents (void);
 #endif

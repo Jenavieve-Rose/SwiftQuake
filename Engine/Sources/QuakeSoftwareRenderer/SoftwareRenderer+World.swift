@@ -108,7 +108,7 @@ extension SoftwareRenderer {
         guard let fragments = world?.staticFragments[leaf], !fragments.isEmpty else { return }
         for staticIndex in fragments {
             guard world?.staticVisibleFrame[staticIndex] != frameCount,
-                entities.count - 1 < ScanLimits.visibleEntityCapacity
+                entities.count - 1 < capacity.visibleEntities
             else { continue }
             entities.append(staticPoses[staticIndex])
             world?.staticVisibleFrame[staticIndex] = frameCount

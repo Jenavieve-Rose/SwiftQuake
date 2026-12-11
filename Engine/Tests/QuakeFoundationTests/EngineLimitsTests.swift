@@ -24,6 +24,8 @@ struct EngineLimitsTests {
             (limits.dynamicLights, 32, .replaceFirst),  // client.h MAX_DLIGHTS; cl_main.c CL_AllocDlight
             (limits.beams, 24, .refuseWithMessage),  // client.h MAX_BEAMS; cl_tent.c CL_ParseBeam
             (limits.soundChannels, 128, .refuseWithMessage),  // sound.h MAX_CHANNELS; snd_dma.c
+            (limits.temporaryEntities, 64, .truncate),  // client.h MAX_TEMP_ENTITIES; cl_tent.c CL_NewTempEntity
+            (limits.entityLeaves, 16, .truncate),  // progs.h MAX_ENT_LEAFS; world.c SV_FindTouchedLeafs
             (limits.edges, 2400, .truncate),  // r_shared.h NUMSTACKEDGES
             (limits.surfaces, 800, .truncate),  // r_shared.h NUMSTACKSURFACES
             (limits.spans, 3000, .truncate),  // r_shared.h MAXSPANS
@@ -41,7 +43,7 @@ struct EngineLimitsTests {
         let pairs: [KeyPath<EngineLimits, EngineLimits.Limit>] = [
             \.entities, \.models, \.sounds, \.callDepth, \.localStack, \.datagram, \.reliableMessage, \.signon,
             \.clientEntities, \.staticEntities, \.visibleEntities, \.particles, \.dynamicLights, \.beams,
-            \.soundChannels, \.edges, \.surfaces, \.spans,
+            \.soundChannels, \.temporaryEntities, \.entityLeaves, \.edges, \.surfaces, \.spans,
         ]
         for path in pairs {
             #expect(extended[keyPath: path].capacity >= classic[keyPath: path].capacity, "\(path)")
@@ -52,6 +54,9 @@ struct EngineLimitsTests {
         #expect(extended.entities.capacity == 32000)
         #expect(extended.models.capacity == 8192)
         #expect(extended.datagram.capacity == 64000)
+        // vkQuake client.h and progs.h.
+        #expect(extended.dynamicLights.capacity == 64 && extended.beams.capacity == 32)
+        #expect(extended.temporaryEntities.capacity == 256 && extended.entityLeaves.capacity == 32)
     }
 
     @Test("Shared protocol constants read the classic profile")

@@ -115,6 +115,7 @@ schemes:
         - package: SwiftQuakeEngine/QuakeCommandsTests
         - package: SwiftQuakeEngine/QuakeHostTests
         - package: SwiftQuakeEngine/QuakeAssetsTests
+        - package: SwiftQuakeEngine/QuakeImagesTests
         - package: SwiftQuakeEngine/QuakeVMTests
         - package: SwiftQuakeEngine/QuakeClientTests
         - package: SwiftQuakeEngine/QuakeSoftwareRendererTests

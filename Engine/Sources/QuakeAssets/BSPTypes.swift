@@ -183,13 +183,15 @@ extension BSPMap {
         public let height: Int
         /// Four palette-indexed images, each half the size of the one before.
         public let mipLevels: [4 of [UInt8]]
+        /// A Half-Life WAD3 texture's own colours, three bytes each; `nil` for Quake's palette.
+        public var palette: [UInt8]?
 
         public var isSky: Bool { name.hasPrefix("sky") }
         public var isLiquid: Bool { name.hasPrefix("*") }
 
         public static func == (lhs: Texture, rhs: Texture) -> Bool {
             lhs.name == rhs.name && lhs.width == rhs.width && lhs.height == rhs.height
-                && lhs.mipLevels.elementsEqual(rhs.mipLevels)
+                && lhs.mipLevels.elementsEqual(rhs.mipLevels) && lhs.palette == rhs.palette
         }
     }
 

@@ -18,10 +18,13 @@ public struct GameAssets: Sendable {
         colormap = try Colormap(data: files.file("gfx/colormap.lmp").contents)
     }
 
-    /// Loads `maps/<name>.bsp`.
-    public func map(named name: String) throws -> BSPMap {
+    /// Loads `maps/<name>.bsp` under `profile`'s format rules and limits. The extended profile also reads the
+    /// level's `.lit`, `.ent` and `.vis` sidecars (`GameFileSystem+Sidecars.swift`).
+    public func map(named name: String, profile: EngineProfile = .classic) throws -> BSPMap {
         let file = try files.file("maps/\(name).bsp")
-        return try BSPMap(data: file.contents, file: file.path, source: file.source)
+        return try BSPMap(
+            data: file.contents, file: file.path, source: file.source, profile: profile,
+            sidecars: profile == .extended ? files.sidecars(forMap: file, isLevel: true) : BSPSidecars())
     }
 
     public func aliasModel(at path: String) throws -> AliasModel {

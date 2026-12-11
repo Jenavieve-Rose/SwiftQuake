@@ -11,6 +11,7 @@ import QuakeFoundation
 /// Collision queries and messages to clients belong to the server, which wraps these builtins as a
 /// `LevelBuiltinHost`; without one they are reported as `builtinUnavailable`.
 public struct LevelBuiltins: LevelBuiltinHost, Sendable {
+    /// The classic precache sizes; `limits` holds the running profile's.
     public static let maximumModels = EngineProfile.classic.limits.models.capacity
     public static let maximumSounds = EngineProfile.classic.limits.sounds.capacity
     public static let maximumLightStyles = 64
@@ -28,6 +29,9 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
 
     /// `sv.signon`: static entities and ambient sounds for clients joining the level.
     public var signon = NetworkMessageWriter()
+    /// Where each of vkQuake's sign-on buffers starts in `signon` (`sv.signon_buffers`); only the extended profile
+    /// starts a second one.
+    public internal(set) var signonBufferStarts = [0]
     public var consoleVariables: [String: String]
     /// Builtin calls and pointer stores in the reference trace format, when recording.
     public private(set) var trace: [String]?
@@ -37,6 +41,14 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         set { self = newValue }
     }
 
+    /// The profile the level runs under, which sets its caps and where statics go.
+    public let profile: EngineProfile
+    public var limits: EngineLimits { profile.limits }
+    /// Under the extended profile, the static entities and ambient sounds QuakeC made, in order (ledger L04).
+    public internal(set) var staticEntities: [StaticEntityState] = []
+    public internal(set) var ambientSounds: [AmbientSound] = []
+    /// sv.effectsmask, for the entity states of statics.
+    let effectsMask: Int32
     /// `sv.models`: each precached model's bounds, `nil` for index 0.
     var modelBounds: [BSPBounds?]
     let resources: (any LevelResourceProvider)?
@@ -44,8 +56,11 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
 
     init(
         mapPath: String, submodelBounds: [BSPBounds], program: QuakeProgram,
-        resources: (any LevelResourceProvider)?, consoleVariables: [String: String], recordsTrace: Bool
+        resources: (any LevelResourceProvider)?, consoleVariables: [String: String], recordsTrace: Bool,
+        profile: EngineProfile = .classic
     ) {
+        self.profile = profile
+        effectsMask = Self.effectsMask(program)
         modelPrecache = ["", mapPath] + submodelBounds.indices.dropFirst().map { "*\($0)" }
         modelBounds = [nil] + submodelBounds
         self.resources = resources

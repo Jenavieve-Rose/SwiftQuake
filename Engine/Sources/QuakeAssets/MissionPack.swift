@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake common.c (`standard_quake`, `rogue`, `hipnotic`, COM_InitArgv).
+// Follows id Software's WinQuake common.c (`standard_quake`, `rogue`, `hipnotic`, COM_InitArgv) and vkQuake
+// 1.37's common.c (COM_AddGameDirectory), which also treats `quoth` as hipnotic (decision D-29).
 import Foundation
 
 /// The two mission packs WinQuake 1.09 knows by name. Each changes a few things in the engine: the status bar
@@ -8,17 +9,27 @@ import Foundation
 ///
 /// WinQuake turns them on with `-hipnotic` and `-rogue`, which also load the pack's folder. SwiftQuake turns
 /// them on whenever that folder is the game (`-game hipnotic`, `-game rogue`), as later ports do, so the
-/// launcher's choice of game is enough.
+/// launcher's choice of game is enough. A `quoth` folder is played with hipnotic's rules, as in vkQuake.
 public enum MissionPack: String, Sendable, CaseIterable {
     /// *Scourge of Armagon* (Hipnotic Interactive).
     case hipnotic
     /// *Dissolution of Eternity* (Rogue Entertainment).
     case rogue
+
+    /// The pack whose rules a game folder of this name turns on.
+    public init?(folder: String) {
+        switch folder.lowercased() {
+        case "hipnotic", "quoth": self = .hipnotic
+        case "rogue": self = .rogue
+        default: return nil
+        }
+    }
 }
 
 extension GameFileSystem {
-    /// The mission pack this game folder is, or `nil` for `id1` and any other mod (`standard_quake`).
+    /// The mission pack whose rules apply, or `nil` for `id1` and any other mod (`standard_quake`). Of several
+    /// stacked folders, the one searched first that names a pack decides.
     public var missionPack: MissionPack? {
-        MissionPack(rawValue: directory.lastPathComponent.lowercased())
+        gameNames.reversed().lazy.compactMap(MissionPack.init(folder:)).first
     }
 }

@@ -25,6 +25,10 @@ struct ClientSlot: Sendable {
     var isSpawned = false
     /// A sign-on message is waiting to go out, so it is sent even before the player spawns.
     var sendsSignon = false
+    /// vkQuake's prespawn in progress, under the extended profile.
+    var prespawn: PrespawnProgress?
+    /// What the client can take, set with the server info.
+    var limits = ClientLimits.classic
     var name = ""
     var colors = 0
     var oldFrags: Int32 = 0

@@ -3,10 +3,10 @@
 import QuakeFoundation
 
 extension CommandInterpreter {
-    /// Commands WinQuake's `Cmd_Init` and `Key_Init` register. `cmd`, which forwards text to the
-    /// server, arrives with the client.
+    /// Commands WinQuake's `Cmd_Init` and `Key_Init` register, and vkQuake's `cvarlist`. `cmd`, which forwards
+    /// text to the server, arrives with the client.
     static let builtInNames: Set<String> = [
-        "stuffcmds", "exec", "echo", "alias", "wait", "bind", "unbind", "unbindall",
+        "stuffcmds", "exec", "echo", "alias", "wait", "bind", "unbind", "unbindall", "cvarlist",
     ]
 
     /// Runs a built-in command, or returns `nil` when the name is not one.
@@ -42,6 +42,8 @@ extension CommandInterpreter {
             unbind(key)
         case "unbindall":
             unbindAll()
+        case "cvarlist":
+            output += variables.listing(beginningWith: arguments.first)
         default:
             return nil
         }

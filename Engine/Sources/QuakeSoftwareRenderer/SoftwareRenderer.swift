@@ -66,6 +66,14 @@ public final class SoftwareRenderer {
     var viewEntityNumber = 0
 
     // Edge scanning (r_edge.c, r_draw.c).
+    var capacity = ScanCapacity()
+    /// Pixels of the last frame's view no surface covered: where the background showed through, or a span was
+    /// dropped. A sealed level seen from inside leaves none unless a pool ran out.
+    public internal(set) var undrawnPixelCount = 0
+    /// Faces, brush-clip pieces and spans the last frame dropped because a pool was full.
+    public internal(set) var poolRefusalCount = 0
+    /// The edge, surface and brush-edge pools as they stand: WinQuake's sizes until a frame needed more.
+    public var poolSizes: [3 of Int] { [capacity.edges, capacity.surfaces, capacity.brushEdges] }
     var edges: [ScanEdge]
     var edgeCount = EdgeNode.firstEmitted
     var surfaces: [ScanSurface]

@@ -27,12 +27,16 @@ extension LevelBuiltins {
         let name = NetworkMessage.text(from: bytes)
         if builtin == .precacheModel || builtin == .precacheModel2 {
             guard !modelPrecache.contains(name) else { return }
-            guard modelPrecache.count < Self.maximumModels else { throw .programError("PF_precache_model: overflow") }
+            guard modelPrecache.count < limits.models.capacity else {
+                throw .programError("PF_precache_model: overflow")
+            }
             modelBounds.append(try loadBounds(of: name))
             modelPrecache.append(name)
         } else {
             guard !soundPrecache.contains(name) else { return }
-            guard soundPrecache.count < Self.maximumSounds else { throw .programError("PF_precache_sound: overflow") }
+            guard soundPrecache.count < limits.sounds.capacity else {
+                throw .programError("PF_precache_sound: overflow")
+            }
             soundPrecache.append(name)
         }
     }
@@ -46,9 +50,15 @@ extension LevelBuiltins {
         }
     }
 
-    /// PF_makestatic: describe the entity in the sign-on message, then free it.
+    /// PF_makestatic: describe the entity in the sign-on message, then free it. Under the extended profile the
+    /// entity's state is queued instead, unless it is invisible (vkQuake's PF_sv_makestatic, ledger L04).
     mutating func makeStatic(in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = try machine.entities.validated(machine.globals.argument(0))
+        if profile.follows(.signonStatics) {
+            let state = try entityState(of: entity, in: machine)
+            if state.alpha != StaticEntityState.invisible { staticEntities.append(state) }
+            return machine.freeEntity(entity)
+        }
         let entities = machine.entities
         func number(_ field: EntityField<Float>?, _ name: String) throws(VirtualMachineError.Fault) -> Float {
             entities[entity, try require(field, name)]
@@ -77,6 +87,10 @@ extension LevelBuiltins {
         let volume = machine.globals.argument(2, as: Float.self)
         let attenuation = machine.globals.argument(3, as: Float.self)
         guard let soundIndex = soundPrecache.firstIndex(of: sample) else { return }
+        if profile.follows(.signonStatics) {
+            return ambientSounds.append(
+                AmbientSound(origin: position, soundIndex: soundIndex, volume: volume, attenuation: attenuation))
+        }
         signon.write(SignonMessage.spawnStaticSound.rawValue)
         for axis in 0..<3 {
             try write { (writer: inout NetworkMessageWriter) throws(NetworkMessageError) in

@@ -25,8 +25,42 @@ extension ServerRuntime {
     }
 
     /// `SV_SendServerinfo`: the version banner, protocol, precache lists, CD track and view
-    /// entity, then sign-on stage 1.
+    /// entity, then sign-on stage 1. Under the extended profile the lists stop at the client's limits, and when
+    /// the message would not fit vkQuake sends fewer precaches.
     mutating func sendServerInfo(to index: Int, machine: VirtualMachine) throws(VirtualMachineError.Fault) {
+        guard levelBuiltins.profile.follows(.signonStatics) else {
+            clients[index].limits = .classic
+            return try sendServerInfo(to: index, limits: .classic, machine: machine)
+        }
+        var limits = ClientLimits.protocolFifteen(isLocal: clients[index].connection == .loopback)
+        let canShrink = clients[index].message.isEmpty
+        while true {
+            let message = try serverInfo(for: index, limits: limits, machine: machine)
+            if clients[index].message.count + message.count > limits.reliableMessage, canShrink,
+                limits.shrinkPrecaches()
+            {
+                continue
+            }
+            clients[index].limits = limits
+            return deliverServerInfo(message, to: index)
+        }
+    }
+
+    private mutating func sendServerInfo(
+        to index: Int, limits: ClientLimits, machine: VirtualMachine
+    ) throws(VirtualMachineError.Fault) {
+        deliverServerInfo(try serverInfo(for: index, limits: limits, machine: machine), to: index)
+    }
+
+    private mutating func deliverServerInfo(_ message: [UInt8], to index: Int) {
+        clients[index].message.writeBytes(message)
+        clients[index].sendsSignon = true
+        clients[index].isSpawned = false
+    }
+
+    private func serverInfo(
+        for index: Int, limits: ClientLimits, machine: VirtualMachine
+    ) throws(VirtualMachineError.Fault) -> [UInt8] {
         var message = NetworkMessageWriter()
         message.write(ServerCommand.print.rawValue)
         message.writeString(bytes: [2] + Array("\nVERSION 1.09 SERVER (\(programCRC) CRC)".utf8))
@@ -36,9 +70,13 @@ extension ServerRuntime {
         let isDeathmatch = settings[.coop] == 0 && settings[.deathmatch] != 0
         message.write(isDeathmatch ? QuakeProtocol.deathmatchGame : QuakeProtocol.cooperativeGame)
         message.writeString(bytes: try machine.strings.bytes(of: machine.entities[.world, fields.message]))
-        for model in levelBuiltins.modelPrecache.dropFirst() { message.writeString(bytes: Array(model.utf8)) }
+        for model in levelBuiltins.modelPrecache.prefix(limits.models).dropFirst() {
+            message.writeString(bytes: Array(model.utf8))
+        }
         message.write(UInt8(0))
-        for sound in levelBuiltins.soundPrecache.dropFirst() { message.writeString(bytes: Array(sound.utf8)) }
+        for sound in levelBuiltins.soundPrecache.prefix(limits.sounds).dropFirst() {
+            message.writeString(bytes: Array(sound.utf8))
+        }
         message.write(UInt8(0))
         let track = UInt8(truncatingIfNeeded: machine.entities[.world, fields.sounds].truncatedToInt32)
         message.write(ServerCommand.cdTrack.rawValue)
@@ -48,9 +86,7 @@ extension ServerRuntime {
         message.write(Int16(index + 1))
         message.write(ServerCommand.signOnNumber.rawValue)
         message.write(UInt8(1))
-        clients[index].message.writeBytes(message.bytes)
-        clients[index].sendsSignon = true
-        clients[index].isSpawned = false
+        return message.bytes
     }
 
     /// `SV_SaveSpawnparms`: before a level change, QuakeC packs each player's items and health

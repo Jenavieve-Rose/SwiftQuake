@@ -3,6 +3,7 @@
 // (R_DrawParticles), r_light.c (R_AnimateLight), view.c (V_UpdatePalette, R_DrawViewModel's checks)
 // and host.c (CL_DecayLights after the screen update).
 import QuakeAssets
+import QuakeFoundation
 
 extension GameClient {
     mutating func finishFrame(world: ClientWorld, visible: [EntityPose], fraction: Float, delta: Double) throws
@@ -11,6 +12,10 @@ extension GameClient {
         let camera = view.camera
         let viewLeaf = world.map.leafIndex(containing: camera.origin)
         let frameTime = Float(state.time - state.oldTime)
+        // vkQuake renders the view, and so updates its scripted particles, only once signed on (V_RenderView).
+        if isSignedOn, levelProfile?.follows(.scriptedParticles) == true {
+            scriptedParticleClock.advance(time: state.time, random: &random)
+        }
         let particles = effects.advanceParticles(time: state.time, frameTime: frameTime)
         let lights = effects.shiningLights(time: state.time)
         let palette = view.palette.update(

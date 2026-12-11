@@ -80,6 +80,12 @@ public struct GameSession: Sendable {
         set { game.recordsPlayerTouches = newValue }
     }
 
+    /// A profile every level loads with, in place of the selection by content; `nil` selects per level.
+    public var forcedProfile: EngineProfile? {
+        get { game.forcedProfile }
+        set { game.forcedProfile = newValue }
+    }
+
     /// Whether every message the local server delivers to this client is kept, for the wire golden.
     public var recordsServerDatagrams: Bool {
         get { game.serverDatagrams != nil }
@@ -168,6 +174,8 @@ public struct GameSession: Sendable {
     public var keyDestination: KeyDestination { host.keyDestination }
     /// The player chose to quit.
     public var isQuitRequested: Bool { host.isQuitRequested }
+    /// The folders `game` asked to switch to, oldest first (empty for `id1`), until the app does so.
+    public var requestedGames: [String]? { game.requestedGames }
 
     /// Menu sounds to play, once each.
     public mutating func takeMenuSounds() -> [String] {

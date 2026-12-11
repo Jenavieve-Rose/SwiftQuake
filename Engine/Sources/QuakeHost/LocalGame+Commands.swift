@@ -17,47 +17,13 @@ extension LocalGame {
     static let gameCommands = [
         "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
-        "port", "status",
+        "port", "status", "game",
     ]
 
     /// Registers the game's commands and the variables the client and server read.
     static func register(on interpreter: inout CommandInterpreter) {
         for name in gameCommands + forwardedCommands { interpreter.registerCommand(name) }
-        for variable in ServerVariable.allCases {
-            interpreter.registerVariable(ConsoleVariable(variable.rawValue, defaultValue: variable.defaultValue))
-        }
-        let clientVariables: [(String, String, Bool)] = [
-            ("_cl_name", "player", true), ("_cl_color", "0", true), ("cl_upspeed", "200", false),
-            ("cl_forwardspeed", "200", true), ("cl_backspeed", "200", true), ("cl_sidespeed", "350", false),
-            ("cl_movespeedkey", "2.0", false), ("cl_yawspeed", "140", false), ("cl_pitchspeed", "150", false),
-            ("cl_anglespeedkey", "1.5", false), ("v_centermove", "0.15", false), ("v_centerspeed", "500", false),
-            ("fraglimit", "0", false), ("timelimit", "0", false), ("noexit", "0", false),
-            ("samelevel", "0", false), ("temp1", "0", false), ("registered", "1", false),
-            ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
-            ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
-            ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
-            ("crosshair", "1", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
-            // An unbound mouse wheel picks weapons: down the next (impulse 10), up the previous (impulse 12).
-            ("cl_wheelweapons", "1", true),
-            ("hostname", "UNNAMED", false),
-            // vid_win.c: the mode in use (-1 until one is chosen) and the one to start in.
-            ("vid_mode", "-1", false), ("_vid_default_mode_win", "\(VideoMode.defaultMode)", true),
-            ("vid_integerscale", "0", true), ("vid_fullscreen", "0", false),
-            // The Metal renderer's display: fill the window, render rows (0 native, -1 the 2D layer's own),
-            // HUD style (0 classic, 1 translucent, 2 modern), HUD scale (0 auto) and the bar's opacity.
-            ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
-            ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
-            // The software renderer's 2D scale: 1 is WinQuake's pixel for pixel, 0 the largest whole number.
-            ("sw_hudscale", "1", true),
-            // Spatial sound: 1 places each sound in the world around the listener (headphones or speakers),
-            // 0 is WinQuake's stereo panning.
-            ("snd_spatial", "0", true),
-            // The window's drawable in pixels, kept current by the app for the video menu.
-            ("vid_width", "0", false), ("vid_height", "0", false),
-        ]
-        for (name, value, isArchived) in clientVariables {
-            interpreter.registerVariable(ConsoleVariable(name, defaultValue: value, isArchived: isArchived))
-        }
+        for variable in HostVariables.registrationOrder { interpreter.registerVariable(variable) }
     }
 
     mutating func run(_ command: ConsoleCommand, context: inout CommandContext) -> String {
@@ -68,6 +34,7 @@ extension LocalGame {
         case "changelevel": return changeLevel(command, variables: &context.variables)
         case "save": return save(command)
         case "disconnect": disconnect()  // `CL_Disconnect_f`.
+        case "game": return switchGame(command, variables: context.variables)
         case "maxplayers": return setMaximumPlayers(command, variables: &context.variables)
         case "listen": return setListening(command)
         case "port": return setPort(command)
@@ -159,13 +126,15 @@ extension LocalGame {
         server = nil
         client.reset()  // `Host_ClearMemory`.
         do {
-            let map = try assets.map(named: level)
+            let profile = try profile(for: level)
+            let map = try assets.map(named: level, profile: profile)
             var next = try GameServer(
-                level: level, map: map, program: program, resources: assets,
+                level: level, map: map, program: program.adapted(to: profile), resources: assets,
                 consoleVariables: variables.assignments, random: client.random,
                 maximumClients: multiplayer.maximumClients, previous: previous,
-                missionPack: assets.files.missionPack)
+                missionPack: assets.files.missionPack, profile: profile)
             next.recordsPlayerTouches = recordsPlayerTouches
+            client.levelProfile = profile
             client.random = next.random
             Self.copy(next.consoleVariables, into: &variables)
             consoleOutput += next.takeConsoleOutput()
@@ -177,6 +146,21 @@ extension LocalGame {
         }
         frameTimeOverride = 0.1
         return ""
+    }
+
+    /// The profile `level` loads with: the forced one, or the one its content needs. Choosing extended is logged
+    /// with its reasons; classic, the choice for every retail level, prints nothing, as WinQuake does.
+    private mutating func profile(for level: String) throws -> EngineProfile {
+        if let forcedProfile { return forcedProfile }
+        let selection = ProfileSelection.select(
+            level: level, mapData: try assets.files.file("maps/\(level).bsp").contents, program: program,
+            resources: assets)
+        if selection.profile == .extended {
+            consoleOutput +=
+                "Extended profile for \(level): "
+                + selection.reasons.map(\.description).joined(separator: "; ") + "\n"
+        }
+        return selection.profile
     }
 
     /// `Host_Name_f` from the console: the name is kept and, when connected, sent to the server.

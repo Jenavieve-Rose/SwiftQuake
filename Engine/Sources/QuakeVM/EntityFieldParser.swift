@@ -48,7 +48,7 @@ struct EntityFieldParser {
             return .vector(Self.parseVector(text, buffer: &machine.vectorParseBuffer))
         case .entity:
             let number = QuakeNumber.leadingInteger(of: text)
-            guard (0..<EntityStore.capacity).contains(number) else { throw .invalidEntity(number) }
+            guard (0..<machine.entities.capacity).contains(number) else { throw .invalidEntity(number) }
             return .entity(EntityID(number))
         case .field:
             guard let field = program.fieldDefinition(named: text) else {

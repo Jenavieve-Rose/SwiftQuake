@@ -53,7 +53,7 @@ extension GameClient {
     private mutating func startSound(_ sound: SoundStart) throws {
         try requireSound(sound.sound)
         // `CL_ParseStartSoundPacket` accepts entity numbers up to and including MAX_EDICTS.
-        guard (0...Self.maximumEntities).contains(sound.entity) else {
+        guard (0...entityCapacity).contains(sound.entity) else {
             throw ProtocolViolation("sound on entity \(sound.entity)")
         }
         state.sounds.append(.start(sound))
@@ -120,7 +120,7 @@ extension GameClient {
     }
 
     func requireEntity(_ entity: Int) throws -> Int {
-        guard (0..<Self.maximumEntities).contains(entity) else {
+        guard (0..<entityCapacity).contains(entity) else {
             throw ProtocolViolation("entity \(entity) is out of range")
         }
         return entity

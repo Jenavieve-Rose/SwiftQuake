@@ -91,6 +91,8 @@ def build(variant='reference'):
     subprocess.run(['meson', 'setup', work / 'out', *MESON_OPTIONS, c_args], cwd=source, check=True,
                    stdout=subprocess.DEVNULL)
     subprocess.run(['ninja', '-C', work / 'out'], check=True, stdout=subprocess.DEVNULL)
+    # A new file, not an overwrite: macOS kills a binary rewritten in place under its cached code signature.
+    binary.unlink(missing_ok=True)
     shutil.copy(work / 'out/vkquake', binary)
     stamp.write_text(digest)
     return binary

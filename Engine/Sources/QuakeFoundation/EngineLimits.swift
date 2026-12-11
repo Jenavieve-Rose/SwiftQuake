@@ -59,6 +59,10 @@ public struct EngineLimits: Sendable, Equatable {
     public let dynamicLights: Limit
     public let beams: Limit
     public let soundChannels: Limit
+    /// `MAX_TEMP_ENTITIES`: beam segments drawn in one frame.
+    public let temporaryEntities: Limit
+    /// `MAX_ENT_LEAFS`: the world leaves the server records an entity in, for visibility.
+    public let entityLeaves: Limit
 
     // Software renderer.
     /// `NUMSTACKEDGES`, `NUMSTACKSURFACES` and the span pool of `r_edge.c`.
@@ -85,6 +89,8 @@ extension EngineLimits {
         dynamicLights: Limit(32, .replaceFirst),
         beams: Limit(24, .refuseWithMessage),
         soundChannels: Limit(128, .refuseWithMessage),
+        temporaryEntities: Limit(64, .truncate),
+        entityLeaves: Limit(16, .truncate),
         edges: Limit(2400, .truncate),
         surfaces: Limit(800, .truncate),
         spans: Limit(3000, .truncate))
@@ -108,6 +114,8 @@ extension EngineLimits {
         dynamicLights: Limit(64, .replaceFirst),
         beams: Limit(32, .refuseWithMessage),
         soundChannels: Limit(1024, .refuseWithMessage),
+        temporaryEntities: Limit(256, .truncate),
+        entityLeaves: Limit(32, .truncate),
         edges: Limit(2400, .grows),
         surfaces: Limit(800, .grows),
         spans: Limit(3000, .grows))

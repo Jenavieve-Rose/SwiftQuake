@@ -41,7 +41,8 @@ vkbuild = load_vkbuild()
 def vk_run(binary, run, mode, arguments, extra_env=None, capture=None, timeout=600):
     """Runs one vkQuake capture mode and returns the capture's bytes."""
     env = {**os.environ, 'QUAKE_REFERENCE_MODE': mode, **(extra_env or {})}
-    command = ['vkquake', '-basedir', '.', *arguments]
+    # -nosound: sound would draw from the game's generator at times set by the audio thread (ledger H7).
+    command = ['vkquake', '-basedir', '.', '-nosound', *arguments]
     with (run / f'vk-{mode}.log').open('wb') as log:
         result = subprocess.run(command, executable=binary, cwd=run, env=env, stdout=log, stderr=subprocess.STDOUT,
                                 timeout=timeout)

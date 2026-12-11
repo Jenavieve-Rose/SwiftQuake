@@ -82,6 +82,21 @@ struct HullTraceTests {
         #expect(!trace.startSolid && !trace.allSolid)
     }
 
+    @Test("The iterative trace stops a box 1/32 short of the plane it hits (ledger L11)")
+    func iterativeTrace() {
+        let box = ClipHull.box(minimum: SIMD3(-8, -8, -8), maximum: SIMD3(8, 8, 8))
+        let trace = box.iterativeTrace(from: SIMD3(-32, 0, 0), to: SIMD3(32, 0, 0))
+        #expect(trace.fraction == Float((24 - 0.03125) / 64))
+        #expect(trace.endPosition == SIMD3(-8.03125, 0, 0))
+        #expect(trace.planeNormal == SIMD3(-1, 0, 0))
+        #expect(trace.planeDistance == 8)
+        #expect(!trace.startSolid && !trace.allSolid)
+        let inside = box.iterativeTrace(from: .zero, to: .zero)
+        #expect(inside.startSolid && inside.allSolid && inside.fraction == 1)
+        let open = box.iterativeTrace(from: SIMD3(-32, 0, 0), to: SIMD3(-16, 0, 0))
+        #expect(open.fraction == 1 && open.inOpen && !open.allSolid)
+    }
+
     @Test("Point contents tell open space from solid")
     func pointContents() throws {
         let world = CollisionWorldProbe(map: try Self.room())

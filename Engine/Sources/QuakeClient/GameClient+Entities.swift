@@ -5,12 +5,16 @@ import QuakeAssets
 import QuakeFoundation
 
 extension GameClient {
+    /// The server entities this level's client accepts: WinQuake's 600, or vkQuake's 32,000 under the extended
+    /// profile (`MAX_EDICTS`).
+    var entityCapacity: Int { levelProfile?.limits.clientEntities.capacity ?? Self.maximumEntities }
+
     /// Static and temporary entities are numbered from here so they never collide with server entities.
-    static let staticEntityBase = maximumEntities
+    var staticEntityBase: Int { entityCapacity }
 
     mutating func startLevel(_ info: ServerInfo) throws {
         levelCount += 1
-        let world = try ClientWorld(info: info, assets: assets, generation: levelCount)
+        let world = try ClientWorld(info: info, assets: assets, generation: levelCount, profile: levelProfile)
         state = ClientState()
         state.world = world
         state.maximumClients = info.maximumClients
@@ -19,7 +23,7 @@ extension GameClient {
         var worldEntity = ClientEntity(id: 0)
         worldEntity.pose.model = 1
         state.entities = [worldEntity]
-        effects.removeAll()
+        effects.removeAll(limits: (levelProfile ?? .classic).limits)
         view.levelStarted()
         // The console's level banner: a divider in the console font, then the name in gold.
         appendPrinted("\n\n\u{1d}" + String(repeating: "\u{1e}", count: 35) + "\u{1f}\n\n")
@@ -43,11 +47,15 @@ extension GameClient {
     }
 
     mutating func spawnStatic(_ baseline: EntityState) throws {
-        guard state.staticEntities.count < ClientState.maximumStaticEntities else {
+        // vkQuake grows its list of statics; WinQuake stops at 128.
+        guard
+            levelProfile?.limits.staticEntities.overflow == .grows
+                || state.staticEntities.count < ClientState.maximumStaticEntities
+        else {
             throw ProtocolViolation("too many static entities")
         }
         try requireModel(baseline.model)
-        var pose = EntityPose(id: Self.staticEntityBase + state.staticEntities.count, state: baseline)
+        var pose = EntityPose(id: staticEntityBase + state.staticEntities.count, state: baseline)
         pose.colormap = 0  // `CL_ParseStatic` always draws statics with the normal colours.
         state.staticEntities.append(StaticEntity(pose: pose, leaves: staticLeaves(of: pose)))
     }

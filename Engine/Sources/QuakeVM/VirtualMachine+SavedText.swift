@@ -53,7 +53,7 @@ extension VirtualMachine {
 
     /// `sv.num_edicts` after a load: edicts are added zeroed, or dropped from the end.
     public mutating func setEntityCount(_ count: Int) throws(VirtualMachineError.Fault) {
-        guard (entities.reservedCount...EntityStore.capacity).contains(count) else { throw .noFreeEntities }
+        guard (entities.reservedCount...entities.capacity).contains(count) else { throw .noFreeEntities }
         entities.setCount(count)
     }
 

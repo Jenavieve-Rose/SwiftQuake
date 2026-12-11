@@ -66,6 +66,32 @@ enum ScanLimits {
     static let visibleEntityCapacity = EngineProfile.classic.limits.visibleEntities.capacity
 }
 
+/// The pools of one level: WinQuake's fixed sizes under the classic profile. Under the extended profile the edge,
+/// surface and brush-clipping pools and the draw list grow when a frame needs more, and the rasterizer's
+/// one-pixel seams are closed, so large maps leave nothing undrawn (owner ruling D-35).
+struct ScanCapacity: Sendable, Equatable {
+    var edges = ScanLimits.edgeCapacity
+    var surfaces = ScanLimits.surfaceCapacity
+    var brushVertices = ScanLimits.brushVertexCapacity
+    var brushEdges = ScanLimits.brushEdgeCapacity
+    var visibleEntities = ScanLimits.visibleEntityCapacity
+    var grows = false
+    /// Whether a one-pixel run of background between two surfaces goes to the surface on its right. WinQuake's
+    /// fixed-point edges leave such pixels where faces meet at a T-junction, more of them at high resolutions.
+    var closesSeams = false
+
+    init() {}
+
+    init(_ profile: EngineProfile) {
+        let limits = profile.limits
+        closesSeams = profile == .extended
+        edges = limits.edges.capacity
+        surfaces = limits.surfaces.capacity
+        grows = limits.edges.overflow == .grows
+        if limits.visibleEntities.overflow == .grows { visibleEntities = .max }
+    }
+}
+
 /// Indices of the four list nodes that bracket the active edge table, ahead of the emitted edges.
 enum EdgeNode {
     static let head = 0

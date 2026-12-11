@@ -42,6 +42,12 @@ enum EntityParser {
 
         private var current: UInt8? { position < text.count ? text[position] : nil }
 
+        /// One scalar per byte, as Quake's text is 8-bit: a byte of 0x80 or more (the "gold" characters mods use in
+        /// level names and messages) survives to the string table, which stores each scalar back as its byte.
+        private static func latin1(_ bytes: ArraySlice<UInt8>) -> String {
+            String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
+        }
+
         /// The next token, or `nil` at the end of the text or at a NUL terminator.
         mutating func next() throws -> Token? {
             while let byte = current {
@@ -73,7 +79,7 @@ enum EntityParser {
             while let byte = current, byte != UInt8(ascii: "\""), byte != 0 { position += 1 }
             guard current == UInt8(ascii: "\"") else { throw lump.error("unfinished entity string") }
             defer { position += 1 }
-            return String(decoding: text[start..<position], as: UTF8.self)
+            return Self.latin1(text[start..<position])
         }
 
         private mutating func bareWord() -> String {
@@ -81,7 +87,7 @@ enum EntityParser {
             while let byte = current, byte > UInt8(ascii: " "), byte != UInt8(ascii: "{"), byte != UInt8(ascii: "}") {
                 position += 1
             }
-            return String(decoding: text[start..<position], as: UTF8.self)
+            return Self.latin1(text[start..<position])
         }
     }
 }

@@ -58,7 +58,7 @@ final class GameDataLibrary {
         case "id1": "Quake"
         case "hipnotic": "Mission Pack 1 (hipnotic)"
         case "rogue": "Mission Pack 2 (rogue)"
-        default: game
+        default: game.split(separator: ";").last.map(String.init) ?? game
         }
     }
 }

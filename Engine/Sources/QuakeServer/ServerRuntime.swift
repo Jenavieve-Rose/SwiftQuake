@@ -46,6 +46,8 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var reliableDatagram = NetworkMessageWriter()
     /// `ent->baseline` of each entity, made when the level starts.
     var baselines: [EntityID: EntityBaseline] = [:]
+    /// Under the extended profile, the baseline messages, sent at prespawn ahead of the statics (ledger L04).
+    var prespawnBaselines: [[UInt8]] = []
     /// `sv.lastcheck`, `sv.lastchecktime` and `checkpvs` for `checkclient`.
     var lastCheckedClient = 0
     var lastCheckTime: Double = 0
@@ -72,7 +74,7 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
         self.levelBuiltins = levelBuiltins
         fields = try ServerFields(program)
         globals = try ServerGlobals(program)
-        world = CollisionWorld(map: map, fields: fields)
+        world = CollisionWorld(map: map, fields: fields, profile: levelBuiltins.profile)
         self.levelName = levelName
         programCRC = program.crc
         self.levelBuiltins.consoleVariables = ServerSettings.defaults(merging: levelBuiltins.consoleVariables)

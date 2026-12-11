@@ -24,6 +24,7 @@ struct LevelFields: Sendable {
     let frame: EntityField<Float>?
     let colormap: EntityField<Float>?
     let skin: EntityField<Float>?
+    let effects: EntityField<Float>?
 
     init(_ program: QuakeProgram) {
         className = try? program.field("classname")
@@ -43,5 +44,6 @@ struct LevelFields: Sendable {
         frame = try? program.field("frame")
         colormap = try? program.field("colormap")
         skin = try? program.field("skin")
+        effects = try? program.field("effects")
     }
 }

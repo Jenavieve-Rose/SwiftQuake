@@ -142,4 +142,11 @@ struct BSPMapTests {
         #expect(try map.contents(at: origin) == .empty, "The player starts in open space")
         #expect(map.lightLevel(at: origin, styleValues: Array(repeating: 256, count: 64)) > 0)
     }
+
+    @Test("Entity text keeps bytes of 0x80 and above, one scalar each, as Quake's 8-bit text does")
+    func highBitEntityText() throws {
+        let text = Array("{ \"message\" \"".utf8) + [0xd3, 0xe5, 0xa0, 0x41] + Array("\" }".utf8)
+        let value = try #require(BSPMap.Entity.blocks(in: text, file: "test.ent").first?.fields.first?.value)
+        #expect(value.unicodeScalars.map(\.value) == [0xd3, 0xe5, 0xa0, 0x41])
+    }
 }

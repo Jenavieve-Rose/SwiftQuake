@@ -3,26 +3,31 @@
 // SV_ClipToLinks, SV_MoveBounds, SV_Move, SV_PointContents, SV_TestEntityPosition, SV_LinkEdict,
 // SV_FindTouchedLeafs) and mathlib.c (BoxOnPlaneSide).
 import QuakeAssets
+import QuakeFoundation
 import QuakeVM
 
 /// The level's solid geometry and where every entity sits in it.
 ///
 /// Every query reads only the map and the entity fields it is given; nothing here runs QuakeC.
 struct CollisionWorld: Sendable {
-    /// `MAX_ENT_LEAFS`: the most world leaves an entity is recorded in.
-    static let maximumLeavesPerEntity = 16
 
     let map: BSPMap
     let hulls: MapHulls
     let fields: ServerFields
+    /// Sweep with FTE's trace, as vkQuake does (ledger L11).
+    let tracesIteratively: Bool
+    /// `MAX_ENT_LEAFS`: the most world leaves an entity is recorded in, 16 or vkQuake's 32.
+    let maximumLeavesPerEntity: Int
     private(set) var areas: AreaTree
     /// The visible world leaves, numbered from 0, that each entity's bounds touch.
     private(set) var touchedLeaves: [EntityID: [Int]] = [:]
 
-    init(map: BSPMap, fields: ServerFields) {
+    init(map: BSPMap, fields: ServerFields, profile: EngineProfile = .classic) {
         self.map = map
         self.fields = fields
-        hulls = MapHulls(map)
+        hulls = MapHulls(map, profile: profile)
+        tracesIteratively = profile.follows(.iterativeHullTrace)
+        maximumLeavesPerEntity = profile.limits.entityLeaves.capacity
         let bounds = map.world.cullingBounds
         areas = AreaTree(minimum: bounds.minimum, maximum: bounds.maximum)
     }
@@ -68,7 +73,10 @@ struct CollisionWorld: Sendable {
         to end: SIMD3<Float>, in store: EntityStore
     ) throws(VirtualMachineError.Fault) -> TraceResult {
         let (hull, offset) = try hull(of: entity, boxMinimum: minimum, boxMaximum: maximum, in: store)
-        var result = hull.trace(from: start - offset, to: end - offset)
+        var result =
+            tracesIteratively
+            ? hull.iterativeTrace(from: start - offset, to: end - offset)
+            : hull.trace(from: start - offset, to: end - offset)
         if result.fraction != 1 {
             result.endPosition += offset
         } else {
@@ -179,13 +187,13 @@ struct CollisionWorld: Sendable {
         areas.remove(entity)
     }
 
-    /// `SV_FindTouchedLeafs`: the non-solid world leaves the bounds reach, at most 16.
+    /// `SV_FindTouchedLeafs`: the non-solid world leaves the bounds reach, at most `maximumLeavesPerEntity`.
     private func findTouchedLeaves(
         _ child: BSPChild, _ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>, into leaves: inout [Int]
     ) {
         switch child {
         case .leaf(let index):
-            guard map.leaves[index].contents != .solid, leaves.count < Self.maximumLeavesPerEntity else { return }
+            guard map.leaves[index].contents != .solid, leaves.count < maximumLeavesPerEntity else { return }
             leaves.append(index - 1)
         case .node(let index):
             let node = map.nodes[index]

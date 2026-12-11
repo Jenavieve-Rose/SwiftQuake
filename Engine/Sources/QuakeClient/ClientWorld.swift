@@ -36,6 +36,8 @@ public struct ClientWorld: Sendable {
     public let identity = UUID()
     public let levelName: String
     public let map: BSPMap
+    /// The profile the level was loaded under; renderers size their pools from its limits.
+    public let profile: EngineProfile
     /// Indexed like `modelNames`; slot 0 is `nil`.
     public let models: [ClientModel?]
     public let modelNames: [String]
@@ -46,14 +48,14 @@ public struct ClientWorld: Sendable {
     public let missingSounds: [String]
 
     /// Loads every precache. A missing or broken model stops the client, as it does in WinQuake.
-    init(info: ServerInfo, assets: GameAssets, generation: Int) throws {
+    init(info: ServerInfo, assets: GameAssets, generation: Int, profile: EngineProfile? = nil) throws {
         guard info.modelNames.count > 1, info.modelNames[1].hasSuffix(".bsp") else {
             throw ProtocolViolation("model 1 must be the world map")
         }
-        let map = try Self.loadMap(info.modelNames[1], from: assets)
+        let (map, levelProfile) = try Self.loadLevel(info.modelNames[1], from: assets, profile: profile)
         var models: [ClientModel?] = [nil, .worldBrush(submodel: 0)]
         for path in info.modelNames.dropFirst(2) {
-            models.append(try Self.loadModel(path, world: map, from: assets))
+            models.append(try Self.loadModel(path, world: map, from: assets, profile: levelProfile))
         }
         var sounds: [SoundEffect?] = [nil]
         var missing: [String] = []
@@ -65,6 +67,7 @@ public struct ClientWorld: Sendable {
         self.generation = generation
         levelName = info.levelName
         self.map = map
+        self.profile = levelProfile
         self.models = models
         modelNames = info.modelNames
         self.sounds = sounds
@@ -72,12 +75,32 @@ public struct ClientWorld: Sendable {
         missingSounds = missing
     }
 
-    private static func loadMap(_ path: String, from assets: GameAssets) throws -> BSPMap {
-        let file = try assets.files.file(path)
-        return try BSPMap(data: file.contents, file: path, source: file.source)
+    /// The level's map under `profile`; without one, classic, or extended when only the extended rules read it.
+    private static func loadLevel(
+        _ path: String, from assets: GameAssets, profile: EngineProfile?
+    ) throws -> (BSPMap, EngineProfile) {
+        if let profile { return (try loadMap(path, from: assets, profile: profile, isLevel: true), profile) }
+        do {
+            return (try loadMap(path, from: assets, profile: .classic, isLevel: true), .classic)
+        } catch {
+            guard let map = try? loadMap(path, from: assets, profile: .extended, isLevel: true) else { throw error }
+            return (map, .extended)
+        }
     }
 
-    private static func loadModel(_ path: String, world: BSPMap, from assets: GameAssets) throws -> ClientModel {
+    private static func loadMap(
+        _ path: String, from assets: GameAssets, profile: EngineProfile, isLevel: Bool
+    ) throws -> BSPMap {
+        let file = try assets.files.file(path)
+        guard profile == .extended else { return try BSPMap(data: file.contents, file: path, source: file.source) }
+        return try BSPMap(
+            data: file.contents, file: path, source: file.source, profile: profile,
+            sidecars: assets.files.sidecars(forMap: file, isLevel: isLevel))
+    }
+
+    private static func loadModel(
+        _ path: String, world: BSPMap, from assets: GameAssets, profile: EngineProfile
+    ) throws -> ClientModel {
         if path.hasPrefix("*") {
             guard let submodel = Int(path.dropFirst()), world.submodels.indices.contains(submodel) else {
                 throw ProtocolViolation("no inline model \(path) in \(world.file)")
@@ -86,7 +109,7 @@ public struct ClientWorld: Sendable {
         }
         if path.hasSuffix(".mdl") { return .alias(try assets.aliasModel(at: path)) }
         if path.hasSuffix(".spr") { return .sprite(try assets.spriteModel(at: path)) }
-        if path.hasSuffix(".bsp") { return .brush(try loadMap(path, from: assets)) }
+        if path.hasSuffix(".bsp") { return .brush(try loadMap(path, from: assets, profile: profile, isLevel: false)) }
         throw ProtocolViolation("unknown model type: \(path)")
     }
 

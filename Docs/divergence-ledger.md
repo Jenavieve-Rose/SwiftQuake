@@ -43,27 +43,28 @@ The harness also sets some things that are not shared-behaviour divergences. Eac
 | H4 | Injected clock, one host frame per server tick (`host_netinterval 0`), scalar maths (NEON path off), `-ffp-contract=off` | `patches/determinism.patch`, `build.py` | Runs must repeat exactly, as WinQuake's reference build does. |
 | H5 | One task worker (`num_workers = 1`) | `patches/determinism.patch` | **Ruling:** vkQuake's task system cannot run inline without rewriting `tasks.c`. One FIFO worker gives the same order every run, and the captures read only state the main thread owns. If this is wrong, a capture that touches worker-owned state could vary between runs; T11.2 checks two runs are identical. |
 | H6 | Spawn runs with `-dedicated 1` | `calibrate.py` | No window and no Vulkan instance. `maxclients` stays 1 and `deathmatch` 0. |
+| H7 | Every run has `-nosound` | `calibrate.py` (`vk_run`) | WinQuake's harness keeps sound off outside the mix capture (`Reference/snd_capture.c`). With sound on, vkQuake's `S_StartSound` draws a random start offset from the game's generator when the same sound starts twice before the audio thread mixes it, so QuakeC's later random choices depend on audio timing and runs differ between sessions. Found in Phase 12 on dopa `e5m1`; the calibrated variant hid it because its encounters drew no such pair. |
 
 ## Summary
 
 | Id | Behaviour | WinQuake | vkQuake | Extended profile | Swift case | Pinned by |
 | --- | --- | --- | --- | --- | --- | --- |
 | L01 | `random()` range | `(r & 0x7fff) / 0x7fff`, so 0 and 1 can occur | Centre of one of 32,768 bins, never 0 or 1 | WinQuake (kept) | `randomRange` | Spawn, encounter and campaign parity (both profiles) |
-| L02 | Engine field definitions | Only the progs' own fields | Adds alpha, scale, colormod and others | vkQuake (mods need it) | `engineFieldDefinitions` | Spawn parity (classic) |
+| L02 | Engine field definitions | Only the progs' own fields | Adds alpha, scale, colormod and others | vkQuake (mods need it) | `engineFieldDefinitions` | Spawn parity (classic); limits parity, `verify_limits.py` (extended) |
 | L03 | External entity files | Entities from the BSP only | Reads `maps/<name>@<crc>.ent` and `maps/<name>.ent` | vkQuake (mods need it) | `externalEntityFiles` | Spawn parity (classic) |
-| L04 | Statics and ambient sounds | Written into the sign-on when QuakeC makes them | Queued and sent per client, grouped by kind | vkQuake (mods need it) | `signonStatics` | Spawn parity, wire golden (classic) |
+| L04 | Statics and ambient sounds | Written into the sign-on when QuakeC makes them | Queued and sent per client, grouped by kind | vkQuake (mods need it) | `signonStatics` | Spawn parity, wire golden (classic); limits parity, `verify_limits.py` (extended) |
 | L05 | Rotated brush model bounds | Origin plus mins and maxs | A sphere around the origin | vkQuake (mods need it) | `rotatedBrushBounds` | Spawn parity (classic) |
 | L06 | Alias model bounds | A fixed box of ±16 | The model's real bounds (`sv_gameplayfix_setmodelrealbox 1`) | vkQuake (mods need it) | `aliasModelBounds` | Spawn parity (classic) |
 | L07 | Gravity and friction integration | Per tick | As if at 72 Hz (`sv_analyticphysics 1`) | WinQuake (kept) | `analyticPhysics` | Encounter and campaign parity (both profiles) |
 | L08 | Grenade bounce on slopes | Stops on any floor with vertical speed under 60 | Uses speed along the slope normal (`sv_gameplayfix_bouncedownslopes 1`) | WinQuake (kept) | `bounceDownSlopes` | Campaign parity (both profiles) |
 | L09 | Riders on pushers | WinQuake's push | vkQuake's contact model (`sv_gameplayfix_elevators 3`) | vkQuake (mods need it) | `elevatorContacts` | Campaign parity (classic) |
 | L10 | Pusher move | Tests every entity in number order | Tests a grid of nearby entities (`sv_fastpushmove 1`) | vkQuake (mods need it) | `fastPushMove` | Campaign parity (classic) |
-| L11 | Hull trace | Recursive | FTE iterative trace (`sv_fte_recursivehullckeck 1`) | vkQuake (mods need it) | `iterativeHullTrace` | Encounter and campaign parity (classic) |
+| L11 | Hull trace | Recursive | FTE iterative trace (`sv_fte_recursivehullckeck 1`) | vkQuake (mods need it) | `iterativeHullTrace` | Encounter and campaign parity (classic); limits parity, `verify_limits.py` (extended) |
 | L12 | Run by default | Off | On (`cl_alwaysrun 1`) | WinQuake (kept) | `alwaysRun` | Encounter parity (both profiles) |
-| L13 | Distance to slanted planes | Single precision | Double precision | vkQuake (mods need it) | `doublePrecisionPlanes` | Encounter parity (classic) |
-| L14 | `SV_TryUnstick` | Always tried | Skipped when the progs use extensions | vkQuake (mods need it) | `extensionSkipsUnstick` | Campaign parity (classic) |
+| L13 | Distance to slanted planes | Single precision | Double precision | vkQuake (mods need it) | `doublePrecisionPlanes` | Encounter parity (classic); limits parity, `verify_limits.py` (extended) |
+| L14 | `SV_TryUnstick` | Always tried | Skipped when the progs use extensions | vkQuake (mods need it) | `extensionSkipsUnstick` | Campaign parity (classic); limits parity, `verify_limits.py` (extended) |
 | L15 | Autoaim | `sv_aim 0.93` | `sv_aim 1` (off) | WinQuake (kept) | `autoaim` | `DivergenceTests`, encounter parity (both profiles) |
-| L16 | Scripted particles | None | Draw two random numbers per frame even when off | vkQuake (mods need it) | `scriptedParticles` | Encounter parity (classic) |
+| L16 | Scripted particles | None | Draw two random numbers per frame even when off | vkQuake (mods need it) | `scriptedParticles` | Encounter parity (classic); limits parity, `verify_limits.py` (extended) |
 | L17 | View pitch drift | Towards the server's ideal pitch | Towards level (`v_autopitch 0`) | WinQuake (kept) | `autoPitch` | Encounter parity (both profiles) |
 | L18 | Loopback view angles | One byte each | 16 bits each (the ProQuake angle hack) | WinQuake (kept) | `loopbackAngles` | Encounter parity, wire golden (both profiles) |
 | L19 | `MSG_WriteAngle` | Truncates to whole degrees, then scales | Scales in double, then rounds | WinQuake (kept) | `angleRounding` | Wire golden, encounter parity (both profiles) |
@@ -104,6 +105,8 @@ With `external_ents 1`, vkQuake reads `maps/<name>@<crc>.ent` and `maps/<name>.e
 - Revert: `ledger/L04-signon-statics.patch`
 
 WinQuake writes `svc_spawnstatic` and `svc_spawnstaticsound` into the sign-on at the moment QuakeC calls the builtin, interleaved with everything else. vkQuake stores them and sends them to each client during prespawn, all statics first and then all ambient sounds. The order of the sign-on stream differs.
+
+vkQuake's prespawn runs in stages over as many frames as it needs: baselines, statics, ambient sounds, then the sign-on buffers, each stage writing while the client's message is under its limit (8,192 bytes for a protocol 15 client, less 128 for the first three stages). The sign-on itself is cut into buffers of 31,500 bytes, a new one starting when 512 more bytes would not fit before a spawn function runs. A protocol 15 client is sent at most 255 models and 255 sounds in the server info, halved until the message fits, and no entity past 600 or model or sound past its limit (`SV_SendServerinfo`). SwiftQuake's extended profile does all of this; on id1 content everything fits in one message, so it is seen only on large mods such as The Immortal Lock.
 
 ### L05 Rotated brush model bounds
 

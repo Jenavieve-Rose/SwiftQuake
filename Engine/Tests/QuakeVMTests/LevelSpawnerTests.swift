@@ -2,9 +2,11 @@
 import CryptoKit
 import Foundation
 import QuakeAssets
+import QuakeFoundation
 import QuakeTestSupport
-import QuakeVM
 import Testing
+
+@testable import QuakeVM
 
 /// Gives every model the same bounds, so tests need no files.
 private struct StubResources: LevelResourceProvider {
@@ -23,7 +25,8 @@ private struct SampleGame {
         for (name, type) in [
             ("classname", QuakeCType.string), ("model", .string), ("message", .string),
             ("spawnflags", .float), ("modelindex", .float), ("solid", .float), ("movetype", .float),
-            ("flags", .float), ("frame", .float), ("colormap", .float), ("skin", .float), ("light_lev", .float),
+            ("flags", .float), ("frame", .float), ("colormap", .float), ("skin", .float), ("effects", .float),
+            ("light_lev", .float),
             ("nextthink", .float), ("origin", .vector), ("angles", .vector), ("mins", .vector), ("maxs", .vector),
             ("size", .vector), ("absmin", .vector), ("absmax", .vector),
         ] {
@@ -66,7 +69,8 @@ private struct SampleGame {
     }
 
     func spawn(_ blocks: [[(String, String)]], settings: LevelSpawner.Settings = .init()) throws -> SpawnedLevel {
-        let spawner = LevelSpawner(program: program, resources: StubResources(), settings: settings)
+        let spawner = LevelSpawner(
+            program: program.adapted(to: settings.profile), resources: StubResources(), settings: settings)
         let entities = blocks.map { BSPMap.Entity(fields: $0.map { BSPMap.Entity.Field(key: $0.0, value: $0.1) }) }
         let world = BSPBounds(minimum: SIMD3(-64, -64, -64), maximum: SIMD3(64, 64, 64))
         return try spawner.spawn(entities: entities, submodelBounds: [world, world], named: "test")
@@ -137,6 +141,72 @@ struct LevelSpawnerTests {
         #expect(level.machine.entities.isFree(EntityID(2)))
         // svc_spawnstatic, model 3, frame, colormap, skin, then coordinate/angle pairs per axis.
         #expect(level.signon == [20, 3, 0, 0, 0, 64, 0, 0, 0, 0, 64, 0xc0, 0xff, 0])
+    }
+
+    @Test("Under the extended profile makestatic queues the entity's state and leaves the sign-on empty (L04)")
+    func extendedMakeStatic() throws {
+        var settings = LevelSpawner.Settings()
+        settings.profile = .extended
+        let level = try SampleGame().spawn(
+            [
+                world, [("classname", "static_thing"), ("origin", "8 0 -8"), ("angle", "90")],
+                [("classname", "static_thing"), ("alpha", "0.5"), ("scale", "2"), ("colormod", "1 0.5 0")],
+                [("classname", "static_thing"), ("alpha", "0.001")],
+            ], settings: settings)
+        #expect(level.signon.isEmpty)
+        #expect(level.machine.entities.isFree(EntityID(2)))
+        let states = level.staticEntities
+        // The third static encodes as ENTALPHA_ZERO and is dropped, as vkQuake drops it.
+        #expect(states.count == 2)
+        #expect(states.first?.modelIndex == 3)
+        #expect(states.first?.origin == SIMD3(8, 0, -8))
+        #expect(states.first?.angles == SIMD3(0, 90, 0))
+        #expect(states.first?.alpha == 0)
+        #expect(states.first?.scale == 16)
+        #expect(states.first?.colormod == SIMD3(repeating: 32))
+        #expect(states.last?.alpha == 128)
+        #expect(states.last?.scale == 32)
+        #expect(states.last?.colormod == SIMD3(32, 16, 0))
+    }
+
+    @Test("A sign-on buffer starts when 512 more bytes would pass 31,500 (SV_ReserveSignonSpace)")
+    func signonBuffers() throws {
+        var builtins = LevelBuiltins(
+            mapPath: "maps/test.bsp", submodelBounds: [], program: try SampleGame().program, resources: nil,
+            consoleVariables: [:], recordsTrace: false, profile: .extended)
+        builtins.signon.writeBytes(repeatElement(1, count: 30_988))
+        builtins.reserveSignonSpace(512)
+        #expect(builtins.signonBufferStarts == [0])
+        builtins.signon.write(UInt8(2))
+        builtins.reserveSignonSpace(512)
+        #expect(builtins.signonBufferStarts == [0, 30_989])
+        builtins.signon.writeBytes([3, 3])
+        #expect(builtins.signonBuffers.map(\.count) == [30_989, 2])
+        #expect(builtins.signonBuffers.last.map(Array.init) == [3, 3])
+    }
+
+    @Test("The extended profile appends vkQuake's engine fields after the progs' own (L02)")
+    func engineFields() throws {
+        let program = try SampleGame().program
+        #expect(program.adapted(to: .classic).fieldDefinitions == program.fieldDefinitions)
+        let extended = program.adapted(to: .extended)
+        let added = extended.fieldDefinitions.dropFirst(program.fieldDefinitions.count)
+        #expect(
+            added.map(\.name) == [
+                "alpha", "scale", "emiteffectnum", "traileffectnum", "tag_entity", "tag_index", "modelflags",
+                "colormod", "colormod_x", "colormod_y", "colormod_z",
+            ])
+        #expect(extended.wordsPerEntity == program.wordsPerEntity + 10)
+        #expect(extended.fieldDefinition(named: "colormod_y")?.offset == program.wordsPerEntity + 8)
+        // A program that declares a field keeps its own definition.
+        #expect(extended.adapted(to: .extended).fieldDefinitions == extended.fieldDefinitions)
+    }
+
+    @Test("The extended profile allows 32,000 entities; classic stops at 600")
+    func entityCapacity() throws {
+        let program = try SampleGame().program
+        #expect(VirtualMachine(program: program).entities.capacity == 600)
+        #expect(VirtualMachine(program: program, limits: .extended).entities.capacity == 32_000)
     }
 
     @Test("A model that was never precached fails, naming the spawn function")

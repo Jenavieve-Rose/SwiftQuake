@@ -30,6 +30,7 @@ extension ServerRuntime {
                 }
                 continue
             }
+            if !clients[index].isSpawned { continuePrespawn(index) }
             guard !clients[index].message.isEmpty, network.canSendReliable(to: connection) else { continue }
             do {
                 try network.sendReliable(clients[index].message.bytes, to: connection)
@@ -40,7 +41,11 @@ extension ServerRuntime {
             }
             clients[index].message.clear()
             clients[index].lastMessageTime = network.time
-            clients[index].sendsSignon = false
+            // vkQuake's prespawn keeps sending until its last message has gone.
+            if clients[index].prespawn.map({ $0.stage == .flush }) ?? true {
+                clients[index].prespawn = nil
+                clients[index].sendsSignon = false
+            }
         }
         clearMuzzleFlashes(&machine.entities)
     }
@@ -61,9 +66,10 @@ extension ServerRuntime {
         message.write(ServerCommand.time.rawValue)
         message.writeFloat(Float(time))
         let entity = EntityID(index + 1)
-        try writeClientData(entity, to: &message, machine: &machine)
-        try writeEntities(for: entity, to: &message, machine: machine)
-        if message.count + datagram.count < QuakeProtocol.maximumDatagram { message.writeBytes(datagram.bytes) }
+        let limits = clients[index].limits
+        try writeClientData(entity, to: &message, limits: limits, machine: &machine)
+        try writeEntities(for: entity, to: &message, limits: limits, machine: machine)
+        if message.count + datagram.count < limits.unreliableMessage { message.writeBytes(datagram.bytes) }
         // A loopback queue that is full drops the update, as WinQuake's does; only a closed
         // network connection fails.
         return network.sendUnreliable(message.bytes, to: connection) || connection == .loopback
@@ -101,6 +107,7 @@ extension ServerRuntime {
         }
         clients[index].message = try spawnMessage(for: entity, machine: &machine)  // Anything queued is dropped.
         clients[index].sendsSignon = true
+        clients[index].prespawn = nil
     }
 
     /// Host_Spawn_f's new-player part: a fresh edict, the spawn parameters, `ClientConnect` and
@@ -158,7 +165,7 @@ extension ServerRuntime {
         message.writeAngle(converting: angles.x)
         message.writeAngle(converting: angles.y)
         message.writeAngle(converting: 0)
-        try writeClientData(entity, to: &message, machine: &machine)
+        try writeClientData(entity, to: &message, limits: clients[entity.index - 1].limits, machine: &machine)
         message.write(ServerCommand.signOnNumber.rawValue)
         message.write(UInt8(3))
         return message

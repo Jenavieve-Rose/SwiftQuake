@@ -1,0 +1,38 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/Quake/common.c
++++ b/Quake/common.c
+@@ -2458,6 +2458,7 @@
+ 				// found it!
+ 				com_filesize = pak->files[i].filelen;
+ 				file_from_pak = 1;
++				Ref_FoundIn (pak->filename);
+ 				if (path_id)
+ 					*path_id = search->path_id;
+ 				if (handle)
+@@ -2496,6 +2497,7 @@
+ 			if (!(Sys_FileType (netpath) & FS_ENT_FILE))
+ 				continue;
+ 
++			Ref_FoundIn (search->filename);
+ 			if (path_id)
+ 				*path_id = search->path_id;
+ 			if (handle)
+--- a/Quake/gl_model.c
++++ b/Quake/gl_model.c
+@@ -1989,7 +1989,7 @@
+ 		// johnfitz
+ 	}
+ 
+-	if (!isDedicated)
++	if (!isDedicated || Ref_WantsSurfaceExtents ())
+ 	{
+ 		if (!Tasks_IsWorker () && (count > 1))
+ 		{
+@@ -3193,6 +3193,7 @@
+ 	Mod_LoadNodes (mod, mod_base, &header->lumps[LUMP_NODES], bsp2);
+ 	Mod_LoadClipnodes (mod, mod_base, &header->lumps[LUMP_CLIPNODES], bsp2);
+ 	Mod_LoadSubmodels (mod, mod_base, &header->lumps[LUMP_MODELS]);
++	Ref_BrushLoaded (mod);
+ 
+ 	Mod_MakeHull0 (mod);
+ 

@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "QuakeCommands", targets: ["QuakeCommands"]),
         .library(name: "QuakeHost", targets: ["QuakeHost"]),
         .library(name: "QuakeAssets", targets: ["QuakeAssets"]),
+        .library(name: "QuakeImages", targets: ["QuakeImages"]),
         .library(name: "QuakeVM", targets: ["QuakeVM"]),
         .library(name: "QuakeClient", targets: ["QuakeClient"]),
         .library(name: "QuakeServer", targets: ["QuakeServer"]),
@@ -47,6 +48,11 @@ let package = Package(
         .target(
             name: "QuakeAssets",
             dependencies: ["QuakeFoundation"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "QuakeImages",
+            dependencies: ["QuakeAssets", "QuakeFoundation"],
             swiftSettings: strictSwiftSettings
         ),
         .target(
@@ -83,7 +89,7 @@ let package = Package(
             name: "quaketool",
             dependencies: [
                 "QuakeSoftwareRenderer", "QuakeMetalRenderer", "QuakeClient", "QuakeHost", "QuakeVM", "QuakeAssets",
-                "QuakeFoundation",
+                "QuakeImages", "QuakeFoundation",
             ],
             swiftSettings: strictSwiftSettings
         ),
@@ -123,6 +129,11 @@ let package = Package(
             name: "QuakeAssetsTests",
             dependencies: ["QuakeAssets", "QuakeFoundation", "QuakeTestSupport"],
             resources: [.copy("Fixtures")],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "QuakeImagesTests",
+            dependencies: ["QuakeImages", "QuakeAssets", "QuakeFoundation", "QuakeTestSupport"],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

@@ -66,7 +66,8 @@ extension ServerRuntime {
     /// `SV_WriteClientdataToMessage`: damage, a forced view angle and the player's status:
     /// view height, items, punch, velocity, armor, weapon, health and ammunition.
     mutating func writeClientData(
-        _ entity: EntityID, to message: inout NetworkMessageWriter, machine: inout VirtualMachine
+        _ entity: EntityID, to message: inout NetworkMessageWriter, limits: ClientLimits = .classic,
+        machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
         if machine.entities[entity, fields.damageTaken] != 0 || machine.entities[entity, fields.damageSaved] != 0 {
             writeDamage(entity, to: &message, entities: &machine.entities)
@@ -96,7 +97,9 @@ extension ServerRuntime {
         if bits.contains(.weaponFrame) { byte(entities[entity, fields.weaponFrame]) }
         if bits.contains(.armor) { byte(entities[entity, fields.armorValue]) }
         let weaponModel = try machine.strings.string(entities[entity, fields.weaponModel])
-        message.write(UInt8(truncatingIfNeeded: try modelIndex(of: weaponModel)))
+        // vkQuake sends no weapon model a client cannot name.
+        let weaponIndex = try modelIndex(of: weaponModel)
+        message.write(UInt8(truncatingIfNeeded: weaponIndex < limits.models ? weaponIndex : 0))
         message.write(Int16(truncatingIfNeeded: entities[entity, fields.health].truncatedToInt32))
         for ammunition in [fields.currentAmmo, fields.shells, fields.nails, fields.rockets, fields.cells] {
             byte(entities[entity, ammunition])

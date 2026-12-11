@@ -28,8 +28,10 @@ public struct ObjectID: Sendable, Hashable, CustomStringConvertible {
         self.rawValue = rawValue
     }
 
+    /// A number past the 24 bits (16,777,215, far beyond any BSP2 map's faces or the 32,000 entities) reads as
+    /// the largest, rather than wrapping onto another object's number.
     public init(_ kind: Kind, _ number: Int) {
-        rawValue = kind.rawValue << Self.kindShift | UInt32(truncatingIfNeeded: number) & Self.numberMask
+        rawValue = kind.rawValue << Self.kindShift | UInt32(clamping: min(max(number, 0), Int(Self.numberMask)))
     }
 
     /// Nothing drawn.

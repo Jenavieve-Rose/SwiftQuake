@@ -40,13 +40,25 @@ extension SoftwareRenderer {
         }
         if isNewTop {
             let column = edges[edge].u >> 20
-            if column > surfaces[other].lastU { addSpan(to: other, from: surfaces[other].lastU, to: column) }
-            surfaces[surface].lastU = column
+            if closesSeam(before: column, behind: other) {
+                surfaces[surface].lastU = surfaces[other].lastU
+            } else {
+                if column > surfaces[other].lastU { addSpan(to: other, from: surfaces[other].lastU, to: column) }
+                surfaces[surface].lastU = column
+            }
         }
         surfaces[surface].next = other
         surfaces[surface].previous = surfaces[other].previous
         surfaces[surfaces[other].previous].next = surface
         surfaces[other].previous = surface
+    }
+
+    // Under the extended profile, a single background pixel between a surface that ended and one that starts is a
+    // seam, not a view past the world's edge: the new surface takes it. Background at the view's left edge stays.
+    private func closesSeam(before column: Int32, behind other: Int) -> Bool {
+        guard capacity.closesSeams, other == SurfaceSlot.background else { return false }
+        let start = surfaces[other].lastU
+        return column &- start == 1 && start > edges[EdgeNode.head].u >> 20
     }
 
     // Brush entities in one leaf share a key, so their order comes from depth at the edge: in front if

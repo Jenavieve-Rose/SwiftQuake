@@ -34,7 +34,8 @@ extension ServerRuntime {
         result = try flyMove(entity, time: Float(frameTime), machine: &machine)
         if let trace = result.wallTrace { wallTrace = trace }
         // Check for stuckness, possibly due to the limited precision of floats in the clipping hulls.
-        if !result.blocked.isEmpty {
+        // vkQuake skips this whenever QuakeC extensions are on, which is always (ledger L14).
+        if !result.blocked.isEmpty && !levelBuiltins.profile.follows(.extensionSkipsUnstick) {
             let origin = machine.entities[entity, fields.origin]
             if abs(oldOrigin.y - origin.y) < 0.03125 && abs(oldOrigin.x - origin.x) < 0.03125 {
                 result = try tryUnstick(entity, oldVelocity: oldVelocity, machine: &machine)
