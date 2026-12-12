@@ -91,6 +91,7 @@ extension FrameBuilder {
         guard !faces.isEmpty else { return }
         let geometry = brush.geometry
         var indices: [UInt32] = []
+        indices.reserveCapacity(faces.reduce(0) { $0 + geometry.faceIndexRanges[$1].count })
         var states = [FaceFrame](
             repeating: FaceFrame(texture: 0, mipLevel: 0, lightBits: 0), count: range.count)
         for face in faces {
@@ -100,7 +101,8 @@ extension FrameBuilder {
             let mip =
                 isLit
                 ? FaceVisibility.mipLevel(
-                    of: face, in: brush.map, surfaces: geometry.surfaces, modelToWorld: modelToWorld, view: view) : 0
+                    of: face, in: geometry, modelToWorld: modelToWorld == matrix_identity_float4x4 ? nil : modelToWorld,
+                    view: view) : 0
             let texture = geometry.surfaces.animatedTexture(
                 surface.textureIndex, time: frame.hud.time, entityFrame: entityFrame)
             states[face - range.lowerBound] = FaceFrame(

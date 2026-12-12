@@ -103,3 +103,41 @@ and prints frames, seconds and fps when it ends (WinQuake's `CL_TimeDemo_f`); `p
 as in WinQuake. `scr_showfps 1` (saved in the config) draws the frame rate in the top right corner at any time.
 It is a Mac addition from later engines, not a WinQuake cvar, approved by the owner on 11 December 2026; it is
 off by default, so the retail screen is unchanged.
+
+# The Metal renderer
+
+Reworked on 11 December 2026, on the same Mac. The picture is unchanged: every frame of the three demos was
+hashed before and after at six settings (classic, 4:3 and filled 1080p, 600 render rows, and both alternative
+HUDs), about 18,300 frames, all identical.
+
+## What changed
+
+1. **The world shader.** The four lightmap samples around a pixel are read together, so each light style is
+   looked up once instead of four times; faces and textures are read in place instead of copied; and textures
+   whose sides are powers of two wrap with a mask instead of three divisions. This is most of the gain at 4K.
+2. **One screen pass.** The compose and present passes are one (`composePresentFragment`), and the depth and
+   object-ID targets stay in the GPU's tile memory. `MetalRenderer.keepsTargets` brings the separate passes and
+   stored targets back for `readTargets`, which the tests use.
+3. **The 2D layer.** Tiles are copied a row at a time at scale 1, and comparing the two drawings of the layer
+   has no branches, so the compiler vectorises it. It was about half the renderer's CPU time.
+4. **Brush faces and the sky.** Choosing a face's mip level and composing the sky tile allocate no arrays.
+
+## Results
+
+`quaketool benchmark --demo demo1,demo2,demo3 --repeats 2`, before (`main` at `c5d0a4c`) and after, each run
+twice in turn; the slower of the two runs is shown. The benchmark waits for the GPU after every frame. Frame
+times in ms.
+
+| Demo | Target | Before fps | Before p50 / p99 | After fps | After p50 / p99 |
+| --- | --- | ---: | --- | ---: | --- |
+| demo1 | 1920×1080 classic | 2081.5 | 0.440 / 0.705 | 2638.8 | 0.342 / 0.481 |
+| demo1 | 1920×1080 native | 1628.9 | 0.579 / 0.810 | 2184.6 | 0.420 / 0.574 |
+| demo1 | 3024×1964 native | 936.3 | 1.032 / 1.483 | 1406.9 | 0.666 / 0.984 |
+| demo2 | 1920×1080 classic | 2251.6 | 0.399 / 0.666 | 2887.4 | 0.316 / 0.463 |
+| demo2 | 1920×1080 native | 1725.1 | 0.535 / 0.842 | 2355.1 | 0.391 / 0.505 |
+| demo2 | 3024×1964 native | 971.9 | 0.981 / 1.315 | 1484.0 | 0.629 / 0.860 |
+| demo3 | 1920×1080 classic | 2083.5 | 0.447 / 0.701 | 2647.6 | 0.344 / 0.569 |
+| demo3 | 1920×1080 native | 1480.6 | 0.634 / 1.291 | 2179.2 | 0.431 / 0.574 |
+| demo3 | 3024×1964 native | 830.9 | 1.153 / 1.814 | 1275.0 | 0.704 / 2.015 |
+
+demo3's 2.015 ms p99 at 3024 × 1964 is from a run that shared the Mac with other work; the other run's was 1.069 ms.

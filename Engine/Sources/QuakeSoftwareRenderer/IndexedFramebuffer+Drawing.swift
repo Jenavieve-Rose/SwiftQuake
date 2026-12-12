@@ -114,11 +114,36 @@ extension IndexedFramebuffer {
         let origin = canvasOrigin
         let spanX = tile.width * scale
         let spanY = tile.height * scale
+        if scale == 1 {
+            return tileRows(
+                tile, columns: max(0, left)..<max(max(0, left), min(width, right)),
+                rows: max(0, top)..<max(max(0, top), min(height, bottom)))
+        }
         for row in max(0, top)..<max(max(0, top), min(height, bottom)) {
             let sourceRow = (((row - origin.y) % spanY + spanY) % spanY / scale) * tile.width
             for column in max(0, left)..<max(max(0, left), min(width, right)) {
                 pixels[row * width + column] =
                     tile.pixels[sourceRow + ((column - origin.x) % spanX + spanX) % spanX / scale]
+            }
+        }
+    }
+
+    // An unscaled tile, copied a run of its columns at a time. At scale 1 the canvas starts at the corner.
+    private mutating func tileRows(_ tile: IndexedImage, columns: Range<Int>, rows: Range<Int>) {
+        let width = width
+        pixels.withUnsafeMutableBufferPointer { pixels in
+            tile.pixels.withUnsafeBufferPointer { source in
+                guard let pixels = pixels.baseAddress, let source = source.baseAddress else { return }
+                for row in rows {
+                    let line = source + (row % tile.height) * tile.width
+                    var column = columns.lowerBound
+                    while column < columns.upperBound {
+                        let offset = column % tile.width
+                        let count = min(tile.width - offset, columns.upperBound - column)
+                        (pixels + row * width + column).update(from: line + offset, count: count)
+                        column += count
+                    }
+                }
             }
         }
     }

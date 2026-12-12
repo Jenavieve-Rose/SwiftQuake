@@ -55,6 +55,8 @@ public final class MetalRenderer {
     public var settings = RendererSettings()
     public var resolution = RenderResolution.classic
     public var display = DisplayOptions()
+    /// Keep each frame's targets so `readTargets` can copy them: for tests and tools, at a cost in GPU time.
+    public var keepsTargets = false
 
     let pipelines: RenderPipelines
     let arenas: [UploadArena]
@@ -157,9 +159,9 @@ public final class MetalRenderer {
             overlayOffset: try arena.append(layer),
             uniformsOffset: try arena.append(
                 ScreenUniforms(viewRect: .zero, renderSize: canvasSize(scale: scale), warp: .zero)))
-        encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer)
+        if keepsTargets { encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer) }
         return try encodePresent(
-            palette: palette, layout: layout, arena: arena, targets: targets, target: target,
+            screen, palette: palette, layout: layout, arena: arena, targets: targets, target: target,
             commandBuffer: commandBuffer)
     }
 
@@ -177,9 +179,9 @@ public final class MetalRenderer {
         let plan = try FramePlan.build(frame, view: view, level: level, renderer: self, arena: arena)
         let screen = try composeLayer(frame, view: view, arena: arena)
         encodeScene(plan, view: view, level: level, arena: arena, targets: targets, commandBuffer: commandBuffer)
-        encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer)
+        if keepsTargets { encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer) }
         return try encodePresent(
-            palette: frame.palette, layout: layout, arena: arena, targets: targets, target: target,
+            screen, palette: frame.palette, layout: layout, arena: arena, targets: targets, target: target,
             commandBuffer: commandBuffer)
     }
 
@@ -229,8 +231,9 @@ public final class MetalRenderer {
     func prepareTargets(for layout: PresentationLayout) throws(MetalRendererError) {
         canvas = canvasGeometry(for: layout)
         let size = renderSize(for: layout)
-        if let targets, targets.matches(width: size.width, height: size.height) { return }
-        targets = try SceneTargets(device: device, width: size.width, height: size.height)
+        if let targets, targets.matches(width: size.width, height: size.height, isReadable: keepsTargets) { return }
+        targets = try SceneTargets(
+            device: device, width: size.width, height: size.height, isReadable: keepsTargets)
     }
 
     /// Uploads a new level's brush models, releasing the previous level's.

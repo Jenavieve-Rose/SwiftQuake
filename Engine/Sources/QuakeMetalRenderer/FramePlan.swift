@@ -103,7 +103,6 @@ struct FrameBuilder {
         let scale = view.renderScale
         var sky = level.sky
         sky.setFrame(clientTime: frame.hud.time)
-        sky.make()
         let lights = frame.lights.prefix(DynamicLightMarks.capacity)
         let scene = SceneUniforms(
             worldToClip: worldToClip, eye: SIMD4(frame.camera.origin, 1), forward: SIMD4(view.orientation.forward, 0),
@@ -128,17 +127,6 @@ struct FrameBuilder {
         }
         plan.lightsOffset = try arena.append(
             records.isEmpty ? [LightRecord(originRadius: .zero, minimumLight: .zero)] : records)
-        plan.skyOffset = try arena.append(Self.compactTile(sky))
-    }
-
-    // The composed tile is 128 rows of 256 bytes with the sky in the first 128 of each; the shader reads 128.
-    private static func compactTile(_ sky: SkyLayer) -> [UInt8] {
-        var tile = [UInt8](repeating: 0, count: SkyLayer.size * SkyLayer.size)
-        for row in 0..<SkyLayer.size {
-            for column in 0..<SkyLayer.size {
-                tile[row * SkyLayer.size + column] = sky.tile[row * SkyLayer.size * 2 + column]
-            }
-        }
-        return tile
+        plan.skyOffset = try arena.append(sky.composedTile())
     }
 }

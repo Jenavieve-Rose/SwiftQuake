@@ -50,22 +50,12 @@ enum ShaderSource {
             return { draw.modelToClip * v.position, v.texel, v.face };
         }
 
-        // R_BuildLightMap and R_AddDynamicLights for one lightmap sample: 8.8 shade, bright is low.
-        static uint lightSample(FaceRecord face, int2 cell, int columns, int rows, uint lightBits,
-                                device const uchar *lighting, constant int *styles,
-                                constant LightRecord *lights, constant SceneUniforms &scene) {
-            if (scene.settings.w == 0) return 0;
-            uint block = uint(scene.settings.z) << 8;
-            if (face.lighting.x >= 0) {
-                int sample = face.lighting.x + cell.y * columns + cell.x;
-                for (int slot = 0; slot < face.lighting.y; ++slot) {
-                    uint style = face.styles[slot];
-                    uint scale = style < 64 ? uint(styles[style]) : 0;
-                    block += uint(lighting[sample + slot * columns * rows]) * scale;
-                }
-            }
-            for (uint number = 0; number < uint(scene.settings.x); ++number) {
-                if ((lightBits & (1u << number)) == 0) continue;
+        // R_AddDynamicLights for the four lightmap samples around a pixel.
+        static uint4 addDynamicLights(uint4 blocks, device const FaceRecord &face, int2 cell, uint lightBits,
+                                      constant LightRecord *lights) {
+            while (lightBits != 0) {
+                uint number = ctz(lightBits);
+                lightBits &= lightBits - 1;
                 LightRecord light = lights[number];
                 float distance = dot(light.originRadius.xyz, face.plane.xyz) - face.plane.w;
                 float radius = light.originRadius.w - fabs(distance);
@@ -74,37 +64,56 @@ enum ShaderSource {
                 float3 impact = light.originRadius.xyz - face.plane.xyz * distance;
                 float localS = dot(impact, face.sAxis.xyz) + face.sAxis.w - float(face.lightGrid.x);
                 float localT = dot(impact, face.tAxis.xyz) + face.tAxis.w - float(face.lightGrid.y);
-                int t = abs(int(localT - float(cell.y * 16)));
-                int s = abs(int(localS - float(cell.x * 16)));
-                float falloff = float(s > t ? s + (t >> 1) : t + (s >> 1));
-                if (falloff < reach) {
-                    float brighter = float(block) + (radius - falloff) * 256.0f;
-                    block = brighter >= 4294967040.0f ? 0xFFFFFFFFu : uint(max(brighter, 0.0f));
+                for (uint corner = 0; corner < 4; ++corner) {
+                    int2 at = cell + int2(corner & 1, corner >> 1);
+                    int t = abs(int(localT - float(at.y * 16)));
+                    int s = abs(int(localS - float(at.x * 16)));
+                    float falloff = float(s > t ? s + (t >> 1) : t + (s >> 1));
+                    if (falloff < reach) {
+                        float brighter = float(blocks[corner]) + (radius - falloff) * 256.0f;
+                        blocks[corner] = brighter >= 4294967040.0f ? 0xFFFFFFFFu : uint(max(brighter, 0.0f));
+                    }
                 }
             }
-            int shade = (255 * 256 - as_type<int>(block)) >> 2;
-            return uint(max(shade, 64));
+            return blocks;
+        }
+
+        // R_BuildLightMap for the four lightmap samples around a pixel (top left, top right, bottom left,
+        // bottom right): 8.8 shades, bright is low.
+        static uint4 lightSamples(device const FaceRecord &face, int2 cell, uint lightBits,
+                                  device const uchar *lighting, constant int *styles,
+                                  constant LightRecord *lights, constant SceneUniforms &scene) {
+            if (scene.settings.w == 0) return uint4(0);
+            uint4 blocks = uint4(uint(scene.settings.z) << 8);
+            int2 grid = (face.lightGrid.zw >> 4) + 1;
+            int4 source = face.lighting;
+            if (source.x >= 0) {
+                device const uchar *sample = lighting + source.x + cell.y * grid.x + cell.x;
+                uint4 faceStyles = face.styles;
+                for (int slot = 0; slot < source.y; ++slot) {
+                    uint style = faceStyles[slot];
+                    if (style < 64) {
+                        uint4 corners = uint4(sample[0], sample[1], sample[grid.x], sample[grid.x + 1]);
+                        blocks += corners * uint(styles[style]);
+                    }
+                    sample += grid.x * grid.y;
+                }
+            }
+            if (lightBits != 0) blocks = addDynamicLights(blocks, face, cell, lightBits, lights);
+            return uint4(max((255 * 256 - as_type<int4>(blocks)) >> 2, int4(64)));
         }
 
         // R_DrawSurfaceBlock8: corners stepped down both sides of the block, then right to left across it.
-        static uint blockLight(FaceRecord face, int2 cache, uint mip, uint lightBits, device const uchar *lighting,
-                               constant int *styles, constant LightRecord *lights, constant SceneUniforms &scene) {
+        static uint blockLight(device const FaceRecord &face, int2 cache, uint mip, uint lightBits,
+                               device const uchar *lighting, constant int *styles, constant LightRecord *lights,
+                               constant SceneUniforms &scene) {
             int shift = 4 - int(mip);
             int size = 1 << shift;
-            int columns = (face.lightGrid.z >> 4) + 1;
-            int rows = (face.lightGrid.w >> 4) + 1;
-            int2 cell = cache >> shift;
             int2 within = cache & (size - 1);
-            uint topLeft = lightSample(face, cell, columns, rows, lightBits, lighting, styles, lights, scene);
-            uint topRight = lightSample(face, cell + int2(1, 0), columns, rows, lightBits, lighting, styles, lights, scene);
-            uint bottomLeft = lightSample(face, cell + int2(0, 1), columns, rows, lightBits, lighting, styles, lights, scene);
-            uint bottomRight = lightSample(face, cell + int2(1, 1), columns, rows, lightBits, lighting, styles, lights, scene);
-            uint leftStep = (bottomLeft - topLeft) >> uint(shift);
-            uint rightStep = (bottomRight - topRight) >> uint(shift);
-            uint left = topLeft + uint(within.y) * leftStep;
-            uint right = topRight + uint(within.y) * rightStep;
-            uint step = as_type<uint>(as_type<int>(left - right) >> shift);
-            return right + uint(size - 1 - within.x) * step;
+            uint4 corners = lightSamples(face, cache >> shift, lightBits, lighting, styles, lights, scene);
+            uint2 sides = corners.xy + uint(within.y) * ((corners.zw - corners.xy) >> uint(shift));
+            uint step = as_type<uint>(as_type<int>(sides.x - sides.y) >> shift);
+            return sides.y + uint(size - 1 - within.x) * step;
         }
 
         // D_Sky_uv_To_st at this pixel's place on the 320 by 200 screen, then the 128 by 128 tile.
@@ -122,7 +131,8 @@ enum ShaderSource {
         }
 
         // Turbulent8: each coordinate pushed along by the sine of the other, in a 64 by 64 texture.
-        static uint turbulentIndex(float2 texel, FaceRecord face, TextureRecord texture, device const uchar *texels,
+        static uint turbulentIndex(float2 texel, device const FaceRecord &face,
+                                   device const TextureRecord &texture, device const uchar *texels,
                                    device const int *ripple, int phase) {
             int mask = (128 << 16) - 1;
             int s = int((texel.x - float(face.lightGrid.x)) * 65536.0f) & mask;
@@ -146,25 +156,33 @@ enum ShaderSource {
                                            device const uchar *skyTile [[buffer(9)]],
                                            device const int *ripple [[buffer(10)]],
                                            constant DrawUniforms &draw [[buffer(11)]]) {
-            FaceRecord face = faces[in.face];
+            device const FaceRecord &face = faces[in.face];
             FaceFrame state = frames[in.face - draw.identity.y];
+            int kind = face.lighting.z;
             IndexOutput out;
             out.object = draw.identity.x | in.face;
-            if (face.lighting.z == 1) {
+            if (kind == 1) {
                 out.index = skyIndex(in.position.xy, scene, skyTile);
                 return out;
             }
-            TextureRecord texture = textures[state.texture];
-            if (face.lighting.z == 2) {
+            device const TextureRecord &texture = textures[state.texture];
+            if (kind == 2) {
                 out.index = turbulentIndex(in.texel, face, texture, texels, ripple, scene.settings.y);
                 return out;
             }
             uint mip = state.mipLevel;
-            int2 minimum = face.lightGrid.xy >> mip;
-            int2 size = max(face.lightGrid.zw >> mip, int2(1));
+            int4 grid = face.lightGrid;
+            int2 minimum = grid.xy >> mip;
+            int2 size = max(grid.zw >> mip, int2(1));
             int2 cache = clamp(int2(floor(in.texel / float(1u << mip))) - minimum, int2(0), size - 1);
             int2 textureSize = max(int2(texture.size >> mip), int2(1));
-            int2 wrapped = ((minimum + cache) % textureSize + textureSize) % textureSize;
+            int2 wrapped = minimum + cache;
+            if (all((textureSize & (textureSize - 1)) == 0)) {
+                wrapped &= textureSize - 1;
+            } else {
+                wrapped %= textureSize;
+                wrapped += select(int2(0), textureSize, wrapped < 0);
+            }
             uint color = texels[texture.mipOffsets[mip] + uint(wrapped.y * textureSize.x + wrapped.x)];
             uint light = blockLight(face, cache, mip, state.lightBits, lighting, styles, lights, scene);
             out.index = colormap[(light & 0xFF00u) + color];

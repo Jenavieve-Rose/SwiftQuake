@@ -201,16 +201,18 @@ extension MetalRenderer {
             dark.withUnsafeBufferPointer { dark in
                 light.withUnsafeBufferPointer { light in
                     guard let bareDark, let bareLight else {
-                        for index in 0..<dark.count where dark[index] == light[index] {
-                            values[index] = UInt16(dark[index])
+                        for index in 0..<dark.count {
+                            let drawn = UInt16(truncatingIfNeeded: dark[index])
+                            values[index] = dark[index] == light[index] ? drawn : 256
                         }
                         return
                     }
                     bareDark.withUnsafeBufferPointer { bareDark in
                         bareLight.withUnsafeBufferPointer { bareLight in
-                            for index in 0..<dark.count where dark[index] == light[index] {
-                                let see = bareDark[index] == bareLight[index] ? 0 : 512
-                                values[index] = UInt16(see) + UInt16(dark[index])
+                            for index in 0..<dark.count {
+                                let see: UInt16 = bareDark[index] == bareLight[index] ? 0 : 512
+                                let drawn = see | UInt16(truncatingIfNeeded: dark[index])
+                                values[index] = dark[index] == light[index] ? drawn : 256
                             }
                         }
                     }
@@ -241,7 +243,7 @@ extension MetalRenderer {
     /// The present pass, with the drawable asked for only now: the screen through the palette, letterboxed.
     /// The drawable is shown when the frame is committed (`GPUCommands.commit`).
     func encodePresent(
-        palette: [UInt8], layout: PresentationLayout, arena: UploadArena, targets: SceneTargets,
+        _ layer: ScreenLayer, palette: [UInt8], layout: PresentationLayout, arena: UploadArena, targets: SceneTargets,
         target: any PresentationTarget, commandBuffer: any MTL4CommandBuffer
     ) throws(MetalRendererError) -> FrameOutcome {
         var colors = palette
@@ -267,9 +269,17 @@ extension MetalRenderer {
                 x: max(image.x, 0), y: max(image.y, 0), width: min(image.width, texture.width - max(image.x, 0)),
                 height: min(image.height, texture.height - max(image.y, 0))))
         encoder.setArgumentTable(fragmentArguments, stages: .fragment)
-        encoder.setRenderPipelineState(pipelines.present)
-        fragmentArguments.bind(targets.screen, at: 0)
-        fragmentArguments.bind(targets.veil, at: 1)
+        if let screen = targets.screen, let veil = targets.veil {
+            encoder.setRenderPipelineState(pipelines.present)
+            fragmentArguments.bind(screen, at: 0)
+            fragmentArguments.bind(veil, at: 1)
+        } else {
+            encoder.setRenderPipelineState(pipelines.composePresent)
+            fragmentArguments.bind(targets.index, at: 0)
+            fragmentArguments.bind(arena.buffer, offset: layer.overlayOffset, at: 3)
+            fragmentArguments.bind(screenRipple, at: 4)
+            fragmentArguments.bind(arena.buffer, offset: layer.uniformsOffset, at: 5)
+        }
         fragmentArguments.bind(arena.buffer, offset: paletteOffset, at: 0)
         fragmentArguments.bind(arena.buffer, offset: rectOffset, at: 1)
         fragmentArguments.bind(arena.buffer, offset: alphaOffset, at: 2)

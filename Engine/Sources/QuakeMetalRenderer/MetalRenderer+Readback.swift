@@ -27,7 +27,9 @@ extension MetalRenderer {
 
     /// Copies the last frame's targets to the CPU, waiting for the copy to finish.
     public func readTargets() throws(MetalRendererError) -> TargetSnapshot {
-        guard let targets else { throw .unavailable("a drawn frame to read") }
+        guard let targets, let screen = targets.screen else {
+            throw .unavailable("a drawn frame to read (keepsTargets is off)")
+        }
         let count = targets.width * targets.height
         let indexBuffer = try readBuffer(count, label: "Index read-back")
         let objectBuffer = try readBuffer(count * 4, label: "Object read-back")
@@ -45,7 +47,7 @@ extension MetalRenderer {
             Self.copy(targets.index, bytesPerPixel: 1, to: indexBuffer, copier: copier)
             Self.copy(targets.object, bytesPerPixel: 4, to: objectBuffer, copier: copier)
             Self.copy(targets.depth, bytesPerPixel: 4, to: depthBuffer, copier: copier)
-            Self.copy(targets.screen, bytesPerPixel: 1, to: screenBuffer, copier: copier)
+            Self.copy(screen, bytesPerPixel: 1, to: screenBuffer, copier: copier)
             copier.endEncoding()
         }
         return TargetSnapshot(
