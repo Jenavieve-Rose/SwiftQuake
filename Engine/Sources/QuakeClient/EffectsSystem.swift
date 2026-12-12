@@ -37,6 +37,8 @@ struct EffectsSystem: Sendable {
         var behaviour: Behaviour
         /// Position along the colour ramp.
         var ramp: Float = 0
+        /// How far it moved at the end of the last frame.
+        var step = SIMD3<Float>.zero
     }
 
     struct Beam: Sendable {
@@ -92,9 +94,9 @@ struct EffectsSystem: Sendable {
     }
 
     /// Removes expired particles, returns what is drawn this frame, then moves every particle.
-    mutating func advanceParticles(time: Double, frameTime: Float) -> [Particle] {
+    mutating func advanceParticles(time: Double, frameTime: Float) -> [ActiveParticle] {
         particles.removeAll { Double($0.dieTime) < time }
-        let drawn = particles.reversed().map(\.particle)
+        let drawn = Array(particles.reversed())
         for index in particles.indices {
             Self.move(&particles[index], frameTime: frameTime)
         }
@@ -114,7 +116,8 @@ struct EffectsSystem: Sendable {
     }
 
     private static func move(_ particle: inout ActiveParticle, frameTime: Float) {
-        particle.particle.origin += particle.velocity * frameTime
+        particle.step = particle.velocity * frameTime
+        particle.particle.origin += particle.step
         let gravity = frameTime * 40  // sv_gravity 800 × 0.05.
         let drag = 4 * frameTime
         switch particle.behaviour {

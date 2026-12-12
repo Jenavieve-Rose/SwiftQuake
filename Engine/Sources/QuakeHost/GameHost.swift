@@ -48,6 +48,14 @@ public struct GameHost: Sendable {
         pendingEvents.append(event)
     }
 
+    /// Mouse motion the next frame will hand to the game (`IN_Move` runs while the keys go to the game).
+    var pendingPointerMotion: SIMD2<Double> {
+        guard screen.destination == .game else { return .zero }
+        return pendingEvents.reduce(into: .zero) { motion, event in
+            if case .pointerMotion(let delta) = event { motion += delta }
+        }
+    }
+
     /// Releases every key that is down as the window loses focus, so no movement sticks on return.
     ///
     /// Queued input is dropped, and each key that is down sends the commands its release would.

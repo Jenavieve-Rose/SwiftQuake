@@ -39,20 +39,26 @@ public struct RenderFrame: Sendable {
     /// The host frame that produced it.
     public let number: Int
     public let world: ClientWorld
-    public let camera: Camera
-    public let viewLeaf: Int
-    public let potentiallyVisibleSet: PotentiallyVisibleSet
+    public internal(set) var camera: Camera
+    /// The pitch and yaw the mouse turned the view by in this frame.
+    let mouseTurn: SIMD2<Float>
+    public internal(set) var viewLeaf: Int
+    public internal(set) var potentiallyVisibleSet: PotentiallyVisibleSet
     /// Every entity with a model, by number: the world, the player and the rest.
-    public let entities: [EntityPose]
+    public internal(set) var entities: [EntityPose]
+    /// The first entity number of a beam segment, above every real entity at this level's limits.
+    let beamSegmentBase: Int
     /// Moving entities and beam segments to draw, at most 256 (`cl_visedicts`). The player is left out.
-    public let visibleEntities: [EntityPose]
+    public internal(set) var visibleEntities: [EntityPose]
     public let staticEntities: [StaticEntity]
     /// The weapon in front of the camera, if the player holds one.
-    public let viewWeapon: EntityPose?
+    public internal(set) var viewWeapon: EntityPose?
     /// False when the weapon is hidden: the player is dead or invisible.
     public let drawsViewWeapon: Bool
-    public let lights: [DynamicLight]
-    public let particles: [Particle]
+    public internal(set) var lights: [DynamicLight]
+    public internal(set) var particles: [Particle]
+    /// How far each particle moved to get here from the frame before.
+    let particleSteps: [SIMD3<Float>]
     /// The brightness of each of the 64 light styles this frame; 256 is normal.
     public let lightStyleValues: [Int]
     /// 256 RGB triples with the damage, bonus, contents and powerup tints applied.
@@ -78,10 +84,12 @@ extension RenderFrame {
     public func level(seenFrom camera: Camera) throws -> RenderFrame {
         let leaf = world.map.leafIndex(containing: camera.origin)
         return RenderFrame(
-            number: number, world: world, camera: camera, viewLeaf: leaf,
+            number: number, world: world, camera: camera, mouseTurn: .zero, viewLeaf: leaf,
             potentiallyVisibleSet: try world.map.potentiallyVisibleSet(fromLeaf: leaf), entities: [],
-            visibleEntities: [], staticEntities: [], viewWeapon: nil, drawsViewWeapon: false, lights: [],
-            particles: [], lightStyleValues: lightStyleValues, palette: palette, interpolationFraction: 1, hud: hud,
+            beamSegmentBase: beamSegmentBase, visibleEntities: [], staticEntities: [], viewWeapon: nil,
+            drawsViewWeapon: false, lights: [],
+            particles: [], particleSteps: [], lightStyleValues: lightStyleValues, palette: palette,
+            interpolationFraction: 1, hud: hud,
             sounds: [], staticSounds: [], cdTrack: cdTrack, loopTrack: loopTrack)
     }
 }

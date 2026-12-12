@@ -41,6 +41,8 @@ public struct GameClient: Sendable {
     var view = ViewCalculator()
     var commands = CommandBuffer()
     var levelCount = 0
+    /// The pitch and yaw the mouse has turned the view by since the last frame was made.
+    var mouseTurn = SIMD2<Float>.zero
 
     /// The sign-on stage, 0 to `signedOn` (`cls.signon`). It survives level changes, as in WinQuake.
     public internal(set) var signOn = 0

@@ -54,6 +54,10 @@ public enum HostVariables {
     public static let showFPS = ConsoleVariable(
         "scr_showfps", defaultValue: "0", kind: .toggle, flags: .archive,
         help: "1 shows the frame rate in the screen's top right corner")
+    /// Drawing between host frames (`MotionSmoother`).
+    public static let smoothMotion = ConsoleVariable(
+        "cl_smoothmotion", defaultValue: "1", kind: .toggle, flags: .archive,
+        help: "1 draws between game frames on screens faster than 72 Hz; 0 is WinQuake's pace")
     public static let spatialSound = ConsoleVariable(
         "snd_spatial", defaultValue: "0", kind: .toggle, flags: .archive,
         help: "1 places sounds around the listener; 0 is WinQuake's stereo panning")
@@ -75,6 +79,6 @@ public enum HostVariables {
             ClientVariables.lookStrafe, consoleSpeed, notifyTime, crosshair, crosshairX, crosshairY,
             ClientVariables.wheelWeapons, ServerVariable.hostName, videoMode, defaultVideoMode, integerScale,
             fullScreen, fill, resolution, hudStyle, hudScale, statusBarAlpha, softwareHUDScale, showFPS,
-            spatialSound, width, height,
+            smoothMotion, spatialSound, width, height,
         ]
 }

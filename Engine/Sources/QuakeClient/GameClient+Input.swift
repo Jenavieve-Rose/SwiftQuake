@@ -114,13 +114,27 @@ extension GameClient {
             move.y += settings.mouseSide * motion.x
         } else {
             state.viewAngles.y -= settings.mouseYaw * motion.x
+            mouseTurn.y -= settings.mouseYaw * motion.x
         }
         if isLooking { stopPitchDrift() }
         if isLooking && !isStrafing {
-            state.viewAngles.x = min(max(state.viewAngles.x + settings.mousePitch * motion.y, -70), 80)
+            let pitch = state.viewAngles.x
+            state.viewAngles.x = min(max(pitch + settings.mousePitch * motion.y, -70), 80)
+            mouseTurn.x += state.viewAngles.x - pitch
         } else {
             move.x -= settings.mouseForward * motion.y
         }
+    }
+
+    /// The pitch and yaw `mouse` would turn the view by if it were sent now, for drawing the view between host
+    /// frames. It changes nothing: the next move turns the view by the same amount.
+    public func turn(by mouse: SIMD2<Float>, controls: some MoveControls, settings: MoveSettings) -> SIMD2<Float> {
+        guard showsPlayerView, !usesRecordedAngles, mouse != .zero else { return .zero }
+        var preview = self
+        preview.mouseTurn = .zero
+        var move = SIMD3<Float>.zero
+        preview.applyMouse(mouse, to: &move, controls: controls, settings: settings)
+        return preview.mouseTurn
     }
 
     // MARK: View angles
