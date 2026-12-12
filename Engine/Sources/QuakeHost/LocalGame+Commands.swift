@@ -51,6 +51,8 @@ extension LocalGame {
             ("sw_hudscale", "1", true),
             // A Mac addition from later engines: the frame rate in the screen's top right corner, 1 on, 0 off.
             ("scr_showfps", "0", true),
+            // Draw between host frames on screens faster than 72 Hz (MotionSmoother): 1 on, 0 as WinQuake.
+            ("cl_smoothmotion", "1", true),
             // Spatial sound: 1 places each sound in the world around the listener (headphones or speakers),
             // 0 is WinQuake's stereo panning.
             ("snd_spatial", "0", true),

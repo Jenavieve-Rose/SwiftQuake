@@ -20,6 +20,7 @@ public struct GameSession: Sendable {
     public var framesPerSecond: Int?
     /// How much of the game's console output has been passed to the client's console.
     private var consoleOutputShown = 0
+    private var smoother = MotionSmoother()
 
     /// Loads `progs.dat` and registers the game's commands and variables on the console.
     /// `transport` opens UDP sockets for network play; pass `nil` to play only locally (`-nolan`).
@@ -103,7 +104,9 @@ public struct GameSession: Sendable {
     public mutating func advance(by delta: Float) -> HostFrame? {
         host.role = game.hostRole
         host.isTimedemo = game.timedemo != nil
+        let shown = game.latestRenderFrame
         let frame = host.advance(by: delta, running: &game)
+        smoother.advance(by: delta, ranFrame: frame != nil, replacing: shown)
         let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
         consoleOutputShown = game.consoleOutput.count
         if !printed.isEmpty { game.client.appendPrinted(printed) }
@@ -118,9 +121,13 @@ public struct GameSession: Sendable {
         game.multiplayer.isListening = false
     }
 
-    /// The latest level frame with the console line, chat line and menu added; `nil` before a level is shown.
+    /// The level as this screen refresh shows it, with the console line, chat line and menu added; `nil` before
+    /// a level is shown. On a screen faster than the host it is part of the way between the last two frames.
     public var displayFrame: RenderFrame? {
         guard var frame = game.latestRenderFrame else { return nil }
+        if smoothsMotion {
+            frame = frame.drawn(since: smoother.previous, fraction: smoother.fraction, turn: pendingTurn)
+        }
         frame.hud.screen = screenInput(consoleHeight: frame.hud.consoleHeight)
         frame.hud.teamPlay = teamPlay
         frame.palette = GammaTable.apply(gamma: gamma, to: frame.palette)
@@ -143,6 +150,20 @@ public struct GameSession: Sendable {
                 let color = game.assets.palette.colors[index]
                 return [color.x, color.y, color.z]
             })
+    }
+
+    /// `cl_smoothmotion`; a `timedemo` draws each of its frames once, as recorded.
+    private var smoothsMotion: Bool {
+        game.timedemo == nil
+            && QuakeNumber.value(of: host.interpreter.variables.value(named: "cl_smoothmotion") ?? "0") != 0
+    }
+
+    /// How far the mouse has turned the view since the last host frame.
+    private var pendingTurn: SIMD2<Float> {
+        guard game.demo == nil else { return .zero }
+        return game.client.turn(
+            by: SIMD2<Float>(host.pendingPointerMotion), controls: host.buttons,
+            settings: MoveSettings(host.interpreter.variables))
     }
 
     /// `teamplay`, which the status bar reads on the client's machine.

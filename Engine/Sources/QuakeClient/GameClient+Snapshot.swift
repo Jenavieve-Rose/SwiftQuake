@@ -18,13 +18,15 @@ extension GameClient {
             delta: delta, base: assets.palette)
         if isSignedOn { effects.decayLights(time: state.time, frameTime: frameTime) }
         let weapon = view.weapon
+        defer { mouseTurn = .zero }
         return RenderFrame(
-            number: frameNumber, world: world, camera: camera, viewLeaf: viewLeaf,
+            number: frameNumber, world: world, camera: camera, mouseTurn: mouseTurn, viewLeaf: viewLeaf,
             potentiallyVisibleSet: try world.map.potentiallyVisibleSet(fromLeaf: viewLeaf),
             entities: state.entities.map(\.pose).filter { $0.model != 0 }, visibleEntities: visible,
             staticEntities: state.staticEntities, viewWeapon: weapon,
             drawsViewWeapon: weapon != nil && state.stats[.health] > 0 && !state.items.contains(.invisibility),
-            lights: lights, particles: particles, lightStyleValues: lightStyleValues(), palette: palette,
+            lights: lights, particles: particles.map(\.particle),
+            particleSteps: particles.map(\.step), lightStyleValues: lightStyleValues(), palette: palette,
             interpolationFraction: fraction, hud: hudState(), sounds: state.sounds, staticSounds: state.staticSounds,
             cdTrack: state.cdTrack, loopTrack: state.loopTrack)
     }

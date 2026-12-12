@@ -194,6 +194,8 @@ Any format macOS can decode plays: WAV, AIFF, FLAC, Apple Lossless, AAC/M4A, MP3
 
 `timedemo demo1` in the console plays a demo as fast as the Mac can draw it and prints the frame rate when it ends, as in *WinQuake*; `playdemo` and `stopdemo` work too. `scr_showfps 1` shows the frame rate in the top right corner (off by default).
 
+The game runs at most 72 times a second, as *WinQuake* does, but on a faster screen the picture moves on every refresh: the view, monsters, doors, shots and particles are drawn part of the way between the last two game frames, and the mouse turns the view at once. A 120 Hz display gets 120 pictures a second while physics and QuakeC keep the pace they always had, so mods play the same. `cl_smoothmotion 0` turns this off.
+
 **Options → Spatial Sound** (`snd_spatial 1`) places each sound in the world around you, for headphones or speakers. It keeps *WinQuake*'s channels, volumes and distance falloff; your own sounds, the ambients and the music stay in the stereo mix. It is off by default, and with it off the mix is *WinQuake*'s, byte for byte.
 
 ## How the engine works
