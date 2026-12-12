@@ -12,6 +12,8 @@ import simd
 struct BrushGeometry: Sendable {
     let vertices: [WorldVertex]
     let indices: [UInt32]
+    /// The run of `vertices` each face's loop fills, in the map's corner order; empty for a face not drawn.
+    let faceVertexRanges: [Range<Int>]
     /// The run of `indices` each face owns, by face number.
     let faceIndexRanges: [Range<Int>]
     let faces: [FaceRecord]
@@ -26,14 +28,18 @@ struct BrushGeometry: Sendable {
         var vertices: [WorldVertex] = []
         var indices: [UInt32] = []
         var ranges: [Range<Int>] = []
+        var vertexRanges: [Range<Int>] = []
         for face in map.faces.indices {
             let start = indices.count
+            let firstVertex = vertices.count
             Self.triangulate(face: face, map: map, vertices: &vertices, indices: &indices)
             ranges.append(start..<indices.count)
+            vertexRanges.append(firstVertex..<vertices.count)
         }
         self.vertices = vertices
         self.indices = indices
         faceIndexRanges = ranges
+        faceVertexRanges = vertexRanges
         faces = map.faces.indices.map { Self.record(face: $0, map: map, surfaces: surfaces) }
         (textures, texels) = Self.packTextures(surfaces.textures)
         self.surfaces = surfaces

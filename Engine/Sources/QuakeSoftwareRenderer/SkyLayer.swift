@@ -68,6 +68,30 @@ package struct SkyLayer: Sendable {
         }
     }
 
+    /// R_MakeSky's tile alone, 128 bytes a row, without changing the layer.
+    package func composedTile() -> [UInt8] {
+        let shift = Int(Int32(saturating: time * Self.speed))
+        let rowLength = Self.size * 2
+        return [UInt8](unsafeUninitializedCapacity: Self.size * Self.size) { result, count in
+            tile.withUnsafeBufferPointer { tile in
+                lower.withUnsafeBufferPointer { lower in
+                    lowerMask.withUnsafeBufferPointer { lowerMask in
+                        for row in 0..<Self.size {
+                            let base = ((row + shift) & Self.mask) * Self.lowerRowLength
+                            let upper = row * rowLength + Self.size
+                            for column in 0..<Self.size {
+                                let offset = base + ((column + shift) & Self.mask)
+                                result[row * Self.size + column] =
+                                    (tile[upper + column] & lowerMask[offset]) | lower[offset]
+                            }
+                        }
+                    }
+                }
+            }
+            count = Self.size * Self.size
+        }
+    }
+
     /// D_Sky_uv_To_st: the tile coordinates in 16.16 under a screen pixel.
     package func textureCoordinates(u: Int32, v: Int32, view: ViewOrientation, projection: ViewProjection) -> (
         Int32, Int32

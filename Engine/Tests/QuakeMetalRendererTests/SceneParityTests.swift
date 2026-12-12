@@ -28,6 +28,7 @@ struct SceneParityTests {
         let assets = try MetalTestSupport.assets()
         let software = try SoftwareRenderer(assets: assets)
         let metal = try MetalRenderer(assets: assets)
+        metal.keepsTargets = true
         software.settings.notifyTime = 0
         metal.settings.notifyTime = 0
         let recorder = StageRecorder()

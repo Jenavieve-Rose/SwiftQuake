@@ -80,6 +80,7 @@ struct FrameLifetimeTests {
         let assets = try MetalTestSupport.assets()
         let frame = try #require(try Self.firstFrame(of: "demo1", assets: assets))
         let renderer = try MetalRenderer(assets: assets)
+        renderer.keepsTargets = true
         let sizes: [(RenderResolution, Int, Int, Int, Int)] = [
             (.classic, 640, 480, 320, 200), (.native, 640, 480, 640, 480), (.native, 1000, 500, 667, 500),
             (.classic, 1000, 500, 320, 200),

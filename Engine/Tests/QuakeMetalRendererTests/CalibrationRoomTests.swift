@@ -86,6 +86,7 @@ struct CalibrationRoomTests {
         let renderer = try renderer()
         let target = try OffscreenPresentationTarget(device: renderer.device, width: 320, height: 240)
         let palette = MetalTestSupport.paletteBytes(try MetalTestSupport.assets().palette)
+        renderer.keepsTargets = true
         #expect(try renderer.renderCalibration(panels, camera: camera, palette: palette, to: target) == .rendered)
         return try renderer.readTargets()
     }

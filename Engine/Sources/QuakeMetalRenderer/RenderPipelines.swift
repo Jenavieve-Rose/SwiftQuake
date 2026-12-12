@@ -35,6 +35,8 @@ struct RenderPipelines {
     let calibration: any MTLRenderPipelineState
     let compose: any MTLRenderPipelineState
     let present: any MTLRenderPipelineState
+    /// The compose and present passes in one, for frames nobody reads back.
+    let composePresent: any MTLRenderPipelineState
     let layoutProbe: any MTLComputePipelineState
     /// Nearer wins and is written: the world, models and sprites.
     let depthLess: any MTLDepthStencilState
@@ -64,6 +66,9 @@ struct RenderPipelines {
             $0.colorAttachments[1].pixelFormat = TargetFormat.veil
         }
         present = try build.render(vertex: "screenVertex", fragment: "presentFragment") {
+            $0.colorAttachments[0].pixelFormat = TargetFormat.presentation
+        }
+        composePresent = try build.render(vertex: "screenVertex", fragment: "composePresentFragment") {
             $0.colorAttachments[0].pixelFormat = TargetFormat.presentation
         }
         layoutProbe = try build.compute(function: "layoutProbe")

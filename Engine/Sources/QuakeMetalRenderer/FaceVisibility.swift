@@ -72,38 +72,70 @@ enum FaceVisibility {
     }
 
     /// D_MipLevelForScale for a face: its nearest visible corner's inverse depth, after the corners are
-    /// clipped to the frustum, times the mip scale and the texture's density.
-    static func mipLevel(
-        of face: Int, in map: BSPMap, surfaces: BrushSurfaces, modelToWorld: simd_float4x4, view: FrameView
-    ) -> Int {
-        var corners = map.vertexIndices(ofFace: face).map { index -> SIMD3<Float> in
-            let point = modelToWorld * SIMD4(map.vertices[index], 1)
-            return SIMD3(point.x, point.y, point.z)
+    /// clipped to the frustum, times the mip scale and the texture's density. `modelToWorld` is nil for the
+    /// world, whose corners are already placed.
+    static func mipLevel(of face: Int, in geometry: BrushGeometry, modelToWorld: simd_float4x4?, view: FrameView) -> Int
+    {
+        let range = geometry.faceVertexRanges[face]
+        guard !range.isEmpty else { return 0 }
+        // One polygon is clipped back and forth between the two halves. A clip at most doubles the corners, and
+        // adds only one to a convex face, so a face that outgrows its half is not a polygon Quake could load.
+        let capacity = range.count * 2 + 8
+        return withUnsafeTemporaryAllocation(of: SIMD3<Float>.self, capacity: capacity * 2) { storage in
+            guard let base = storage.baseAddress else { return 0 }
+            var corners = base
+            var spare = base + capacity
+            var count = 0
+            for index in range {
+                let vertex = geometry.vertices[index].position
+                let point = modelToWorld.map { $0 * vertex } ?? vertex
+                (corners + count).initialize(to: SIMD3(point.x, point.y, point.z))
+                count += 1
+            }
+            for index in 0..<4 {
+                let plane = view.orientation.clipPlanes[index]
+                guard let kept = clip(corners, count: count, to: plane, into: spare, capacity: capacity) else {
+                    continue
+                }
+                if kept == 0 { return 0 }
+                swap(&corners, &spare)
+                count = kept
+            }
+            var nearest: Float = 0
+            for index in 0..<count {
+                let depth = max(dot(corners[index] - view.camera.origin, view.orientation.forward), nearClip)
+                nearest = max(nearest, 1 / depth)
+            }
+            let surface = geometry.surfaces.surfaces[face].textureInfoIndex
+            return SoftwareRenderer.mipLevel(
+                forScale: nearest * view.mipScale * geometry.surfaces.mipAdjust[surface])
         }
-        for index in 0..<4 {
-            corners = clip(corners, to: view.orientation.clipPlanes[index])
-            if corners.isEmpty { return 0 }
-        }
-        var nearest: Float = 0
-        for corner in corners {
-            let depth = max(dot(corner - view.camera.origin, view.orientation.forward), nearClip)
-            nearest = max(nearest, 1 / depth)
-        }
-        let density = surfaces.mipAdjust[surfaces.surfaces[face].textureInfoIndex]
-        return SoftwareRenderer.mipLevel(forScale: nearest * view.mipScale * density)
     }
 
-    // One step of polygon clipping: the corners on the plane's front, plus each edge's crossing.
-    private static func clip(_ corners: [SIMD3<Float>], to plane: ClipPlane) -> [SIMD3<Float>] {
-        var kept: [SIMD3<Float>] = []
-        for (index, corner) in corners.enumerated() {
-            let next = corners[(index + 1) % corners.count]
+    // One step of polygon clipping: the corners on the plane's front, plus each edge's crossing. Returns how
+    // many corners `kept` holds, or nil when the plane cuts nothing and the polygon stands as it is.
+    private static func clip(
+        _ corners: UnsafeMutablePointer<SIMD3<Float>>, count: Int, to plane: ClipPlane,
+        into kept: UnsafeMutablePointer<SIMD3<Float>>, capacity: Int
+    ) -> Int? {
+        var isCut = false
+        for index in 0..<count where !(dot(corners[index], plane.normal) - plane.distance >= 0) { isCut = true }
+        guard isCut else { return nil }
+        var keptCount = 0
+        func keep(_ corner: SIMD3<Float>) {
+            precondition(keptCount < capacity, "a face with too many corners")
+            (kept + keptCount).initialize(to: corner)
+            keptCount += 1
+        }
+        for index in 0..<count {
+            let corner = corners[index]
+            let next = corners[index + 1 == count ? 0 : index + 1]
             let here = dot(corner, plane.normal) - plane.distance
             let there = dot(next, plane.normal) - plane.distance
-            if here >= 0 { kept.append(corner) }
-            if (here >= 0) != (there >= 0) { kept.append(corner + (next - corner) * (here / (here - there))) }
+            if here >= 0 { keep(corner) }
+            if (here >= 0) != (there >= 0) { keep(corner + (next - corner) * (here / (here - there))) }
         }
-        return kept
+        return keptCount
     }
 }
 

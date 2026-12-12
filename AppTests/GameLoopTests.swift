@@ -91,6 +91,8 @@ struct GameLoopTests {
         first.run(frames: 120)
         if renderer == .metal {
             // Metal draws the view at the window's resolution: the 4:3 image in a 960 by 600 layer is 800 by 600.
+            first.controller.display.metal.keepsTargets = true
+            first.run(frames: 1)
             let drawn = try first.controller.display.metal.readTargets()
             #expect(drawn.width == 800 && drawn.height == 600)
         }
@@ -136,6 +138,7 @@ struct GameLoopTests {
         // A full-screen window covers the display; the layer's pixels are its points times the backing scale.
         harness.target.layer.bounds = CGRect(x: 0, y: 0, width: width, height: height)
         harness.target.layer.contentsScale = scale
+        harness.controller.display.metal.keepsTargets = true
         harness.run(frames: 5)
         let layout = harness.target.layout
         #expect(layout.drawableWidth == Int(width * scale) && layout.drawableHeight == Int(height * scale))

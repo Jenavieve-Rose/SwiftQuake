@@ -42,9 +42,9 @@ extension MetalRenderer {
             overlayOffset: try arena.append(
                 [UInt16](repeating: 256, count: canvas.width * canvas.height)),
             uniformsOffset: try arena.append(calibrationScreen(view)))
-        encodeCompose(layer, targets: targets, arena: arena, commandBuffer: commandBuffer)
+        if keepsTargets { encodeCompose(layer, targets: targets, arena: arena, commandBuffer: commandBuffer) }
         return try encodePresent(
-            palette: palette, layout: target.layout, arena: arena, targets: targets, target: target,
+            layer, palette: palette, layout: target.layout, arena: arena, targets: targets, target: target,
             commandBuffer: commandBuffer)
     }
 
