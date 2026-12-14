@@ -6,7 +6,23 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_Physics_Client`: `PlayerPreThink`, the player's movement, then `PlayerPostThink`.
+    /// Runs one frame of a connected client's physics (`SV_Physics_Client`).
+    ///
+    /// The order is `PlayerPreThink`, the movement for the player's move type, a relink that fires
+    /// touched triggers, then `PlayerPostThink`. A slot with no connected client is skipped. Walking
+    /// players also get the water check, gravity and the stuck check before the move.
+    ///
+    /// ```swift
+    /// for client in 1...maxClients {
+    ///     try runtime.runClientPhysics(EntityID(client), machine: &machine)
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity; its index minus one is the client slot.
+    ///   - machine: The QuakeC machine whose entities and globals the physics reads and changes.
+    /// - Throws: `VirtualMachineError.Fault` when QuakeC faults, or when the entity has a move type this
+    ///   routine doesn't handle.
     mutating func runClientPhysics(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault)
     {
         guard clients[entity.index - 1].isActive else { return }  // Unconnected slot.
@@ -45,8 +61,17 @@ extension ServerRuntime {
         try run(machine.globals[globals.playerPostThink], machine: &machine)
     }
 
-    /// `SV_CheckStuck`: a player stuck in something goes back to its last good origin, or to
-    /// the first free spot up to 17 units above.
+    /// Frees a player stuck inside something (`SV_CheckStuck`).
+    ///
+    /// A player that isn't stuck has its `oldorigin` updated. A stuck one goes back to its last good
+    /// origin, or else to the first free spot found by trying offsets of -1 to 1 units in x and y at each
+    /// height from 0 to 17 units above where it is. If none is free, the origin is left as it was and
+    /// "player is stuck." is printed.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - machine: The machine whose entities hold the player's origin and `oldorigin`.
+    /// - Throws: `VirtualMachineError.Fault` when the collision test or the relink faults.
     private mutating func checkStuck(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError
         .Fault)
     {
@@ -75,8 +100,17 @@ extension ServerRuntime {
         print("player is stuck.\n")
     }
 
-    /// `SV_CheckWater`: sets `waterlevel` from how much of the entity is under water: 1 for the
-    /// feet, 2 for the waist and 3 for the eyes. Returns whether the waist is under.
+    /// Sets the entity's `waterlevel` and `watertype` from how much of it is under water
+    /// (`SV_CheckWater`).
+    ///
+    /// The level is 1 when the feet are under, 2 when the waist is and 3 when the eyes are. A point counts
+    /// as under when its contents are water or anything denser.
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to test.
+    ///   - machine: The machine whose entities supply the origin, bounds and view offset, and receive the
+    ///     two fields.
+    /// - Returns: `true` if the waist is under water (a level above 1); otherwise, `false`.
     mutating func checkWater(_ entity: EntityID, machine: inout VirtualMachine) -> Bool {
         let origin = machine.entities[entity, fields.origin]
         let minimum = machine.entities[entity, fields.minimum]
@@ -101,7 +135,16 @@ extension ServerRuntime {
         return level > 1
     }
 
-    /// `SV_WallFriction`: running into a wall head-on slows the slide along it.
+    /// Slows a player's slide along a wall it runs into head-on (`SV_WallFriction`).
+    ///
+    /// When the view direction faces the wall (the dot product of the wall's normal and the forward vector,
+    /// plus 0.5, is negative), the velocity along the wall is scaled by 1 plus that value. Only `x` and `y`
+    /// change.
+    ///
+    /// - Parameters:
+    ///   - entity: The player whose velocity changes.
+    ///   - trace: The trace that hit the wall; its `planeNormal` is the wall's normal.
+    ///   - entities: The entity store holding the player's view angle and velocity.
     func wallFriction(_ entity: EntityID, trace: TraceResult, entities: inout EntityStore) {
         let forward = CMath.angleVectors(entities[entity, fields.viewAngle]).forward
         let facing = Float(Double(CMath.dot(trace.planeNormal, forward)) + 0.5)
@@ -112,8 +155,18 @@ extension ServerRuntime {
         entities[entity, fields.velocity].y = side.y * (1 + facing)
     }
 
-    /// `SV_TryUnstick`: nudges a player caught on an edge 2 units each way until a move gets
-    /// more than 4 units away.
+    /// Returns the result of a fly move after nudging a player caught on an edge (`SV_TryUnstick`).
+    ///
+    /// The player is pushed 2 units in each of eight horizontal directions in turn, then flown for 0.1
+    /// seconds with the old horizontal velocity. The first try that ends more than 4 units from the start
+    /// in x or y wins. If none does, the velocity is zeroed and the move counts as cornered.
+    ///
+    /// - Parameters:
+    ///   - entity: The player to free.
+    ///   - oldVelocity: The velocity from before the blocked move; only `x` and `y` are used.
+    ///   - machine: The machine whose entities hold the player.
+    /// - Returns: The fly move of the successful nudge, or one blocked as `.cornered` when all fail.
+    /// - Throws: `VirtualMachineError.Fault` when a push or fly move faults.
     mutating func tryUnstick(
         _ entity: EntityID, oldVelocity: SIMD3<Float>, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> FlyMoveResult {

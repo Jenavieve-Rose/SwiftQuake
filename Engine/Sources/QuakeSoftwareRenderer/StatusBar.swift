@@ -8,44 +8,112 @@ import QuakeAssets
 import QuakeClient
 import QuakeFoundation
 
-/// The inventory bits the status bar reads (`IT_*` in quakedef.h).
+/// The bits of the player's item flags that the status bar reads (`IT_*` in `quakedef.h`).
+///
+/// The weapons occupy bits 0 to 7 in the order shotgun, super shotgun, nailgun, super nailgun, grenade
+/// launcher, rocket launcher, lightning gun, so ``shotgun`` shifted left by a weapon's position is its bit.
+/// The status bar tests these against `HUDState.items`.
+///
+/// ```swift
+/// let ownsShotgun = hud.items.rawValue & InventoryBit.shotgun != 0
+/// ```
 enum InventoryBit {
+    /// The shotgun, the first weapon bit (`IT_SHOTGUN`); the other weapons follow it, one bit each.
     static let shotgun: UInt32 = 1
+
+    /// The player has shells (`IT_SHELLS`).
     static let shells: UInt32 = 1 << 8
+
+    /// The player has nails (`IT_NAILS`).
     static let nails: UInt32 = 1 << 9
+
+    /// The player has rockets (`IT_ROCKETS`).
     static let rockets: UInt32 = 1 << 10
+
+    /// The player has cells (`IT_CELLS`).
     static let cells: UInt32 = 1 << 11
+
+    /// The green, yellow and red armour bits, in that order (`IT_ARMOR1` to `IT_ARMOR3`).
     static let armor: [3 of UInt32] = [1 << 13, 1 << 14, 1 << 15]
+
+    /// The position of the first of the six items the inventory shows at x 192: the two keys, the pentagram
+    /// of protection, the ring of shadows, the biosuit and the quad damage (`IT_KEY1`, which is `1 << 17`).
     static let firstItem = 17
+
+    /// The position of the first of the four sigil bits (`IT_SIGIL1`, which is `1 << 28`).
     static let firstSigil = 28
 }
 
-/// Draws the bar, inventory and face from the HUD state into the bottom of the screen.
+/// The status bar: the main bar, the inventory above it, the face and the scoreboards.
+///
+/// A bar is made for each frame from the ``PictureLibrary`` and the `HUDState`, and `draw(into:)` paints
+/// it into the bottom of the 2D canvas, as WinQuake's `Sbar_Draw` does. The other files of the type draw the
+/// parts of it: scores and the intermission (`StatusBar+Scores.swift`), the mission packs' changes
+/// (`StatusBar+MissionPacks.swift`) and the translucent layout the Metal renderer offers
+/// (`StatusBar+Modern.swift`). Coordinates passed to the drawing helpers are relative to the bar's top left
+/// corner (``top`` and ``left``), so the inventory, which sits above the bar, uses negative `y` values.
+///
+/// ```swift
+/// var bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
+/// bar.screenWidth = framebuffer.canvasWidth
+/// bar.screenHeight = framebuffer.canvasHeight
+/// bar.draw(into: &framebuffer)
+/// ```
 struct StatusBar {
-    /// `SBAR_HEIGHT`: the main bar's rows; the inventory sits above it.
+    /// The height of the main bar in rows; the inventory sits above it (`SBAR_HEIGHT` in `sbar.h`).
     static let height = 24
-    /// `GAME_DEATHMATCH`.
+
+    /// The game type of a deathmatch (`GAME_DEATHMATCH` in `protocol.h`).
     static let deathmatch = 1
     /// The pictures behind the numbers and icons, which a translucent bar shows see-through.
     static let backgrounds: Set<String> = ["sbar", "ibar", "scorebar", "r_invbar1", "r_invbar2"]
 
+    /// The pictures and character sheet the bar draws with.
     let pictures: PictureLibrary
+
+    /// The state of the game as the bar shows it: stats, items, scores and the time.
     let hud: HUDState
+
+    /// The number of screen rows the bar takes: 0 for none, 24 for the bar alone, more with the inventory
+    /// (`sb_lines`).
     let lines: Int
-    /// The screen's size (`vid.width`, `vid.height`).
+
+    /// The width of the canvas the bar draws on, in pixels (`vid.width`).
     var screenWidth = ViewProjection.screenWidth
+
+    /// The height of the canvas the bar draws on, in pixels (`vid.height`).
     var screenHeight = ViewProjection.screenHeight
-    /// Draw `sbar`, `ibar` and `scorebar`; see `OverlayLayout.drawsBarBackgrounds`.
+
+    /// A Boolean value that indicates whether the bar draws `sbar`, `ibar` and `scorebar`.
+    ///
+    /// See `OverlayLayout.drawsBarBackgrounds`.
     var drawsBackgrounds = true
 
+    /// The canvas row where the main bar starts.
     var top: Int { screenHeight - Self.height }
-    /// Sbar_DrawPic's `(vid.width - 320) >> 1`: the bar is centred on a wide screen, except in deathmatch,
-    /// where it keeps to the left to leave room for the frag list.
+
+    /// The canvas column where the main bar starts.
+    ///
+    /// This is `Sbar_DrawPic`'s `(vid.width - 320) >> 1`: the bar is centred on a wide screen, except in
+    /// deathmatch, where it keeps to the left to leave room for the frag list.
     var left: Int { hud.gameType == Self.deathmatch ? 0 : (screenWidth - 320) >> 1 }
 
+    /// Returns the picture of a given name from the WAD, or `nil` if there is none.
+    ///
+    /// - Parameter name: The picture's name in `gfx.wad`, such as `"sbar"`.
+    /// - Returns: The picture, or `nil` if the WAD has no picture of that name.
     private func picture(_ name: String) -> IndexedImage? { pictures.wadPicture(name) }
 
-    /// Sbar_Draw.
+    /// Draws the bar, the inventory, the frag list and the scoreboard overlays for the current frame.
+    ///
+    /// Follows WinQuake's `Sbar_Draw` (`sbar.c`): the backing tile on a wide screen, the inventory and frags
+    /// when `lines` is above 24, then the score bar of a dead player or the main bar of a live one.
+    ///
+    /// ```swift
+    /// bar.draw(into: &framebuffer)
+    /// ```
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func draw(into screen: inout IndexedFramebuffer) {
         if lines > 0, screenWidth > 320, drawsBackgrounds, let backTile = pictures.wadPicture("backtile") {
             screen.tile(backTile, x: 0, y: screenHeight - lines, width: screenWidth, height: lines)
@@ -64,6 +132,9 @@ struct StatusBar {
         if screenWidth > 320, hud.gameType == Self.deathmatch { drawMiniDeathmatchOverlay(into: &screen) }
     }
 
+    /// Draws the main bar: armour, face, health and the ammunition in use.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     private func drawMainBar(into screen: inout IndexedFramebuffer) {
         drawPicture("sbar", x: 0, y: 0, into: &screen)
         let items = hud.items.rawValue
@@ -92,7 +163,11 @@ struct StatusBar {
         drawNumber(ammo, x: 248, digits: 3, alternate: ammo <= 10, into: &screen)
     }
 
-    // Sbar_DrawFace: powerup faces first, then one of five pain levels, flinching after damage.
+    /// Draws the player's face: powerup faces first, then one of five pain levels, flinching after damage.
+    ///
+    /// Follows WinQuake's `Sbar_DrawFace` (`sbar.c`). In a *Rogue* team game the team border replaces it.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     private func drawFace(into screen: inout IndexedFramebuffer) {
         if showsTeamBorder { return drawTeamBorder(into: &screen) }
         let items = hud.items
@@ -108,7 +183,11 @@ struct StatusBar {
         drawPicture(flinches ? "face_p\(5 - level)" : "face\(5 - level)", x: 112, y: 0, into: &screen)
     }
 
-    // Sbar_DrawInventory: weapons (flashing after pickup), ammo counts, items and sigils.
+    /// Draws the inventory above the bar: weapons (flashing after pickup), ammo counts, items and sigils.
+    ///
+    /// Follows WinQuake's `Sbar_DrawInventory` (`sbar.c`), with the mission packs' changes.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     private func drawInventory(into screen: inout IndexedFramebuffer) {
         drawPicture(inventoryBarPicture, x: 0, y: -24, into: &screen)
         let items = hud.items.rawValue
@@ -153,11 +232,19 @@ struct StatusBar {
         }
     }
 
+    /// Returns the time the player picked up the item with a given bit.
+    ///
+    /// - Parameter bit: The item's bit position in the item flags.
+    /// - Returns: The time in seconds, or 0 when the position is outside the recorded times.
     private func pickupTime(_ bit: Int) -> Double {
         hud.itemPickupTimes.indices.contains(bit) ? hud.itemPickupTimes[bit] : 0
     }
 
-    // Sbar_SoloScoreboard: kills, secrets, time and the level's name over the score bar.
+    /// Draws the kills, secrets, time and level name over the score bar.
+    ///
+    /// Follows WinQuake's `Sbar_SoloScoreboard` (`sbar.c`).
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawSoloScoreboard(into screen: inout IndexedFramebuffer) {
         let stats = hud.stats
         let monsters = String(
@@ -177,7 +264,16 @@ struct StatusBar {
         drawString(name, x: 232 - name.count * 4, y: 12, into: &screen)
     }
 
-    // Sbar_DrawNum: right-aligned big digits, keeping the last `digits` characters.
+    /// Draws a number in big digits, right-aligned, keeping the last `digits` characters.
+    ///
+    /// Follows WinQuake's `Sbar_DrawNum` (`sbar.c`).
+    ///
+    /// - Parameters:
+    ///   - number: The value to show; a negative value gets a minus sign.
+    ///   - x: The bar-relative column of the first digit's slot, in pixels.
+    ///   - digits: The width of the field in digits; a shorter number is pushed right.
+    ///   - alternate: A Boolean value that selects the red digits (`anum_`) instead of the normal ones.
+    ///   - screen: The canvas to draw on.
     private func drawNumber(_ number: Int, x: Int, digits: Int, alternate: Bool, into screen: inout IndexedFramebuffer)
     {
         let text = Array(String(Int32(truncatingIfNeeded: number)).utf8)
@@ -189,6 +285,16 @@ struct StatusBar {
         }
     }
 
+    /// Draws a WAD picture relative to the bar.
+    ///
+    /// A bar background is skipped when ``drawsBackgrounds`` is `false`.
+    ///
+    /// - Parameters:
+    ///   - name: The picture's name in `gfx.wad`.
+    ///   - x: The picture's left edge, in pixels from ``left``.
+    ///   - y: The picture's top edge, in pixels from ``top``; negative above the bar.
+    ///   - masked: A Boolean value that selects drawing with palette index 255 see-through.
+    ///   - screen: The canvas to draw on.
     func drawPicture(_ name: String, x: Int, y: Int, masked: Bool = false, into screen: inout IndexedFramebuffer) {
         guard drawsBackgrounds || !Self.backgrounds.contains(name), let image = picture(name) else { return }
         if masked {
@@ -198,14 +304,35 @@ struct StatusBar {
         }
     }
 
+    /// Draws one character from the character sheet, relative to the bar.
+    ///
+    /// - Parameters:
+    ///   - character: The character's code in the sheet.
+    ///   - x: The character's left edge, in pixels from ``left``, plus 4 as `Sbar_DrawCharacter` adds.
+    ///   - y: The character's top edge, in pixels from ``top``.
+    ///   - screen: The canvas to draw on.
     func drawCharacter(_ character: UInt8, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         screen.drawCharacter(character, x: x + left + 4, y: y + top, sheet: pictures.characters)
     }
 
+    /// Draws a string, relative to the bar.
+    ///
+    /// - Parameters:
+    ///   - text: The text, one byte for each character.
+    ///   - x: The first character's left edge, in pixels from ``left``.
+    ///   - y: The characters' top edge, in pixels from ``top``.
+    ///   - screen: The canvas to draw on.
     func drawString(_ text: String, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         drawString(Array(text.utf8), x: x, y: y, into: &screen)
     }
 
+    /// Draws a string of raw character codes, relative to the bar.
+    ///
+    /// - Parameters:
+    ///   - text: The character codes in the character sheet.
+    ///   - x: The first character's left edge, in pixels from ``left``.
+    ///   - y: The characters' top edge, in pixels from ``top``.
+    ///   - screen: The canvas to draw on.
     func drawString(_ text: [UInt8], x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         screen.drawString(text, x: x + left, y: y + top, sheet: pictures.characters)
     }

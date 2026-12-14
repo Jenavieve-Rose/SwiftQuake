@@ -45,6 +45,8 @@ struct PresentationTests {
     @Test("A7.1: Swift and MSL agree on every record's size, alignment and field offsets")
     func layouts() throws {
         let probed = try CalibrationRoomTests.renderer().probeShaderLayouts()
+        let expected = ShaderLayout.records.reduce(0) { $0 + $1.valueCount }
+        try #require(probed.count == expected, "LayoutProbe.metal and ShaderLayout.records list different fields")
         var next = 0
         for record in ShaderLayout.records {
             let values = probed[next..<(next + record.valueCount)].map(Int.init)
@@ -53,7 +55,6 @@ struct PresentationTests {
             #expect(values[1] == record.alignment, "\(record.name) alignment")
             #expect(Array(values.dropFirst(2)) == record.offsets, "\(record.name) offsets")
         }
-        #expect(next == probed.count)
     }
 
     /// A 16 by 16 grid of panels on a wall 256 units away, one per palette index, each well inside its own

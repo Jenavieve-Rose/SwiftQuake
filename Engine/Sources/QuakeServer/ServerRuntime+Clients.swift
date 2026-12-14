@@ -7,8 +7,15 @@ import QuakeNetworking
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_ConnectClient`: fills a slot for a new connection, asks QuakeC for fresh spawn
-    /// parameters and sends the server info.
+    /// Fills a slot for a new connection, asks QuakeC for fresh spawn parameters and sends the server info.
+    ///
+    /// This is WinQuake's `SV_ConnectClient` (`sv_main.c`). A loaded game keeps the spawn parameters its
+    /// save gave the slot instead of asking for new ones.
+    ///
+    /// - Parameters:
+    ///   - index: The slot number of the new client, counted from 0.
+    ///   - machine: The virtual machine that runs `SetNewParms`.
+    /// - Throws: `VirtualMachineError.Fault` when the program function or the server info fails.
     mutating func connectClient(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         // A loaded game keeps the parameters the save gave the slot (SV_ConnectClient).
         let loadedParameters = clients[index].spawnParameters
@@ -24,8 +31,15 @@ extension ServerRuntime {
         try sendServerInfo(to: index, machine: machine)
     }
 
-    /// `SV_SendServerinfo`: the version banner, protocol, precache lists, CD track and view
-    /// entity, then sign-on stage 1.
+    /// Sends a client the version banner, protocol, precache lists, CD track and view entity, then
+    /// sign-on stage 1.
+    ///
+    /// This is WinQuake's `SV_SendServerinfo` (`sv_main.c`). The client is left not yet spawned.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the level's message and CD track.
+    /// - Throws: `VirtualMachineError.Fault` when the level's message isn't a valid string.
     mutating func sendServerInfo(to index: Int, machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         var message = NetworkMessageWriter()
         message.write(ServerCommand.print.rawValue)
@@ -53,8 +67,13 @@ extension ServerRuntime {
         clients[index].isSpawned = false
     }
 
-    /// `SV_SaveSpawnparms`: before a level change, QuakeC packs each player's items and health
-    /// into the spawn parameters the next level starts them with.
+    /// Saves each active player's spawn parameters before a level change.
+    ///
+    /// This is WinQuake's `SV_SaveSpawnparms` (`sv_main.c`). QuakeC packs the player's items and health
+    /// into the parameters that the next level starts them with. The server flags are saved too.
+    ///
+    /// - Parameter machine: The virtual machine that runs `SetChangeParms` for each player.
+    /// - Throws: `VirtualMachineError.Fault` when the program function fails.
     mutating func saveSpawnParameters(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         serverFlags = machine.globals[globals.serverFlags]
         for index in clients.indices where clients[index].isActive {
@@ -64,8 +83,18 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_ReadClientMessage`: runs every message the client sent since the last frame.
-    /// Returns `false` when the client disconnected or sent something unreadable.
+    /// Runs every message a client sent since the last frame.
+    ///
+    /// This is WinQuake's `SV_ReadClientMessage` (`sv_user.c`). Messages are no-ops, string commands,
+    /// moves and disconnects; anything else is an error.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - network: The server's network, which the messages are received from.
+    ///   - machine: The virtual machine that the commands and moves act on.
+    /// - Returns: `true` if the client is still connected; `false` if it disconnected or sent something
+    ///   unreadable.
+    /// - Throws: `VirtualMachineError.Fault` when a command that calls into the program fails.
     mutating func readMessages(
         from index: Int, network: inout ServerNetwork, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
@@ -103,12 +132,24 @@ extension ServerRuntime {
         }
     }
 
+    /// Prints that a message couldn't be read, and returns `false` so the caller drops the client.
+    ///
+    /// - Returns: Always `false`.
     private mutating func badRead() -> Bool {
         print("SV_ReadClientMessage: badread\n")
         return false
     }
 
-    /// `SV_ReadClientMove`: view angles, movement and buttons from a `clc_move`.
+    /// Reads a `clc_move` message into a client's movement command and its entity's fields.
+    ///
+    /// This is WinQuake's `SV_ReadClientMove` (`sv_user.c`). It sets the view angles, the attack and jump
+    /// buttons and, when it isn't 0, the impulse.
+    ///
+    /// - Parameters:
+    ///   - reader: The message to read from, positioned after the command byte.
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's entity.
+    /// - Throws: `NetworkMessageError` when the message ends early.
     private mutating func readMove(
         from reader: inout NetworkMessageReader, for index: Int, machine: inout VirtualMachine
     ) throws(NetworkMessageError) {

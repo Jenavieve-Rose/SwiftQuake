@@ -8,40 +8,91 @@ import QuakeFoundation
 /// The builtins a level needs while its entities spawn: precaching, models and sizes, light
 /// styles, console variables and the static entities and sounds of the sign-on message.
 ///
-/// Collision queries and messages to clients belong to the server, which wraps these builtins as a
-/// `LevelBuiltinHost`; without one they are reported as `builtinUnavailable`.
+/// ``LevelSpawner`` makes one value when it starts a level and passes it to the QuakeC spawn
+/// functions as their builtin provider. It collects what the spawn functions ask for (the precache
+/// lists, the light styles, the sign-on message) and ``SpawnedLevel`` copies the results when the
+/// level is done. Collision queries and messages to clients belong to the server, which wraps these
+/// builtins as a ``LevelBuiltinHost``; without one they are reported as `builtinUnavailable`.
+///
+/// ```swift
+/// let (level, host) = try spawner.spawn(
+///     entities: map.entities, submodelBounds: map.submodels.map(\.cullingBounds), named: name
+/// ) { builtins throws(VirtualMachineError) in
+///     try Self.makeRuntime(builtins, map: map, levelName: name, program: program, maxClients: maxClients)
+/// }
+/// ```
 public struct LevelBuiltins: LevelBuiltinHost, Sendable {
+    /// The most models a level can precache, as WinQuake's `MAX_MODELS`.
     public static let maximumModels = 256
+
+    /// The most sounds a level can precache, as WinQuake's `MAX_SOUNDS`.
     public static let maximumSounds = 256
+
+    /// The number of light styles a level has, as WinQuake's `MAX_LIGHTSTYLES`.
     public static let maximumLightStyles = 64
 
     /// `model_precache`: index 0 is the empty name, 1 the world, then its brush submodels.
     public internal(set) var modelPrecache: [String]
+
     /// `sound_precache`: index 0 is the empty name.
     public internal(set) var soundPrecache: [String] = [""]
+
     /// `sv.lightstyles`: the QuakeC strings set for each style.
+    ///
+    /// A style with no entry has not been set. The keys are 0 up to ``maximumLightStyles``.
     public private(set) var lightStyles: [Int: StringReference] = [:]
+
     /// Sets a style's pattern, as loading a saved game does.
+    ///
+    /// - Parameters:
+    ///   - style: The light style's number, from 0 up to ``maximumLightStyles``. The value isn't checked.
+    ///   - pattern: The QuakeC string that holds the style's brightness pattern.
     public mutating func setLightStyle(_ style: Int, to pattern: StringReference) {
         lightStyles[style] = pattern
     }
 
     /// `sv.signon`: static entities and ambient sounds for clients joining the level.
     public var signon = NetworkMessageWriter()
+
+    /// The console variables' values, by name, as the `cvar` and `cvar_set` builtins see them.
+    ///
+    /// ``LevelSpawner`` fills it from its settings. `cvar_set` changes only a name that is already here.
     public var consoleVariables: [String: String]
+
     /// Builtin calls and pointer stores in the reference trace format, when recording.
     public private(set) var trace: [String]?
 
+    /// The builtins themselves, which makes a value of this type the simplest ``LevelBuiltinHost``.
     public var levelBuiltins: LevelBuiltins {
         get { self }
         set { self = newValue }
     }
 
+    /// The brush models precached from files of their own, by their index in ``modelPrecache``.
+    ///
+    /// The map and its submodels aren't here. The server reads these to collide with solid entities such as the
+    /// remaster's explosive boxes (`maps/b_explob.bsp`).
+    public internal(set) var brushModels: [Int: BSPMap] = [:]
+
     /// `sv.models`: each precached model's bounds, `nil` for index 0.
     var modelBounds: [BSPBounds?]
+
+    /// Where `setmodel` and the model precache get a model's bounds, or `nil` when there are none.
     let resources: (any LevelResourceProvider)?
+
+    /// The entity fields the builtins read and write, resolved from the program once.
     let fields: LevelFields
 
+    /// Creates the builtins for a level that is about to spawn.
+    ///
+    /// - Parameters:
+    ///   - mapPath: The map's path in the game data, such as `maps/start.bsp`. It becomes model 1.
+    ///   - submodelBounds: The bounds of the map's brush models, the world first. The submodels after
+    ///     the world become models named `*1`, `*2` and so on.
+    ///   - program: The QuakeC program whose entity fields the builtins use.
+    ///   - resources: Where to load other precached models' bounds from, if anywhere.
+    ///   - consoleVariables: The console variables' starting values, by name.
+    ///   - recordsTrace: Whether to record ``trace``.
     init(
         mapPath: String, submodelBounds: [BSPBounds], program: QuakeProgram,
         resources: (any LevelResourceProvider)?, consoleVariables: [String: String], recordsTrace: Bool
@@ -54,18 +105,39 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         trace = recordsTrace ? [] : nil
     }
 
+    /// Records and runs a builtin the QuakeC program called.
+    ///
+    /// - Parameters:
+    ///   - builtin: The builtin to run.
+    ///   - machine: The virtual machine that called it, which holds the arguments and gets the result.
+    /// - Throws: `VirtualMachineError.Fault` when the builtin fails; see ``perform(_:machine:)``.
     public mutating func call(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         recordCall(builtin)
         try perform(builtin, machine: &machine)
     }
 
-    /// Adds a builtin call to the reference trace, when recording. A host that runs builtins itself records
-    /// each call once here and reaches these builtins through `perform(_:machine:)`.
+    /// Adds a builtin call to the reference trace, when recording.
+    ///
+    /// A host that runs builtins itself records each call once here and reaches these builtins through
+    /// `perform(_:machine:)`.
+    ///
+    /// - Parameter builtin: The builtin being called. The trace line holds its raw value.
     public mutating func recordCall(_ builtin: Builtin) {
         trace?.append("call \(builtin.rawValue)")
     }
 
     /// Runs a builtin without recording it.
+    ///
+    /// A builtin that this type implements runs here. One that the virtual machine provides itself runs
+    /// through `performOwnBuiltin`; any other is reported as unavailable.
+    ///
+    /// - Parameters:
+    ///   - builtin: The builtin to run.
+    ///   - machine: The virtual machine that called it. Its globals hold the arguments, and the return
+    ///     value goes back into them.
+    /// - Throws: `VirtualMachineError.Fault` when an argument is invalid (an entity that isn't in use, a
+    ///   light style out of range, backwards bounds, a model that wasn't precached), when `objerror`
+    ///   runs, or with `builtinUnavailable` for a builtin only a server host provides.
     public mutating func perform(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         switch builtin {
         case .setOrigin:
@@ -100,6 +172,14 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         }
     }
 
+    /// Records a store through a pointer in the trace, when recording.
+    ///
+    /// - Parameters:
+    ///   - opcode: The store instruction, which decides whether the value is read as a string, a vector or
+    ///     a single word.
+    ///   - entity: The entity whose field was written.
+    ///   - fieldOffset: The offset of the written field in the entity's field layout.
+    ///   - machine: The virtual machine, read to fetch the value that was stored.
     public mutating func didStore(_ opcode: Opcode, entity: EntityID, fieldOffset: Int, machine: VirtualMachine) {
         guard trace != nil else { return }
         let type: QuakeCType =
@@ -121,6 +201,13 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
 
     // MARK: Models and bounds
 
+    /// Runs `setmodel`: gives an entity a precached model and the model's bounds.
+    ///
+    /// The entity's `model` and `modelindex` fields are set, then its bounds from the model's bounds
+    /// (zero for index 0), as WinQuake's `PF_setmodel` does.
+    ///
+    /// - Parameter machine: The virtual machine, whose arguments are the entity and the model's name.
+    /// - Throws: `VirtualMachineError.Fault` when the entity isn't valid or the name wasn't precached.
     private mutating func setModel(in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = try machine.entities.validated(machine.globals.argument(0))
         let reference = machine.globals.argument(1, as: StringReference.self)
@@ -132,7 +219,15 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         try setBounds(of: entity, bounds.minimum, bounds.maximum, in: &machine)
     }
 
-    /// SetMinMaxSize: store `mins`, `maxs` and `size`, then relink.
+    /// Stores an entity's `mins`, `maxs` and `size`, then relinks it, as `SetMinMaxSize` does.
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to change.
+    ///   - minimum: The corner of the bounds with the smallest coordinates, relative to the entity's origin.
+    ///   - maximum: The opposite corner, which must be at least `minimum` on every axis.
+    ///   - machine: The virtual machine that holds the entity.
+    /// - Throws: `VirtualMachineError.Fault` when `minimum` is greater than `maximum` on any axis, or the
+    ///   program lacks one of the fields.
     private func setBounds(
         of entity: EntityID, _ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>, in machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
@@ -143,8 +238,18 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         try link(entity, in: &machine)
     }
 
-    /// The part of SV_LinkEdict that changes fields: the absolute bounds, grown by 15 units
-    /// sideways for items so they are easy to pick up and by one unit otherwise.
+    /// Sets an entity's absolute bounds, the part of `SV_LinkEdict` that changes fields.
+    ///
+    /// The bounds are grown by 15 units sideways for items, so they are easy to pick up, and by one unit in
+    /// every direction otherwise.
+    ///
+    /// Nothing happens for the world or an entity that has been freed. The server's own host does the
+    /// rest of the linking, into its world's areas.
+    ///
+    /// - Parameters:
+    ///   - entity: The entity whose `absmin` and `absmax` fields to set from its origin and bounds.
+    ///   - machine: The virtual machine that holds the entity.
+    /// - Throws: `VirtualMachineError.Fault` when the program lacks one of the fields.
     private func link(_ entity: EntityID, in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard !entity.isWorld, !machine.entities.isFree(entity) else { return }
         let origin = machine.entities[entity, try require(fields.origin, "origin")]

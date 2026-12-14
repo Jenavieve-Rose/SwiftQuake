@@ -8,11 +8,29 @@ import QuakeServer
 import QuakeVM
 
 extension ScriptedPlay {
-    /// The campaign checkpoint of one level, as Reference/capture.c's `campaign` mode plays it: sign on, god mode,
-    /// ten frames to settle, then the player is put in each `trigger_secret`, each `item_sigil` and the first
-    /// `trigger_changelevel` in edict order for 20 frames apiece, and fire is pressed twice through the
-    /// intermission that follows. One row after each step; `observe` sees the latest frame after every row, so
-    /// the renderers can draw each checkpoint.
+    /// Plays one level's campaign checkpoint and returns its table.
+    ///
+    /// This is `Reference/capture.c`'s `campaign` mode: sign on, god mode, ten frames to settle, then the
+    /// player is put in each `trigger_secret`, each `item_sigil` and the first `trigger_changelevel` in
+    /// edict order for 20 frames apiece, and fire is pressed twice through the intermission that follows.
+    /// There is one row after each step. A target that is already gone gets a `gone` row instead of a
+    /// `touch` row, and the run stops visiting targets once an intermission begins.
+    ///
+    /// ```swift
+    /// let table = try ScriptedPlay.campaign(assets: assets, map: "e1m1") { step, frame in
+    ///     // Draw `frame` for the checkpoint called `step`.
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - assets: The retail game's data.
+    ///   - map: The name of the level to play, such as `e1m1`.
+    ///   - observe: A closure called after every row with the step's name (`start`, `touch`, `gone` or
+    ///     `exit`) and the latest render frame, or `nil` when there isn't one. Errors it throws are
+    ///     ignored. The default does nothing.
+    /// - Returns: The table: a header line and one tab-separated row for each step.
+    /// - Throws: ``ScriptError`` when the session doesn't sign on within 600 frames or reports an error
+    ///   (the message then starts with the rows reached so far), or the error from creating the session.
     public static func campaign(
         assets: GameAssets, map: String, observe: (_ step: String, _ frame: RenderFrame?) throws -> Void = { _, _ in }
     ) throws -> String {
@@ -47,21 +65,35 @@ extension ScriptedPlay {
 }
 
 /// One level's campaign checkpoint in progress: the session and the rows so far.
+///
+/// ``ScriptedPlay/campaign(assets:map:observe:)`` makes one for each run, drives its session with
+/// `frames(_:)` and adds a row to ``table`` after each step.
 private struct CampaignRun {
+    /// The table's first line: the column names, tab-separated.
     static let header = "step\tentity\tclassname\tsecrets\ttotal\tserverflags\tintermission\tmap\thealth\titems\n"
     /// capture.c gives sign-on ten seconds.
     static let signOnFrames = 600
     /// The C harness keeps at most 64 targets.
     static let targetLimit = 64
 
+    /// The session that plays the level.
     var session: GameSession
+
+    /// The header and every row added so far.
     var table = header
 
+    /// A Boolean value that indicates whether the client is signed on and the server is running.
     var isSignedOn: Bool { session.client.isSignedOn && session.server != nil }
     /// `cl.intermission`: 0, or the kind of intermission.
     var intermission: Int { session.client.hudState().intermission?.rawValue ?? 0 }
 
-    /// `campaign_frames`: host frames at 60 a second. A level that stops reports the rows it reached.
+    /// Runs host frames at 60 a second, as `campaign_frames` does.
+    ///
+    /// A level that stops reports the rows it reached: the error's message is the table so far followed
+    /// by the session's error.
+    ///
+    /// - Parameter count: The number of frames to run.
+    /// - Throws: ``ScriptedPlay/ScriptError`` when the session reports an error.
     mutating func frames(_ count: Int) throws {
         for _ in 0..<count {
             session.advance(by: ScriptedPlay.frameDuration)
@@ -69,12 +101,18 @@ private struct CampaignRun {
         }
     }
 
+    /// Runs frames until the client is signed on, for at most ``signOnFrames`` frames.
+    ///
+    /// - Throws: ``ScriptedPlay/ScriptError`` when the client doesn't sign on in time or the session
+    ///   reports an error.
     mutating func signOn() throws {
         for _ in 0..<Self.signOnFrames where !isSignedOn { try frames(1) }
         guard isSignedOn else { throw ScriptedPlay.ScriptError("Campaign signon failed") }
     }
 
-    /// Every secret, every rune and the first exit, in edict order.
+    /// Returns every secret, every rune and the first exit, in edict order.
+    ///
+    /// - Returns: The entities to visit, at most ``targetLimit`` of them; empty when no server is running.
     func targets() -> [EntityID] {
         guard let server = session.server else { return [] }
         let found = ["trigger_secret", "item_sigil"].flatMap { server.entities(classNamed: $0) }
@@ -82,8 +120,16 @@ private struct CampaignRun {
         return Array((found + exit).prefix(Self.targetLimit))
     }
 
-    /// `campaign_row`: the step, the entity, the secrets, `serverflags`, the intermission, the level and the
-    /// player's health and items.
+    /// Adds a row to the table, as `campaign_row` does, and passes the latest frame to `observe`.
+    ///
+    /// The columns are the step, the entity, its class name, the secrets found, the secrets in the level,
+    /// `serverflags`, the intermission, the level and the player's health and items. The class name is empty
+    /// for entity 0 or an entity that is free. Nothing is added when no server is running.
+    ///
+    /// - Parameters:
+    ///   - step: The step's name, written in the first column.
+    ///   - entity: The entity the step concerns, or 0 for none.
+    ///   - observe: Called with `step` and the session's latest render frame after the row is added.
     mutating func addRow(_ step: String, _ entity: Int, observe: (String, RenderFrame?) throws -> Void) {
         guard let server = session.server else { return }
         let target = EntityID(entity)

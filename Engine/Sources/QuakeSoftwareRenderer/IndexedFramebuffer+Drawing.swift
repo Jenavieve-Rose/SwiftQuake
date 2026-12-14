@@ -8,7 +8,21 @@ extension IndexedFramebuffer {
     /// Palette index 255, which masked pictures leave undrawn.
     public static let transparentIndex: UInt8 = 255
 
-    /// Draw_Character: one glyph of the character sheet; its index 0 pixels are transparent.
+    /// Draws one 8 by 8 glyph of the character sheet, as WinQuake's `Draw_Character` does.
+    ///
+    /// Pixels of palette index 0 are transparent. A glyph that is partly above the top of the canvas is
+    /// clipped; one that would cross the left, right or bottom edge isn't drawn at all.
+    ///
+    /// ```swift
+    /// screen.drawCharacter(UInt8(ascii: "A"), x: 8, y: 8, sheet: pictures.characters)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - character: The glyph's code, 0 to 255. The sheet has 16 glyphs across, so the high four bits
+    ///     give the row and the low four the column.
+    ///   - x: The glyph's left edge, in canvas pixels.
+    ///   - y: The glyph's top edge, in canvas pixels. A value above -8 lets the glyph hang over the top.
+    ///   - sheet: The character sheet's palette indices, `PictureLibrary.characterSheetSize` bytes per row.
     public mutating func drawCharacter(_ character: UInt8, x: Int, y: Int, sheet: [UInt8]) {
         guard y > -8, y <= canvasHeight - 8, x >= 0, x <= canvasWidth - 8 else { return }
         let glyph = Int(character)
@@ -39,7 +53,20 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_String: characters left to right, 8 pixels apart.
+    /// Draws characters left to right, 8 pixels apart, as WinQuake's `Draw_String` does.
+    ///
+    /// Each character goes through ``drawCharacter(_:x:y:sheet:)``, so one that doesn't fit is skipped
+    /// without stopping the rest.
+    ///
+    /// ```swift
+    /// screen.drawString(Array("Kills".utf8), x: 16, y: 4, sheet: pictures.characters)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - text: The character codes to draw.
+    ///   - x: The left edge of the first character, in canvas pixels.
+    ///   - y: The top edge of every character, in canvas pixels.
+    ///   - sheet: The character sheet's palette indices.
     public mutating func drawString(_ text: some Sequence<UInt8>, x: Int, y: Int, sheet: [UInt8]) {
         var column = x
         for character in text {
@@ -48,7 +75,18 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_Pic: an opaque picture.
+    /// Draws an opaque picture, as WinQuake's `Draw_Pic` does.
+    ///
+    /// Draws nothing when any part of the picture would fall outside the canvas.
+    ///
+    /// ```swift
+    /// screen.drawPicture(pause, x: (screen.canvasWidth - pause.width) / 2, y: 100)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to copy.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
     public mutating func drawPicture(_ picture: IndexedImage, x: Int, y: Int) {
         guard contains(picture, x: x, y: y) else { return }
         if overlayScale > 1 { return blit(picture, x: x, y: y) { $0 } }
@@ -60,7 +98,14 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_TransPic: a picture whose index 255 pixels are left undrawn.
+    /// Draws a picture and leaves its index 255 pixels undrawn, as WinQuake's `Draw_TransPic` does.
+    ///
+    /// Draws nothing when any part of the picture would fall outside the canvas.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to copy.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
     public mutating func drawMaskedPicture(_ picture: IndexedImage, x: Int, y: Int) {
         guard contains(picture, x: x, y: y) else { return }
         if overlayScale > 1 {
@@ -74,21 +119,21 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_TransPicTranslate: a masked picture with each index passed through `translation`.
-    public mutating func drawTranslatedPicture(_ picture: IndexedImage, x: Int, y: Int, translation: [UInt8]) {
-        guard contains(picture, x: x, y: y) else { return }
-        if overlayScale > 1 {
-            return blit(picture, x: x, y: y) { $0 == Self.transparentIndex ? nil : translation[Int($0)] }
-        }
-        for row in 0..<picture.height {
-            for column in 0..<picture.width {
-                let texel = picture.pixels[row * picture.width + column]
-                if texel != Self.transparentIndex { pixels[(y + row) * width + x + column] = translation[Int(texel)] }
-            }
-        }
-    }
-
-    /// Draw_Fill: a solid rectangle.
+    /// Fills a rectangle with one palette index, as WinQuake's `Draw_Fill` does.
+    ///
+    /// The rectangle is clipped to the screen. One that reaches the canvas's edge runs on to the
+    /// screen's, so a scaled canvas leaves no uncovered rows or columns.
+    ///
+    /// ```swift
+    /// screen.fill(x: 0, y: 0, width: screen.width, height: screen.height, color: 0)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - x: The rectangle's left edge, in canvas pixels.
+    ///   - y: The rectangle's top edge, in canvas pixels.
+    ///   - fillWidth: The rectangle's width, in canvas pixels.
+    ///   - fillHeight: The rectangle's height, in canvas pixels.
+    ///   - color: The palette index to write.
     public mutating func fill(x: Int, y: Int, width fillWidth: Int, height fillHeight: Int, color: UInt8) {
         let (left, right) = screenSpan(x, fillWidth, canvas: canvasWidth, origin: canvasOrigin.x, screen: width)
         let (top, bottom) = screenSpan(y, fillHeight, canvas: canvasHeight, origin: canvasOrigin.y, screen: height)
@@ -99,15 +144,39 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_TileClear: a rectangle filled with a repeating tile aligned to the screen's origin.
+    /// Fills a rectangle with a repeating tile aligned to the screen's origin, as WinQuake's
+    /// `Draw_TileClear` does.
+    ///
+    /// The rectangle is clipped to the screen and handled as ``fill(x:y:width:height:color:)`` handles
+    /// its own.
+    ///
+    /// ```swift
+    /// screen.tile(backTile, x: 0, y: screenHeight - lines, width: screenWidth, height: lines)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - tile: The picture to repeat.
+    ///   - x: The rectangle's left edge, in canvas pixels.
+    ///   - y: The rectangle's top edge, in canvas pixels.
+    ///   - tileWidth: The rectangle's width, in canvas pixels.
+    ///   - tileHeight: The rectangle's height, in canvas pixels.
     public mutating func tile(_ tile: IndexedImage, x: Int, y: Int, width tileWidth: Int, height tileHeight: Int) {
         let (left, right) = screenSpan(x, tileWidth, canvas: canvasWidth, origin: canvasOrigin.x, screen: width)
         let (top, bottom) = screenSpan(y, tileHeight, canvas: canvasHeight, origin: canvasOrigin.y, screen: height)
         tileScreen(tile, left: left, top: top, right: right, bottom: bottom)
     }
 
-    /// Draw_TileClear over a rectangle given in screen pixels, such as the space around the 3D view. The tile
-    /// is scaled with the 2D layer and stays aligned to the canvas's corner.
+    /// Fills a rectangle given in screen pixels with a repeating tile, as WinQuake's `Draw_TileClear` does.
+    ///
+    /// Use it for the space around the 3D view. The tile is scaled with the 2D layer and stays aligned to
+    /// the canvas's corner. The rectangle is clipped to the screen; a tile with no pixels draws nothing.
+    ///
+    /// - Parameters:
+    ///   - tile: The picture to repeat.
+    ///   - left: The first column to fill, in screen pixels.
+    ///   - top: The first row to fill, in screen pixels.
+    ///   - right: One past the last column to fill, in screen pixels.
+    ///   - bottom: One past the last row to fill, in screen pixels.
     public mutating func tileScreen(_ tile: IndexedImage, left: Int, top: Int, right: Int, bottom: Int) {
         guard tile.width > 0, tile.height > 0 else { return }
         let scale = overlayScale
@@ -128,7 +197,15 @@ extension IndexedFramebuffer {
         }
     }
 
-    // An unscaled tile, copied a run of its columns at a time. At scale 1 the canvas starts at the corner.
+    /// Fills screen rows and columns with an unscaled tile, copying a run of its columns at a time.
+    ///
+    /// At scale 1 the canvas starts at the screen's corner, so the tile is aligned to it. The caller
+    /// must have clipped `columns` and `rows` to the screen.
+    ///
+    /// - Parameters:
+    ///   - tile: The picture to repeat; it must have at least one pixel.
+    ///   - columns: The screen columns to fill.
+    ///   - rows: The screen rows to fill.
     private mutating func tileRows(_ tile: IndexedImage, columns: Range<Int>, rows: Range<Int>) {
         let width = width
         pixels.withUnsafeMutableBufferPointer { pixels in
@@ -148,7 +225,10 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_FadeScreen: blacks out three pixels in four in a staggered pattern, behind a menu.
+    /// Blacks out three pixels in four in a staggered pattern, as WinQuake's `Draw_FadeScreen` does.
+    ///
+    /// The menus call it to darken the screen behind them. It works on the whole screen, not the canvas,
+    /// and keeps one pixel in each run of four, shifted by two on odd rows.
     public mutating func fadeScreen() {
         for row in 0..<height {
             let kept = (row & 1) << 1
@@ -158,7 +238,21 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_ConsoleBackground: the bottom `lines` rows of the console picture across the top of the screen.
+    /// Draws the bottom `canvasLines` rows of the console picture across the top of the screen, as
+    /// WinQuake's `Draw_ConsoleBackground` does.
+    ///
+    /// The picture is stretched to the screen's width in 16.16 fixed point, and its rows are chosen so the
+    /// picture's bottom edge meets the console's bottom edge. On a scaled canvas a console that reaches the
+    /// canvas's bottom also covers the leftover rows above the canvas. Nothing is drawn when
+    /// `canvasLines` is 0 or less, or when the picture has no pixels.
+    ///
+    /// ```swift
+    /// framebuffer.drawConsoleBackground(background, lines: framebuffer.canvasHeight)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - background: The console picture.
+    ///   - canvasLines: How many canvas rows the console covers, counted from the top of the canvas.
     public mutating func drawConsoleBackground(_ background: IndexedImage, lines canvasLines: Int) {
         // The picture is stretched to the screen anyway, so a scaled canvas draws it at full resolution; a
         // console that reaches the canvas's bottom also covers the leftover rows above the canvas.
@@ -187,7 +281,16 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_Pic clipped to the screen, for pictures a modern HUD lets hang over an edge.
+    /// Draws a picture clipped to the canvas, for pictures a modern HUD lets hang over an edge.
+    ///
+    /// Unlike ``drawPicture(_:x:y:)``, which follows WinQuake's `Draw_Pic` and draws nothing when the
+    /// picture doesn't fit, this draws the part that does.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to copy.
+    ///   - x: The picture's left edge, in canvas pixels; may be negative.
+    ///   - y: The picture's top edge, in canvas pixels; may be negative.
+    ///   - masked: Whether index 255 pixels are left undrawn.
     public mutating func drawClippedPicture(_ picture: IndexedImage, x: Int, y: Int, masked: Bool) {
         let left = max(0, -x)
         let right = min(picture.width, canvasWidth - x)
@@ -207,7 +310,20 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_SubPic: part of a picture stretched into a rectangle, nearest texel.
+    /// Draws part of a picture stretched into a rectangle, taking the nearest texel.
+    ///
+    /// This does the job of QuakeWorld's `Draw_SubPic` (`QW/client/draw.c`), with stretching added; WinQuake
+    /// has no such function. The rectangle is clipped to the screen. On a scaled canvas it is drawn
+    /// straight onto the screen's pixels at full resolution. Nothing is drawn when any of the four sizes
+    /// is 0 or less.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to read from.
+    ///   - source: The part of the picture to draw, in the picture's pixels.
+    ///   - x: The rectangle's left edge, in canvas pixels.
+    ///   - y: The rectangle's top edge, in canvas pixels.
+    ///   - drawWidth: The rectangle's width, in canvas pixels.
+    ///   - drawHeight: The rectangle's height, in canvas pixels.
     public mutating func drawStretchedPart(
         _ picture: IndexedImage, source: PixelRect, x: Int, y: Int, width drawWidth: Int, height drawHeight: Int
     ) {
@@ -233,11 +349,23 @@ extension IndexedFramebuffer {
         }
     }
 
+    /// Returns `true` if a picture drawn at `x` and `y` lies wholly inside the canvas; otherwise, `false`.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to test.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
+    /// - Returns: Whether the picture fits.
     private func contains(_ picture: IndexedImage, x: Int, y: Int) -> Bool {
         x >= 0 && y >= 0 && x + picture.width <= canvasWidth && y + picture.height <= canvasHeight
     }
 
-    /// One canvas pixel as an `overlayScale`-square block of screen pixels.
+    /// Writes one canvas pixel as an `overlayScale`-square block of screen pixels.
+    ///
+    /// - Parameters:
+    ///   - x: The pixel's column, in canvas pixels.
+    ///   - y: The pixel's row, in canvas pixels.
+    ///   - index: The palette index to write.
     @inline(__always)
     private mutating func plot(_ x: Int, _ y: Int, _ index: UInt8) {
         let scale = overlayScale
@@ -250,7 +378,13 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// A picture that fits on the canvas, each texel scaled up; `shade` gives the index to draw, nil to skip.
+    /// Draws a picture that fits on the canvas, each texel scaled up to a block.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture to draw.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
+    ///   - shade: Called with each texel's index; returns the index to draw, or `nil` to skip the texel.
     private mutating func blit(_ picture: IndexedImage, x: Int, y: Int, shade: (UInt8) -> UInt8?) {
         for row in 0..<picture.height {
             for column in 0..<picture.width {
@@ -261,9 +395,19 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// A canvas span on the screen, clipped to it. A span that reaches the canvas's edge runs on to the
-    /// screen's, so fills and tiles also cover the rows and columns left over when the screen is not a whole
-    /// number of scaled pixels.
+    /// Returns a span of the canvas as screen pixels, clipped to the screen.
+    ///
+    /// A span that reaches the canvas's edge runs on to the screen's, so fills and tiles also cover the
+    /// rows and columns left over when the screen isn't a whole number of scaled pixels.
+    ///
+    /// - Parameters:
+    ///   - start: The span's first canvas pixel; may be negative.
+    ///   - length: The span's length in canvas pixels.
+    ///   - canvas: The canvas's size along this axis, in canvas pixels.
+    ///   - origin: Where the canvas starts along this axis, in screen pixels.
+    ///   - screen: The screen's size along this axis, in screen pixels.
+    /// - Returns: The span's first screen pixel and one past its last. The end can be less than the start
+    ///   when the span lies off the screen.
     private func screenSpan(_ start: Int, _ length: Int, canvas: Int, origin: Int, screen: Int) -> (Int, Int) {
         let scale = overlayScale
         let lower = start <= 0 ? 0 : min(screen, origin + start * scale)

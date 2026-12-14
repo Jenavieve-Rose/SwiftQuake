@@ -4,10 +4,28 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The launcher: the data folder, the game (Quake or a mission pack), the renderer, and Play.
+///
+/// The form edits ``LaunchSettings``, which saves each change, and shows ``GameDataLibrary``'s state: whether
+/// a folder is chosen and usable, and the progress of copying it into SwiftQuake's own folder. Play stays
+/// disabled until the library has a folder to play from, the chosen game is one of its games, and no copy is
+/// running. Pressing it builds a ``LaunchChoice`` and passes it to `play`.
+///
+/// ```swift
+/// LaunchView(library: library, settings: settings) { choice in
+///     openWindow(id: "game", value: choice)
+/// }
+/// ```
 struct LaunchView: View {
+    /// The player's game data: the chosen folder, the games in it and the state of the copy.
     let library: GameDataLibrary
+
+    /// The remembered choices the form edits.
     @Bindable var settings: LaunchSettings
+
+    /// Called with the player's choice when they press Play.
     let play: (LaunchChoice) -> Void
+
+    /// A Boolean value that indicates whether the folder picker is showing.
     @State private var isChoosingFolder = false
 
     var body: some View {
@@ -90,6 +108,7 @@ struct LaunchView: View {
         }
     }
 
+    /// What the library says about the chosen folder: not chosen, the folder's name, or why it can't be used.
     @ViewBuilder private var folderStatus: some View {
         switch library.status {
         case .notChosen:
@@ -104,10 +123,14 @@ struct LaunchView: View {
         }
     }
 
+    /// A Boolean value that indicates whether the library is copying the game's files.
     private var isCopying: Bool {
         if case .copying = library.copyState { true } else { false }
     }
 
+    /// The progress of the copy while it runs, or why it failed; nothing when idle or done.
+    ///
+    /// A copy whose total size isn't known yet shows an indeterminate spinner and "Checking your game files".
     @ViewBuilder private var copyStatus: some View {
         switch library.copyState {
         case .copying(let copied, let total):
@@ -132,10 +155,15 @@ struct LaunchView: View {
         }
     }
 
+    /// Returns a byte count as text for the copy's progress line, such as "1.2 GB".
+    ///
+    /// - Parameter bytes: The number of bytes.
+    /// - Returns: The count formatted in file-size style.
     private static func size(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
+    /// The line under the renderer picker that describes the selected renderer.
     private var rendererNote: String {
         switch settings.renderer {
         case .software: "The original 320×200 picture, scaled by whole numbers with square pixels."
@@ -143,6 +171,8 @@ struct LaunchView: View {
         }
     }
 
+    /// What Play would launch, or `nil` when the library has no folder to play from or doesn't hold the
+    /// selected game.
     private var choice: LaunchChoice? {
         guard let folder = library.playFolder, library.games.contains(settings.game) else { return nil }
         return LaunchChoice(
@@ -150,6 +180,7 @@ struct LaunchView: View {
             startsFullScreen: settings.startsFullScreen, originalFolder: library.folder)
     }
 
+    /// Passes the current ``choice`` to `play`, if there is one.
     private func start() {
         if let choice { play(choice) }
     }

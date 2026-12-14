@@ -3,14 +3,15 @@
 // R_ScanEdges). The per-edge work is `ScanState`'s, one mutating call per row.
 
 extension SoftwareRenderer {
-    /// R_BeginEdgeFrame: empties the edge and surface pools and the per-row edge lists.
+    /// Empties the edge and surface pools and the per-row edge lists (`R_BeginEdgeFrame`).
     func beginEdgeFrame() {
         scan.beginFrame(rows: projection.rect.y..<projection.rect.bottom)
         currentKey = 0
     }
 
-    /// R_ScanEdges: walks the view row by row, turning the active edges into spans on each surface, and
-    /// draws the surfaces whenever the span pool fills and once at the end.
+    /// Walks the view row by row, turning the active edges into spans on each surface (`R_ScanEdges`).
+    ///
+    /// The surfaces are drawn whenever the span pool fills and once at the end.
     func scanEdges() {
         let rect = projection.rect
         scan.spanCount = 0
@@ -29,6 +30,12 @@ extension SoftwareRenderer {
         drawSurfaces()
     }
 
+    /// Turns one row's active edges into spans on the surfaces.
+    ///
+    /// This is the per-row work of `R_ScanEdges`: it begins the row in the scan state, then generates the
+    /// spans for it.
+    ///
+    /// - Parameter row: The screen row to scan.
     private func scanRow(_ row: Int) {
         scan.beginRow(row)
         scan.generateSpans()

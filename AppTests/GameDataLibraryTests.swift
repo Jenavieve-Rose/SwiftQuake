@@ -86,6 +86,25 @@ struct GameDataLibraryTests {
         }
     }
 
+    @Test("Another version of a game the library already has plays from the chosen folder")
+    func playsTheChosenVersion() async throws {
+        let folders = try Folders()
+        let original = GameDataLibrary(libraryFolder: folders.library)
+        original.choose(folders.quake)
+        original.copyIntoLibrary()
+        await Self.waitForCopy(original)
+
+        // The player now has the remaster, whose pak0.pak has the same name and another size.
+        try folders.write(
+            Data("PACK".utf8) + Data([12, 0, 0, 0, 0, 0, 0, 0]) + Data("remaster".utf8), to: "id1/pak0.pak")
+        let remaster = GameDataLibrary(libraryFolder: folders.library)
+        remaster.choose(folders.quake)
+        remaster.copyIntoLibrary()
+        await Self.waitForCopy(remaster)
+        #expect(remaster.copyState == .done)
+        #expect(remaster.playFolder == remaster.folder)
+    }
+
     @Test("When the chosen folder is gone, the library's copy is used")
     func usesLibraryWhenFolderIsGone() async throws {
         let folders = try Folders()

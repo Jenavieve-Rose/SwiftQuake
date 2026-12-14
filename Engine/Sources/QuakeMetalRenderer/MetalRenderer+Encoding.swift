@@ -7,13 +7,41 @@ import QuakeClient
 import QuakeSoftwareRenderer
 
 /// The 2D layer and screen uniforms a frame's compose pass reads.
+///
+/// ``MetalRenderer/composeLayer(_:view:arena:)`` and ``MetalRenderer/renderScreen(_:palette:to:)`` copy the
+/// two records into the frame's ``UploadArena`` and keep their offsets here.
+/// ``MetalRenderer/encodeCompose(_:targets:arena:commandBuffer:)`` and
+/// ``MetalRenderer/encodePresent(_:palette:layout:arena:targets:target:commandBuffer:)`` bind the arena at
+/// these offsets.
+///
+/// ```swift
+/// let screen = ScreenLayer(
+///     overlayOffset: try arena.append(layer),
+///     uniformsOffset: try arena.append(uniforms))
+/// ```
 struct ScreenLayer {
+    /// The byte offset in the frame's arena of the 2D layer: one `UInt16` for each pixel, as
+    /// ``MetalRenderer/drawLayer(_:lines:viewRect:)`` returns them.
     let overlayOffset: Int
+
+    /// The byte offset in the frame's arena of the frame's `ScreenUniforms`.
     let uniformsOffset: Int
 }
 
 extension MetalRenderer {
-    /// The scene pass: brush models, alias models and sprites, the weapon, then particles.
+    /// Encodes the scene pass: brush models, alias models and sprites, the weapon, then particles.
+    ///
+    /// The pass draws into the index, object and depth targets. The brush and model draws use the offsets
+    /// the plan recorded into `arena`; the particles are drawn last, as points, with the depth test on.
+    /// Nothing is encoded if the command buffer can't make a render encoder.
+    ///
+    /// - Parameters:
+    ///   - plan: The frame's draws and the arena offsets of their data.
+    ///   - view: The frame's camera, projection and render scale.
+    ///   - level: The level whose brush models are drawn. Unused here: each brush draw carries its own buffers.
+    ///   - arena: The frame's upload arena, which holds everything `plan` points at.
+    ///   - targets: The render targets the pass draws into.
+    ///   - commandBuffer: The command buffer to encode into.
     func encodeScene(
         _ plan: FramePlan, view: FrameView, level: LevelResources, arena: UploadArena, targets: SceneTargets,
         commandBuffer: any MTL4CommandBuffer
@@ -35,9 +63,17 @@ extension MetalRenderer {
         encoder.endEncoding()
     }
 
-    /// A scene render pass with the argument tables, winding, culling and depth test every scene draw shares.
-    /// Metal 4 tracks no hazards itself: the barrier keeps this pass's writes behind the previous frame's
-    /// compose pass, which reads the same index texture.
+    /// Returns a render encoder for `pass`, set up with the state every scene draw shares.
+    ///
+    /// The state is the vertex and fragment argument tables, the front-face winding, back-face culling and
+    /// the less-than depth test. Metal 4 tracks no hazards itself: the barrier keeps this pass's writes
+    /// behind the previous frame's compose pass, which reads the same index texture.
+    ///
+    /// - Parameters:
+    ///   - pass: The render pass to begin.
+    ///   - label: The name the encoder shows in a GPU capture.
+    ///   - commandBuffer: The command buffer to encode into.
+    /// - Returns: The encoder, or `nil` if the command buffer can't make one.
     func beginScenePass(_ pass: MTL4RenderPassDescriptor, label: String, commandBuffer: any MTL4CommandBuffer)
         -> (any MTL4RenderCommandEncoder)?
     {
@@ -52,6 +88,15 @@ extension MetalRenderer {
         return encoder
     }
 
+    /// Encodes one indexed draw for each brush model in the plan, with the world pipeline.
+    ///
+    /// The light styles, colormap, dynamic lights, scene uniforms, sky and surface ripple are bound once; the
+    /// model's own buffers and its per-draw and per-frame records are bound before each draw.
+    ///
+    /// - Parameters:
+    ///   - plan: The frame's brush draws and the arena offsets of the data they share.
+    ///   - arena: The frame's upload arena.
+    ///   - encoder: The scene pass's encoder.
     private func encodeBrushes(_ plan: FramePlan, arena: UploadArena, encoder: any MTL4RenderCommandEncoder) {
         encoder.setRenderPipelineState(pipelines.world)
         let buffer = arena.buffer
@@ -79,6 +124,17 @@ extension MetalRenderer {
         }
     }
 
+    /// Encodes the alias model, view weapon and sprite draws in the plan, in plan order.
+    ///
+    /// Alias models and the weapon cull back faces; sprites don't. The weapon is drawn with a smaller depth
+    /// range (``ClipSpace/viewWeaponDepthRange``) so it never sinks into a wall. The viewport is restored
+    /// afterwards.
+    ///
+    /// - Parameters:
+    ///   - plan: The frame's model draws.
+    ///   - viewport: The scene's viewport, which each draw starts from and which is restored at the end.
+    ///   - arena: The frame's upload arena.
+    ///   - encoder: The scene pass's encoder.
     private func encodeModels(
         _ plan: FramePlan, viewport: MTLViewport, arena: UploadArena, encoder: any MTL4RenderCommandEncoder
     ) {
@@ -107,7 +163,11 @@ extension MetalRenderer {
         encoder.setViewport(viewport)
     }
 
-    /// The view rectangle in render pixels, with Metal's full depth range.
+    /// Returns the view rectangle in render pixels, with Metal's full depth range.
+    ///
+    /// - Parameter view: The frame's view, whose projection rectangle is in 2D layer pixels and whose render
+    ///   scale converts those to render pixels.
+    /// - Returns: The viewport, with a depth range of 0 to 1.
     static func viewport(of view: FrameView) -> MTLViewport {
         let rect = view.projection.rect
         let scale = view.renderScale
@@ -116,6 +176,15 @@ extension MetalRenderer {
             width: Double(Float(rect.width) * scale.x), height: Double(Float(rect.height) * scale.y), znear: 0, zfar: 1)
     }
 
+    /// Returns `viewport` as a scissor rectangle that lies inside the render targets.
+    ///
+    /// The origin is rounded and clamped to the targets, and the size is clamped to what remains, at least
+    /// one pixel each way.
+    ///
+    /// - Parameters:
+    ///   - viewport: The viewport to convert, in render pixels.
+    ///   - targets: The render targets whose size limits the rectangle.
+    /// - Returns: The scissor rectangle.
     static func scissor(_ viewport: MTLViewport, targets: SceneTargets) -> MTLScissorRect {
         let x = min(max(Int(viewport.originX.rounded()), 0), targets.width - 1)
         let y = min(max(Int(viewport.originY.rounded()), 0), targets.height - 1)
@@ -124,10 +193,23 @@ extension MetalRenderer {
             height: max(min(Int(viewport.height.rounded()), targets.height - y), 1))
     }
 
-    /// SCR_UpdateScreen's 2D layer, drawn by the software overlay over two backgrounds: where both drawings
-    /// agree the layer drew that pixel, elsewhere it left the view showing (256). A translucent bar is drawn
-    /// twice more without its backgrounds; pixels only the backgrounds drew are marked see-through (512 + index).
-    /// The modern HUD's ammunition strips are see-through the same way, as vkQuake draws them at scr_sbaralpha.
+    /// Returns the frame's 2D layer and screen uniforms, copied into `arena`.
+    ///
+    /// The layer is SCR_UpdateScreen's, drawn by the software overlay over two backgrounds: where both
+    /// drawings agree the layer drew that pixel, elsewhere it left the view showing (256). A translucent bar
+    /// is drawn twice more without its backgrounds; pixels only the backgrounds drew are marked see-through
+    /// (512 + index). The modern HUD's ammunition strips are see-through the same way, as vkQuake draws them
+    /// at `scr_sbaralpha`.
+    ///
+    /// The uniforms hold the view rectangle and render size in render pixels, and the underwater warp: on
+    /// when the settings allow it and the view's leaf is water or deeper.
+    ///
+    /// - Parameters:
+    ///   - frame: The frame being drawn: its HUD, world and view leaf.
+    ///   - view: The frame's view, which gives the view rectangle and render scale.
+    ///   - arena: The frame's upload arena, which the layer and uniforms are appended to.
+    /// - Returns: The arena offsets of the layer and the uniforms.
+    /// - Throws: ``MetalRendererError`` when the arena is full.
     func composeLayer(_ frame: RenderFrame, view: FrameView, arena: UploadArena) throws(MetalRendererError)
         -> ScreenLayer
     {
@@ -151,15 +233,31 @@ extension MetalRenderer {
         return ScreenLayer(overlayOffset: try arena.append(layer), uniformsOffset: try arena.append(uniforms))
     }
 
-    /// Render width and height, then the 2D layer's width and height.
+    /// Returns the sizes the compose shader needs, as render width and height, then the 2D layer's width and
+    /// height.
+    ///
+    /// - Parameter scale: Render pixels per 2D layer pixel, in x and y.
+    /// - Returns: A vector with the render width in `x`, the render height in `y`, the 2D layer's width in `z`
+    ///   and its height in `w`, all in pixels.
     func canvasSize(scale: SIMD2<Float>) -> SIMD4<Int32> {
         SIMD4(
             Int32(Float(canvas.width) * scale.x), Int32(Float(canvas.height) * scale.y), Int32(canvas.width),
             Int32(canvas.height))
     }
 
-    /// The 2D layer in compose values: an index the layer drew, 256 for none, 512 plus an index for a
-    /// see-through background.
+    /// Returns the 2D layer in compose values, one for each pixel of the canvas.
+    ///
+    /// A value is the palette index the layer drew, 256 where it drew nothing, or 512 plus an index for a
+    /// see-through background. The layer is drawn with the software overlay, more than once so that the
+    /// differences show which pixels it really drew (see ``composeValues(dark:light:bareDark:bareLight:)``).
+    ///
+    /// - Parameters:
+    ///   - hud: The HUD state to draw.
+    ///   - lines: The status bar lines to adjust the layout by, as
+    ///     `ViewProjection.statusBarLines(viewSize:intermission:)` gives them; 0 when nothing is reserved for
+    ///     the bar.
+    ///   - viewRect: The 3D view's rectangle in 2D layer pixels, or `nil` when there is no view.
+    /// - Returns: The canvas's values in row order, ``canvas`` width times height of them.
     func drawLayer(_ hud: HUDState, lines: Int, viewRect: PixelRect?) -> [UInt16] {
         var layout = OverlayLayout()
         layout.hudStyle = display.hudStyle
@@ -188,11 +286,21 @@ extension MetalRenderer {
             dark: dark.pixels, light: light.pixels, bareDark: bareDark.pixels, bareLight: bareLight.pixels)
     }
 
-    /// The layer drawn over black and over white: where the two agree the layer drew that index, elsewhere
-    /// nothing (256). With the bare pair (drawn without bar backgrounds), an index only the full pair has is a
-    /// see-through background (512 plus the index). Nonisolated and closure-free: a closure made in this
-    /// main-actor class checks its executor on every call, which cost more than the software span drawer
-    /// once per pixel (Phase 10's Instruments run).
+    /// Returns the layer's compose values from drawings of it over black and over white.
+    ///
+    /// Where the two agree the layer drew that index, elsewhere nothing (256). With the bare pair (drawn
+    /// without bar backgrounds), an index only the full pair has is a see-through background (512 plus the
+    /// index). The function is nonisolated and closure-free: a closure made in this main-actor class checks
+    /// its executor on every call, which cost more than the software span drawer once per pixel (Phase 10's
+    /// Instruments run).
+    ///
+    /// - Parameters:
+    ///   - dark: The layer drawn over palette index 0.
+    ///   - light: The layer drawn over palette index 255; the same size as `dark`.
+    ///   - bareDark: The layer drawn without bar backgrounds over index 0, or `nil` when no background is
+    ///     see-through.
+    ///   - bareLight: The same drawing over index 255; needed together with `bareDark`.
+    /// - Returns: One value for each pixel of `dark`.
     nonisolated static func composeValues(
         dark: [UInt8], light: [UInt8], bareDark: [UInt8]? = nil, bareLight: [UInt8]? = nil
     ) -> [UInt16] {
@@ -222,8 +330,18 @@ extension MetalRenderer {
         return values
     }
 
-    /// The compose pass: the 2D layer over the (warped) view, into the screen of indices. It reads what the
-    /// scene pass wrote, and writes what the previous frame's present pass read, so it waits for both.
+    /// Encodes the compose pass: the 2D layer over the (warped) view, into the screen of indices.
+    ///
+    /// The pass reads what the scene pass wrote, and writes what the previous frame's present pass read, so
+    /// it waits for both. It is encoded only when the targets are kept (``MetalRenderer/keepsTargets``);
+    /// otherwise ``encodePresent(_:palette:layout:arena:targets:target:commandBuffer:)`` composes while it
+    /// presents.
+    ///
+    /// - Parameters:
+    ///   - layer: The arena offsets of the 2D layer and the screen uniforms.
+    ///   - targets: The render targets, which give the index texture and the screen of indices.
+    ///   - arena: The frame's upload arena.
+    ///   - commandBuffer: The command buffer to encode into.
     func encodeCompose(
         _ layer: ScreenLayer, targets: SceneTargets, arena: UploadArena, commandBuffer: any MTL4CommandBuffer
     ) {
@@ -240,8 +358,23 @@ extension MetalRenderer {
         encoder.endEncoding()
     }
 
-    /// The present pass, with the drawable asked for only now: the screen through the palette, letterboxed.
-    /// The drawable is shown when the frame is committed (`GPUCommands.commit`).
+    /// Encodes the present pass: the screen through the palette, letterboxed, into the target's texture.
+    ///
+    /// The target's texture is asked for only now, as late as possible. The drawable is shown when the frame
+    /// is committed (`GPUCommands.commit`). With kept targets the pass reads the composed screen; without
+    /// them it composes the 2D layer over the index texture itself.
+    ///
+    /// - Parameters:
+    ///   - layer: The arena offsets of the 2D layer and the screen uniforms.
+    ///   - palette: The 256 colours as red, green and blue bytes; a shorter array is padded with black.
+    ///   - layout: Where the image sits inside the target, in the target's pixels.
+    ///   - arena: The frame's upload arena, which the palette, image rectangle and status bar alpha are
+    ///     appended to.
+    ///   - targets: The render targets that hold the index texture, and the screen when kept.
+    ///   - target: The presentation target to draw into.
+    ///   - commandBuffer: The command buffer to encode into.
+    /// - Returns: ``FrameOutcome/rendered``, or ``FrameOutcome/noDrawable`` when the target has no texture.
+    /// - Throws: ``MetalRendererError`` when the arena is full or the command buffer can't make an encoder.
     func encodePresent(
         _ layer: ScreenLayer, palette: [UInt8], layout: PresentationLayout, arena: UploadArena, targets: SceneTargets,
         target: any PresentationTarget, commandBuffer: any MTL4CommandBuffer

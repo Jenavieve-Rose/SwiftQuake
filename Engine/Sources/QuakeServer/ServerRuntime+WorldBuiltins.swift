@@ -7,7 +7,16 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
-    /// PF_traceline: traces a line from `self`'s point of view and fills the `trace_*` globals.
+    /// Traces a line through the world and fills the `trace_*` globals (`PF_traceline`).
+    ///
+    /// QuakeC passes the start, the end, the move kind (the raw value of ``MoveKind``) and the entity to
+    /// ignore, as arguments 0 to 3. A move kind that isn't valid is treated as `.normal`. The result is
+    /// written to the `trace_allsolid`, `trace_startsolid`, `trace_fraction`, `trace_inwater`,
+    /// `trace_inopen`, `trace_endpos`, `trace_plane_normal`, `trace_plane_dist` and `trace_ent` globals.
+    ///
+    /// - Parameter machine: The machine whose argument slots are read and whose globals receive the result.
+    /// - Throws: `VirtualMachineError.Fault` when the ignored entity isn't a valid entity or the trace
+    ///   faults.
     mutating func traceLine(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let kind = MoveKind(rawValue: machine.globals.argument(2, as: Float.self).truncatedToInt32) ?? .normal
         let passing = try machine.entities.validated(machine.globals.argument(3))
@@ -25,8 +34,16 @@ extension ServerRuntime {
         machine.globals[globals.traceEntity] = trace.entity ?? .world
     }
 
-    /// PF_checkclient: a living client `self` could see, so monsters wake. The client checked
-    /// changes at most every 0.1 seconds; its view leaf's visibility is kept until then.
+    /// Returns a living client that `self` could see, so monsters wake (`PF_checkclient`).
+    ///
+    /// The client being checked changes at most every 0.1 seconds, and the visibility from its eyes is
+    /// kept until then. The return value goes in the machine's return slot: the client's entity, or the
+    /// world when that client is gone, dead, or out of sight of `self`'s view leaf.
+    ///
+    /// - Parameter machine: The machine whose `self` global names the viewer and which receives the
+    ///   return value.
+    /// - Throws: `VirtualMachineError.Fault` when `self` isn't a valid entity or the visibility lookup
+    ///   faults.
     mutating func checkClient(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         if time - lastCheckTime >= 0.1 {
             lastCheckedClient = try newCheckClient(after: lastCheckedClient, machine: machine)
@@ -46,8 +63,18 @@ extension ServerRuntime {
         machine.globals.setReturnValue(client)
     }
 
-    /// PF_newcheckclient: the next living, targetable client after `check`, cycling, and the
-    /// visibility from its eyes.
+    /// Returns the next living, targetable client after `previous`, and stores the visibility from its
+    /// eyes (`PF_newcheckclient`).
+    ///
+    /// The search cycles through the client entities, and gives up on the starting one only after going
+    /// all the way round. Free entities, dead ones and ones with the `notarget` flag are skipped. The
+    /// result also replaces `checkVisibility`.
+    ///
+    /// - Parameters:
+    ///   - previous: The entity number checked last; it is clamped to 1 through `maxClients`.
+    ///   - machine: The machine whose entities are searched.
+    /// - Returns: The entity number of the client chosen.
+    /// - Throws: `VirtualMachineError.Fault` when the visibility set for the client's leaf can't be read.
     private mutating func newCheckClient(after previous: Int, machine: VirtualMachine)
         throws(VirtualMachineError.Fault) -> Int
     {
@@ -75,7 +102,15 @@ extension ServerRuntime {
         return index
     }
 
-    /// PF_walkmove: steps `self` a distance along a yaw, if it stands on something or flies.
+    /// Steps `self` a distance along a yaw, if it stands on something, flies or swims (`PF_walkmove`).
+    ///
+    /// QuakeC passes the yaw in degrees and the distance in world units, as arguments 0 and 1. The return
+    /// value is 1 when the step was made and 0 when it wasn't, including when the entity is in none of the
+    /// on-ground, flying and swimming states. The `self` global is restored afterwards, because the move
+    /// may run touch functions that change it.
+    ///
+    /// - Parameter machine: The machine whose globals supply the arguments and receive the return value.
+    /// - Throws: `VirtualMachineError.Fault` when `self` isn't a valid entity or the move faults.
     mutating func performWalkMove(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = try machine.entities.validated(machine.globals[globals.selfEntity])
         guard !machine.entities.flags(entity, fields).isDisjoint(with: [.onGround, .fly, .swim]) else {
@@ -90,7 +125,15 @@ extension ServerRuntime {
         machine.globals[globals.selfEntity] = savedSelf
     }
 
-    /// PF_droptofloor: drops `self` up to 256 units onto whatever is below.
+    /// Drops `self` up to 256 units onto whatever is below it (`PF_droptofloor`).
+    ///
+    /// On success the entity moves to the end of the trace, is relinked without firing triggers, gets the
+    /// on-ground flag and its ground entity, and the return value is 1. If the trace goes the whole way
+    /// or starts and ends inside solid, nothing changes and the return value is 0.
+    ///
+    /// - Parameter machine: The machine whose `self` global names the entity and which receives the
+    ///   return value.
+    /// - Throws: `VirtualMachineError.Fault` when `self` isn't a valid entity or the trace or relink faults.
     mutating func dropToFloor(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = try machine.entities.validated(machine.globals[globals.selfEntity])
         let origin = machine.entities[entity, fields.origin]
@@ -108,8 +151,17 @@ extension ServerRuntime {
         machine.globals.setReturnValue(Float(1))
     }
 
-    /// PF_findradius: every non-solid-not entity whose center is within a radius, linked
-    /// through `chain`, most recent first.
+    /// Returns the entities whose centres are within a radius of a point, linked through `chain`
+    /// (`PF_findradius`).
+    ///
+    /// QuakeC passes the centre and the radius as arguments 0 and 1. Free entities and ones whose solid
+    /// kind is `.notSolid` are skipped. Each entity found has its `chain` field set to the one found
+    /// before it, so the return value, the last entity found, heads a list that runs back to the world.
+    /// An entity's centre is its origin plus half the sum of its bounds.
+    ///
+    /// - Parameter machine: The machine whose globals supply the arguments and receive the return value.
+    /// - Throws: `VirtualMachineError.Fault` as the builtin signature requires; this routine raises none
+    ///   itself.
     mutating func findRadius(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let center: SIMD3<Float> = machine.globals.argument(0)
         let radius: Float = machine.globals.argument(1)

@@ -1,15 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import simd
 
-/// The size, alignment and field offsets of every record Swift hands the GPU, and an MSL kernel that
-/// reports the same numbers from the shader compiler's side, so a test can prove the two agree.
+/// The size, alignment and field offsets of a record Swift hands the GPU, as Swift lays it out.
+///
+/// The `layoutProbe` kernel (`Shaders/LayoutProbe.metal`) reports the same numbers from the shader
+/// compiler's side, for the same records and fields in the same order, so a test can prove the two agree.
+///
+/// ``records`` lists every record in the order the kernel does. A test runs the kernel and compares each
+/// record's numbers with these.
+///
+/// ```swift
+/// for record in ShaderLayout.records {
+///     let values = probed[next..<(next + record.valueCount)].map(Int.init)
+///     next += record.valueCount
+///     #expect(values[0] == record.size)
+/// }
+/// ```
 package struct ShaderLayout: Sendable, Equatable {
+    /// The record's name, the same as its Swift and shader type.
     package let name: String
+
+    /// The record's size in bytes.
     package let size: Int
+
+    /// The record's alignment in bytes.
     package let alignment: Int
+
+    /// The names of the fields the probe reports, in the order the kernel reports them.
     package let fields: [String]
+
+    /// The byte offset of each of ``fields``, in the same order; -1 for a field with no offset.
     package let offsets: [Int]
 
+    /// Creates the layout of `type` as Swift sees it.
+    ///
+    /// - Parameters:
+    ///   - type: The record's type.
+    ///   - name: The record's name.
+    ///   - fields: Each field's name and key path, in the order the shader probe reports them.
     init<Record>(_ type: Record.Type, _ name: String, fields: KeyValuePairs<String, PartialKeyPath<Record>>) {
         self.name = name
         size = MemoryLayout<Record>.size
@@ -21,6 +49,7 @@ package struct ShaderLayout: Sendable, Equatable {
     /// How many numbers the probe writes for this record: size, alignment, then one offset per field.
     package var valueCount: Int { 2 + fields.count }
 
+    /// The layout of every record the GPU reads, in the order `LayoutProbe.metal` reports them.
     package static let records: [ShaderLayout] = [
         ShaderLayout(
             WorldVertex.self, "WorldVertex",
@@ -60,22 +89,4 @@ package struct ShaderLayout: Sendable, Equatable {
         ShaderLayout(
             CalibrationVertex.self, "CalibrationVertex", fields: ["position": \.position, "identity": \.identity]),
     ]
-
-    /// `layoutProbe`: writes each record's size, alignment and field offsets, in the order of `records`.
-    static var probeSource: String {
-        var lines = ["kernel void layoutProbe(device uint *values [[buffer(0)]]) {", "    uint next = 0;"]
-        for record in records {
-            lines.append("    values[next++] = sizeof(\(record.name));")
-            lines.append("    values[next++] = alignof(\(record.name));")
-            for field in record.fields {
-                lines.append("    values[next++] = __builtin_offsetof(\(record.name), \(field));")
-            }
-        }
-        lines.append("}")
-        return lines.joined(separator: "\n")
-    }
-}
-
-extension ShaderSource {
-    static var layoutProbe: String { ShaderLayout.probeSource }
 }

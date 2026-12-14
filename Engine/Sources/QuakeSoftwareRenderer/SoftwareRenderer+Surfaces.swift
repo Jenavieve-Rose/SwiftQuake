@@ -9,7 +9,18 @@ extension SoftwareRenderer {
     /// Inverse depth of the background, behind everything (`-0.9`).
     static let backgroundDepth = Float(-0.9)
 
-    /// D_MipLevelForScale.
+    /// Returns the mip level a surface is drawn at for a screen scale.
+    ///
+    /// This is `D_MipLevelForScale` (`d_edge.c`). The larger the scale, the nearer the surface and the
+    /// smaller the mip level, which is the more detailed one. The scale is compared with ``mipThresholds``.
+    ///
+    /// ```swift
+    /// let mipLevel = SoftwareRenderer.mipLevel(forScale: 0.3)  // 2
+    /// ```
+    ///
+    /// - Parameter scale: The surface's nearest inverse depth times the projection's `scaleForMip` and the
+    ///   face's texture mip adjustment.
+    /// - Returns: A mip level from 0, the largest, to 3, the smallest.
     package static func mipLevel(forScale scale: Float) -> Int {
         if scale >= mipThresholds[0] { return 0 }
         if scale >= mipThresholds[1] { return 1 }
@@ -17,7 +28,7 @@ extension SoftwareRenderer {
         return 3
     }
 
-    /// D_DrawSurfaces: fills every surface's spans, then their depth.
+    /// Fills every surface's spans, then their depth (`D_DrawSurfaces`).
     ///
     /// Each surface's fill is worked out in surface order, building any lit surface it needs as WinQuake
     /// does; then the screen's bands fill them at once, each band its own rows (ScreenBand.swift). Opaque
@@ -39,8 +50,13 @@ extension SoftwareRenderer {
         }
     }
 
-    // How each surface with spans is filled, in surface order. Surfaces that must be lit afresh are built
-    // together on every core once the list is made, then cached in the order WinQuake builds them.
+    /// Returns how each surface that has spans is filled, in surface order.
+    ///
+    /// Surfaces that must be lit afresh are built together on every core once the list is made, then cached
+    /// in the order WinQuake builds them.
+    ///
+    /// - Parameter bands: The row ranges the screen is split into; each fill keeps its spans by band.
+    /// - Returns: One fill for each surface with spans, in surface order.
     private func surfaceFills(bands: [Range<Int32>]) -> [SurfaceFill] {
         let worldOrigin = view.transform(view.modelOrigin)
         var fills: [SurfaceFill] = []
@@ -81,8 +97,20 @@ extension SoftwareRenderer {
         return fills
     }
 
+    /// Works out the span gradients for a face and hands over what it is textured from.
+    ///
     /// A brush entity's face is textured in the entity's own frame, then the world axes come back. A liquid
-    /// is drawn from its full-size texture; anything else from its lit surface in the cache.
+    /// is drawn from its full-size texture, so `turbulent` is called; anything else is drawn from its lit
+    /// surface in the cache, so `textured` is called. Neither is called when the face's brush is missing,
+    /// or when a lit surface can't be looked up.
+    ///
+    /// - Parameters:
+    ///   - surface: The scanned surface, whose face and entity are looked up.
+    ///   - gradients: The span gradients, which the call overwrites for the face.
+    ///   - worldOrigin: The view's origin transformed into view space, for a face of the world.
+    ///   - turbulent: Called once for a liquid face, with the gradients and the texture's full-size pixels.
+    ///   - textured: Called once for any other face, with the gradients and the cached surface or the build
+    ///     that makes it.
     func drawFace(
         _ surface: ScanSurface, gradients: inout SpanGradients, worldOrigin: SIMD3<Float>,
         turbulent: (SpanGradients, [UInt8]) -> Void, textured: (SpanGradients, SurfaceLookup) -> Void

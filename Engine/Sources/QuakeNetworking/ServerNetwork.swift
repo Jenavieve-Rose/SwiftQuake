@@ -4,10 +4,22 @@
 // connection limit): the server's view of every connection, local or over the network.
 
 /// Which connection a client slot uses.
+///
+/// ``ServerNetwork/acceptConnection(server:)`` returns one when a player connects, and every other
+/// ``ServerNetwork`` method takes one to say which player it means.
+///
+/// ```swift
+/// if let connection = network.acceptConnection(server: advertisement) {
+///     network.sendReliableFirst(serverInfo, to: connection)
+/// }
+/// ```
 public enum ConnectionID: Hashable, Sendable {
     /// The player on this machine, through the loopback channel (driver 0).
     case loopback
+
     /// A player over the network, numbered in order of arrival.
+    ///
+    /// - Parameter number: The connection's number, counting from 0 since the ``ServerNetwork`` was made.
     case datagram(Int)
 }
 
@@ -15,43 +27,78 @@ public enum ConnectionID: Hashable, Sendable {
 /// datagram connection for each player over the network.
 ///
 /// Time is the host's real time in seconds; set `time` before each frame's calls.
+///
+/// The server calls ``acceptConnection(server:)`` each frame to admit players, then reads each
+/// connection with ``receive(from:)`` and sends with ``sendReliable(_:to:)`` and
+/// ``sendUnreliable(_:to:)``. Network connections are numbered by arrival, and a closed connection's
+/// number isn't reused.
+///
+/// ```swift
+/// var network = ServerNetwork()
+/// try network.listen(on: UDPTransport(), port: NetworkAddress.defaultPort)
+/// network.time = hostRealTime
+/// if let connection = network.acceptConnection(server: advertisement) {
+///     print(network.address(of: connection))
+/// }
+/// ```
 public struct ServerNetwork: Sendable {
-    /// `net_time`.
+    /// The host's real time in seconds (`net_time`), which the caller sets before each frame's calls.
     public var time = 0.0
+
     /// The loopback channel; the local client reads and writes its other end.
     public var loopback: LoopbackChannel?
+
+    /// The listener that admits players over the network, or `nil` while the server isn't listening.
     public private(set) var listener: DatagramListener?
+
+    /// The open network connections, keyed by the number in their ``ConnectionID/datagram(_:)``.
     private var remotes: [Int: DatagramConnection] = [:]
+
+    /// The number the next network connection gets.
     private var nextRemote = 0
+
+    /// A Boolean value that indicates whether the local client's connection has been accepted and not closed.
     private var isLoopbackAccepted = false
     /// Reliable messages that go before anything else on their connection.
     private var waiting: [ConnectionID: [UInt8]] = [:]
     /// This machine's address as other players reach it, for server queries.
     public var localAddress = "127.0.0.1"
 
+    /// Creates a server network with no connections, not listening.
     public init() {}
 
-    /// Whether the server takes players over the network (`listening`).
+    /// A Boolean value that indicates whether the server takes players over the network (`listening`).
     public var isListening: Bool { listener != nil }
 
-    /// `Datagram_Listen(true)` on `port`. Throws when the port cannot be opened.
+    /// Starts taking new players over the network on `port`, as `Datagram_Listen(true)` does.
+    ///
+    /// Stops any earlier listener first.
+    ///
+    /// - Parameters:
+    ///   - network: The network to open the listening socket on.
+    ///   - port: The UDP port to listen on.
+    /// - Throws: ``NetworkFailure`` when the port can't be opened.
     public mutating func listen(on network: any DatagramNetwork, port: UInt16) throws(NetworkFailure) {
         stopListening()
         listener = try DatagramListener(network: network, port: port)
     }
 
-    /// `Datagram_Listen(false)`. Players already connected stay connected.
+    /// Stops taking new players over the network, as `Datagram_Listen(false)` does.
+    ///
+    /// Players already connected stay connected.
     public mutating func stopListening() {
         listener?.close()
         listener = nil
     }
 
-    /// The number of open connections (`net_activeconnections`).
-    public var connectionCount: Int { remotes.count + (isLoopbackAccepted ? 1 : 0) }
-
-    /// `NET_CheckNewConnections`: the local client first, then the next network client the
-    /// listener admits. `server` describes the game for clients that ask; its connection list
-    /// is filled in here.
+    /// Accepts the local client first, then the next network client the listener admits
+    /// (`NET_CheckNewConnections`).
+    ///
+    /// Call it each frame until it returns `nil`. It also answers server queries from the network.
+    ///
+    /// - Parameter server: The game's description for clients that ask. Its connection list is
+    ///   filled in here.
+    /// - Returns: The new connection, or `nil` if no client was admitted this call.
     public mutating func acceptConnection(server: ServerAdvertisement) -> ConnectionID? {
         if loopback?.acceptConnection() == true {
             isLoopbackAccepted = true
@@ -75,7 +122,11 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// `NET_GetMessage` on the server's side of a connection.
+    /// Reads the server's side of a connection, as `NET_GetMessage` does.
+    ///
+    /// - Parameter connection: The connection to read.
+    /// - Returns: What the connection produced: a message, nothing yet, or that it closed. A connection
+    ///   that doesn't exist reports closed.
     public mutating func receive(from connection: ConnectionID) -> ConnectionEvent {
         switch connection {
         case .loopback:
@@ -86,7 +137,13 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// `NET_CanSendMessage`. A message waiting to go first is sent as soon as the channel is free.
+    /// Returns whether a connection can take a reliable message now, as `NET_CanSendMessage` does.
+    ///
+    /// A message waiting to go first is sent as soon as the channel is free.
+    ///
+    /// - Parameter connection: The connection to ask about.
+    /// - Returns: `true` if a reliable message may be sent now. It is `false` while a message waiting to
+    ///   go first occupies the channel, and for a connection that doesn't exist.
     public mutating func canSendReliable(to connection: ConnectionID) -> Bool {
         guard let first = waiting[connection] else { return isChannelFree(connection) }
         guard isChannelFree(connection) else { return false }
@@ -95,8 +152,15 @@ public struct ServerNetwork: Sendable {
         return false
     }
 
-    /// `NET_SendToAll` for one connection, without waiting: `message` goes before any later
-    /// reliable message, now if the channel is free or else as soon as it is.
+    /// Sends `message` before any later reliable message, now if the channel is free or else as soon as it
+    /// is.
+    ///
+    /// This does the work of `NET_SendToAll` for one connection, without waiting. Messages
+    /// queued this way for one connection are joined into one reliable message.
+    ///
+    /// - Parameters:
+    ///   - message: The message's contents.
+    ///   - connection: The connection to send on.
     public mutating func sendReliableFirst(_ message: [UInt8], to connection: ConnectionID) {
         if waiting[connection] == nil, isChannelFree(connection), (try? sendReliable(message, to: connection)) != nil {
             return
@@ -104,6 +168,10 @@ public struct ServerNetwork: Sendable {
         waiting[connection, default: []] += message
     }
 
+    /// Returns `true` if the connection's channel can take a reliable message now.
+    ///
+    /// - Parameter connection: The connection to ask about.
+    /// - Returns: `true` if the channel is free; `false` if it is busy or the connection doesn't exist.
     private mutating func isChannelFree(_ connection: ConnectionID) -> Bool {
         switch connection {
         case .loopback: loopback?.canSendReliable(from: .server) ?? false
@@ -111,8 +179,14 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// `NET_SendMessage`. Throws when the message cannot go: the receiver's queue is full or the
-    /// connection is closed.
+    /// Sends a reliable message on a connection (`NET_SendMessage`).
+    ///
+    /// - Parameters:
+    ///   - message: The message's contents.
+    ///   - connection: The connection to send on.
+    /// - Throws: ``ChannelError/closed`` when the connection doesn't exist, ``ChannelError/badLength``
+    ///   when a loopback queue overflows or a network message is empty or too long, and
+    ///   ``ChannelError/busy`` when a network connection's last message isn't acknowledged.
     public mutating func sendReliable(_ message: [UInt8], to connection: ConnectionID) throws(ChannelError) {
         switch connection {
         case .loopback:
@@ -128,7 +202,12 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// `NET_SendUnreliableMessage`. Returns whether the message went.
+    /// Sends a message that may be lost on a connection (`NET_SendUnreliableMessage`).
+    ///
+    /// - Parameters:
+    ///   - message: The message's contents.
+    ///   - connection: The connection to send on.
+    /// - Returns: `true` if the message was sent; otherwise, `false`.
     @discardableResult
     public mutating func sendUnreliable(_ message: [UInt8], to connection: ConnectionID) -> Bool {
         switch connection {
@@ -143,7 +222,10 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// The address a connection comes from (`qsocket_t.address`): `LOCAL` for loopback.
+    /// Returns the address a connection comes from, `LOCAL` for loopback (`qsocket_t.address`).
+    ///
+    /// - Parameter connection: The connection to describe.
+    /// - Returns: `LOCAL`, the peer as `host:port`, or an empty string if the connection doesn't exist.
     public func address(of connection: ConnectionID) -> String {
         switch connection {
         case .loopback: "LOCAL"
@@ -151,15 +233,9 @@ public struct ServerNetwork: Sendable {
         }
     }
 
-    /// When a connection was made, in `time`'s clock.
-    public func connectTime(of connection: ConnectionID) -> Double {
-        switch connection {
-        case .loopback: 0
-        case .datagram(let number): remotes[number]?.connectTime ?? 0
-        }
-    }
-
-    /// `NET_Close`.
+    /// Closes a connection and drops any message waiting to go first (`NET_Close`).
+    ///
+    /// - Parameter connection: The connection to close.
     public mutating func close(_ connection: ConnectionID) {
         waiting[connection] = nil
         switch connection {

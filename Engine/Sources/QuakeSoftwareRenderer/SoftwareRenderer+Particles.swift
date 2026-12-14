@@ -5,11 +5,19 @@ import QuakeClient
 import QuakeFoundation
 
 extension SoftwareRenderer {
-    /// `PARTICLE_Z_CLIP`: particles nearer than this are skipped.
+    /// The depth in front of the view, in world units, below which a particle isn't drawn (`PARTICLE_Z_CLIP`).
     static let particleNearClip: Float = 8
 
-    /// R_DrawParticles: every particle, in the order the client keeps them. Each square is recorded, then the
-    /// row bands draw them (BandDrawRecorder.swift).
+    /// Draws every particle, in the order the client keeps them.
+    ///
+    /// This is `R_DrawParticles` (`r_part.c`). Each particle's square is recorded first, then the row
+    /// bands draw the recorded squares (see `BandDrawRecorder.swift`), depth tested.
+    ///
+    /// ```swift
+    /// drawParticles(frame.particles)
+    /// ```
+    ///
+    /// - Parameter particles: The frame's particles, from the client.
     func drawParticles(_ particles: [Particle]) {
         bandDraws.prepare(width: framebuffer.width, height: framebuffer.height)
         let right = view.right * projection.xScaleShrink
@@ -21,7 +29,17 @@ extension SoftwareRenderer {
         drawRecordedRows()
     }
 
-    // D_DrawParticle.
+    /// Records the square one particle covers, if it is in front of the view and inside the screen.
+    ///
+    /// This is `D_DrawParticle` (`d_part.c`, the portable C version). The particle is projected to the
+    /// screen; its square's size in pixels grows as inverse depth does, and is limited to
+    /// ``ViewProjection/particleMinimumSize`` and ``ViewProjection/particleMaximumSize``. A particle
+    /// whose origin is outside the view rectangle, or nearer than ``particleNearClip``, records nothing.
+    ///
+    /// - Parameters:
+    ///   - particle: The particle to draw.
+    ///   - right: The view's right axis scaled by the projection's shrink, from ``drawParticles(_:)``.
+    ///   - up: The view's up axis scaled by the projection's shrink, from ``drawParticles(_:)``.
     private func drawParticle(_ particle: Particle, right: SIMD3<Float>, up: SIMD3<Float>) {
         let local = particle.origin - view.origin
         let x = CMath.dot(local, right)

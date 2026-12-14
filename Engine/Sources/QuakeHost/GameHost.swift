@@ -9,28 +9,67 @@ import QuakeFoundation
 ///
 /// The host has no knowledge of the server, client or renderer. The caller runs those from
 /// the stage handler passed to `advance`, which sees the stages in WinQuake's order.
+///
+/// The members work together like this: ``enqueue(_:)`` collects keys and mouse motion; each call to an
+/// `advance` method adds wall time to ``clock``, and if the clock accepts a frame the host handles the
+/// queued input (with its keyboard state and the console's bindings), runs the console's pending text on
+/// ``interpreter``, tracks ``buttons``, and hands each ``HostStage`` to the caller. The result is a
+/// ``HostFrame``, also kept in ``latestFrame``. ``GameSession`` wraps a host with a server and client.
+///
+/// ```swift
+/// var host = GameHost()
+/// host.start(scripts: profile)
+/// host.enqueue(.key(KeyEvent(key: .upArrow, isPressed: true)))
+/// if let frame = host.advance(toWallTime: now, performing: { stage in print(stage) }) {
+///     print(frame.number, frame.duration)
+/// }
+/// ```
 public struct GameHost: Sendable {
-    /// Game time when the first frame starts. WinQuake starts `host_time` at 1.
+    /// Game time when the first frame starts.
+    ///
+    /// WinQuake starts `host_time` at 1.
     public static let startTime = 1.0
 
-    /// The console. The host registers the `+button` and `-button` commands on it.
+    /// The console, which runs commands and holds the variables.
+    ///
+    /// The host registers the `+button` and `-button` commands on it.
     public var interpreter: CommandInterpreter {
         // Changing the property inside its own observer does not call the observer again.
         didSet { Self.registerButtonCommands(on: &interpreter) }
     }
+    /// Which stages each frame runs, set by the caller to match how the game is connected.
     public var role = HostRole()
+
+    /// A Boolean value that indicates whether a timedemo is playing, which makes the clock accept every frame.
     public var isTimedemo = false
 
+    /// The clock that decides which frames run and how long each lasts.
     public private(set) var clock = HostClock()
+
+    /// The last frame that ran, or `nil` before the first.
     public private(set) var latestFrame: HostFrame?
+
+    /// The state of every `+button` action, changed by the `+` and `-` commands.
     public private(set) var buttons = ButtonStates()
 
+    /// Game time in seconds (`host_time`), which grows by each frame's duration in the server stage.
     private var gameTime = Self.startTime
+
+    /// The wall time given to the last `advance(toWallTime:)`, or `nil` when there isn't one to measure from.
     private var lastWallTime: Double?
+
+    /// The keys and mouse motion queued since the last frame.
     private var pendingEvents: [InputEvent] = []
+
+    /// Which keys are down and how typed keys repeat and translate.
     private var keyboard = KeyboardState()
+
+    /// The console line, chat line, menus and where typed keys go.
     var screen = HostScreen()
 
+    /// Creates a host and registers the `+button` and `-button` commands on its console.
+    ///
+    /// - Parameter interpreter: The console to run, with whatever commands and variables are already on it.
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
         var interpreter = interpreter
         Self.registerButtonCommands(on: &interpreter)
@@ -38,12 +77,19 @@ public struct GameHost: Sendable {
     }
 
     /// Queues `exec quake.rc` ahead of everything else, the way WinQuake starts a game.
+    ///
+    /// - Parameters:
+    ///   - scripts: Where `exec` finds script files, such as a ``GameProfile``.
+    ///   - launchArguments: The command line the game was started with, for the commands that read it.
     public mutating func start(scripts: any ScriptSource, launchArguments: [String] = []) {
         interpreter.scripts = scripts
         interpreter.launchArguments = launchArguments
         interpreter.enqueueFirst("exec quake.rc\n")
     }
 
+    /// Queues a key or mouse motion for the next frame's input stage.
+    ///
+    /// - Parameter event: The event to handle when the next frame runs.
     public mutating func enqueue(_ event: InputEvent) {
         pendingEvents.append(event)
     }
@@ -69,26 +115,27 @@ public struct GameHost: Sendable {
 
     /// Where typed keys go: the game, the console, the chat line or a menu.
     public var keyDestination: KeyDestination { screen.destination }
-    /// The player chose to quit, from the quit menu or with `quit` at the console.
+    /// A Boolean value that indicates whether the player chose to quit, from the quit menu or with `quit` at
+    /// the console.
     public var isQuitRequested: Bool { screen.isQuitRequested }
 
-    /// The menu sounds asked for since the last call.
+    /// Returns the menu sounds asked for since the last call, and forgets them.
+    ///
+    /// - Returns: The names of the sounds to play, in the order they were asked for.
     public mutating func takeScreenSounds() -> [String] {
         screen.takeSounds()
     }
 
-    /// The console line, chat line and menu to draw over the game this frame.
+    /// Returns the console line, chat line and menu to draw over the game this frame.
+    ///
+    /// - Parameters:
+    ///   - consoleIsDown: Whether any of the console is showing.
+    ///   - isConsoleForcedUp: Whether no level is shown, so the console fills the screen (`con_forcedup`).
+    /// - Returns: What the renderer needs to draw the 2D layer's console, chat and menu.
     public func screenInput(consoleIsDown: Bool, isConsoleForcedUp: Bool) -> ScreenInput {
         screen.screenInput(
             consoleIsDown: consoleIsDown, isConsoleForcedUp: isConsoleForcedUp, time: gameTime,
             variables: interpreter.variables, bindings: interpreter.bindings)
-    }
-
-    /// Opens the console, as `toggleconsole` does when it is up.
-    public mutating func openConsole() {
-        if screen.destination != .console {
-            _ = screen.run(ConsoleCommand(name: "toggleconsole"), context: MenuContext())
-        }
     }
 
     /// Opens the main menu, as WinQuake's start-up does when there is no demo to play.
@@ -102,7 +149,18 @@ public struct GameHost: Sendable {
         clock.discardPartialFrame()
     }
 
-    /// Advances to an absolute wall time in seconds. The first call only records the time.
+    /// Advances to an absolute wall time in seconds.
+    ///
+    /// The first call only records the time.
+    ///
+    /// The time since the last call is passed to ``advance(by:performing:)``. A time that is earlier than
+    /// the last, or isn't finite, runs no frame.
+    ///
+    /// - Parameters:
+    ///   - wallTime: A monotonic time, in seconds.
+    ///   - handleStage: Called once for each stage of the frame, in order, with the stage. It isn't called
+    ///     when the clock rejects the frame.
+    /// - Returns: The frame that ran, or `nil` if none did.
     @discardableResult
     public mutating func advance(
         toWallTime wallTime: Double,
@@ -115,6 +173,11 @@ public struct GameHost: Sendable {
     }
 
     /// Adds elapsed wall time and runs a host frame if the clock accepts it.
+    ///
+    /// - Parameters:
+    ///   - delta: The wall time since the last call, in seconds.
+    ///   - handleStage: Called once for each stage of the frame, in order, with the stage.
+    /// - Returns: The frame that ran, or `nil` if the clock rejected it.
     @discardableResult
     public mutating func advance(
         by delta: Float,
@@ -129,6 +192,19 @@ public struct GameHost: Sendable {
     /// Adds elapsed wall time and runs a host frame if the clock accepts it, with `runner`
     /// running the commands the host does not know as the console reaches them and each stage
     /// in turn.
+    ///
+    /// The stages run in the order ``role`` gives. The host handles input, console text and the clock's
+    /// game time itself; `runner` is called for every stage after that. See ``HostFrameRunner``.
+    ///
+    /// ```swift
+    /// var runner = MyRunner()
+    /// let frame = host.advance(by: 0.014, running: &runner)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - delta: The wall time since the last call, in seconds.
+    ///   - runner: Runs the commands the host doesn't know and each stage of the frame.
+    /// - Returns: The frame that ran, or `nil` if the clock rejected it.
     @discardableResult
     public mutating func advance(by delta: Float, running runner: inout some HostFrameRunner) -> HostFrame? {
         let durationOverride = interpreter.variables.number(.hostFrameRate)
@@ -173,6 +249,11 @@ public struct GameHost: Sendable {
     }
 
     /// Hands one stage the buttons, variables and input, then takes back what it changed.
+    ///
+    /// - Parameters:
+    ///   - stage: The stage to run.
+    ///   - runner: The runner that does the stage's work.
+    ///   - pointerMotion: The mouse motion this frame's input stage collected.
     private mutating func perform(
         _ stage: HostStage, running runner: inout some HostFrameRunner, pointerMotion: SIMD2<Double>
     ) {
@@ -187,8 +268,15 @@ public struct GameHost: Sendable {
         if !controls.queuedText.isEmpty { interpreter.enqueue(controls.queuedText) }
     }
 
-    /// `Cbuf_Execute`: the host runs `+button` and `-button`; every other registered command
-    /// goes to the runner when the console reaches it.
+    /// Runs the queued console text, passing `runner` the commands the host doesn't handle (`Cbuf_Execute`).
+    ///
+    /// The host runs `+button` and `-button`, and the commands that open or close the console, the menus and
+    /// the chat line. Every other registered command goes to the runner when the console reaches it.
+    ///
+    /// - Parameters:
+    ///   - runner: The runner that runs the commands the host doesn't handle.
+    ///   - forwarded: Receives each command passed to `runner`, in order.
+    /// - Returns: The console text the commands printed.
     private mutating func runCommands(
         forwardingTo runner: inout some HostFrameRunner, forwarded: inout [ConsoleCommand]
     ) -> String {
@@ -208,6 +296,8 @@ public struct GameHost: Sendable {
     }
 
     /// Copies the values a stage assigned into the console's variables.
+    ///
+    /// - Parameter variables: The variables as the stage left them.
     private mutating func takeAssignments(from variables: ConsoleVariables) {
         for (name, value) in variables.assignments where interpreter.variables.value(named: name) != value {
             interpreter.setVariable(named: name, to: value)
@@ -216,6 +306,12 @@ public struct GameHost: Sendable {
 
     // MARK: Input
 
+    /// Handles the queued keys and mouse motion: key bindings, typing, escape, and the wheel's weapon change.
+    ///
+    /// - Parameters:
+    ///   - output: Receives console text the keys print.
+    ///   - context: What the menus need to know of the game.
+    /// - Returns: The mouse motion to give the game, which is zero unless the keys are going to the game.
     private mutating func processPendingEvents(output: inout String, context: MenuContext) -> SIMD2<Double> {
         var motion = SIMD2<Double>.zero
         for event in pendingEvents {
@@ -242,8 +338,16 @@ public struct GameHost: Sendable {
         return motion
     }
 
-    /// `cl_wheelweapons`: in the game, an unbound wheel turn picks the next weapon (down) or the previous (up).
-    /// A binding on the wheel always wins.
+    /// Returns the command that changes weapon for an unbound turn of the mouse wheel.
+    ///
+    /// With `cl_wheelweapons` on, a turn down picks the next weapon and a turn up the previous one. A binding
+    /// on the wheel always wins.
+    ///
+    /// - Parameters:
+    ///   - event: The key event just handled.
+    ///   - result: What the keyboard did with it.
+    /// - Returns: `impulse 10` for a wheel turn down or `impulse 12` for up, or `nil` when the event isn't a
+    ///   wheel press, the key is bound or typed, the keys aren't going to the game, or `cl_wheelweapons` is 0.
     private func wheelWeaponCommand(for event: KeyEvent, result: KeyboardState.Result) -> String? {
         guard event.isPressed, screen.destination == .game, result.commands.isEmpty, result.typed == nil,
             interpreter.bindings[event.key] == nil,
@@ -257,6 +361,8 @@ public struct GameHost: Sendable {
     }
 
     /// Registers `+button` and `-button` for every action, once per interpreter.
+    ///
+    /// - Parameter interpreter: The console to register the commands on.
     private static func registerButtonCommands(on interpreter: inout CommandInterpreter) {
         guard !interpreter.isCommandRegistered("+" + ButtonAction.forward.commandName) else { return }
         for name in HostScreen.commands { interpreter.registerCommand(name) }
@@ -267,7 +373,13 @@ public struct GameHost: Sendable {
     }
 
     /// Runs `+button` or `-button` and returns its console text, or `nil` for any other command.
+    ///
     /// The first argument is the key number; without one the console itself is the key.
+    ///
+    /// - Parameters:
+    ///   - command: The command to run.
+    ///   - buttons: The button states to press or release.
+    /// - Returns: The console text, or `nil` if `command` isn't a button command.
     private static func runButtonCommand(_ command: ConsoleCommand, on buttons: inout ButtonStates) -> String? {
         guard let prefix = command.name.first, prefix == "+" || prefix == "-",
             let action = ButtonAction(commandName: String(command.name.dropFirst()))

@@ -3,20 +3,56 @@
 
 extension VirtualMachine {
     /// What the interpreter does after one statement.
+    ///
+    /// ``perform(_:builtins:)`` returns one of these for each statement it runs, and
+    /// ``execute(_:builtins:)`` turns it into the next statement index or a change of call frame.
     enum Continuation {
+        /// Go on to the statement after this one.
         case next
+
+        /// Continue at the statement with index `to`.
         case jump(to: Int)
+
+        /// Enter the bytecode function with this index in the function table, then resume after this
+        /// statement when it returns.
         case call(function: Int)
+
+        /// Leave the current function.
         case `return`
     }
 
+    /// The value the comparison and logic instructions store for true.
     private static let truth: Float = 1
+
+    /// The value the comparison and logic instructions store for false.
     private static let falsehood: Float = 0
+
     /// `state` schedules the next think a tenth of a second ahead (WinQuake without `FPS_20`).
     private static let animationInterval = 0.1
 }
 
 extension VirtualMachine {
+    /// Runs one QuakeC statement and says where to go next.
+    ///
+    /// The statement's `a`, `b` and `c` operands are word offsets into ``globals`` (or, for jumps, statement
+    /// offsets). Each opcode follows the matching case of the switch in WinQuake's `PR_ExecuteProgram`.
+    /// Calls to builtins run here, through `builtins`; calls to bytecode functions are returned as
+    /// ``Continuation/call(function:)`` for the caller to enter.
+    ///
+    /// ```swift
+    /// switch try perform(program.statements[statement], builtins: &builtins) {
+    /// case .next: statement += 1
+    /// case .jump(let target): statement = target
+    /// default: break
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - statement: The statement to run.
+    ///   - builtins: The provider that runs builtin functions the statement calls.
+    /// - Returns: What the interpreter does next.
+    /// - Throws: The fault the statement raises: for example a bad entity or field, the world entity being
+    ///   assigned to, a null or invalid function, or a fault from a builtin.
     mutating func perform(
         _ statement: QuakeProgram.Statement, builtins: inout some BuiltinProvider
     ) throws(VirtualMachineError.Fault) -> Continuation {
@@ -59,6 +95,16 @@ extension VirtualMachine {
         return .next
     }
 
+    /// Runs a float or vector arithmetic instruction, storing the result at `c`.
+    ///
+    /// Any opcode other than the eight listed in ``perform(_:builtins:)`` is treated as a vector
+    /// subtraction.
+    ///
+    /// - Parameters:
+    ///   - opcode: The arithmetic opcode.
+    ///   - a: The word offset of the left operand.
+    ///   - b: The word offset of the right operand.
+    ///   - c: The word offset where the result goes.
     private mutating func performArithmetic(_ opcode: Opcode, _ a: Int, _ b: Int, _ c: Int) {
         let operands = globals
         func float(_ offset: Int) -> Float { operands[offset, as: Float.self] }
@@ -79,6 +125,18 @@ extension VirtualMachine {
         }
     }
 
+    /// Runs a comparison, logical or bitwise instruction, storing the result at `c`.
+    ///
+    /// Comparisons store 1 for true and 0 for false, except `notEqualStrings`, which stores `strcmp`'s
+    /// value as C does. Bitwise and and or work on the operands truncated to 32-bit integers.
+    ///
+    /// - Parameters:
+    ///   - opcode: The comparison opcode; any opcode not listed in ``perform(_:builtins:)`` is a bitwise or.
+    ///   - a: The word offset of the left operand.
+    ///   - b: The word offset of the right operand.
+    ///   - c: The word offset where the result goes.
+    /// - Throws: ``VirtualMachineError/Fault/invalidString(_:)`` when a string operand isn't in the string
+    ///   table.
     private mutating func performComparison(
         _ opcode: Opcode, _ a: Int, _ b: Int, _ c: Int
     ) throws(VirtualMachineError.Fault) {
@@ -110,6 +168,17 @@ extension VirtualMachine {
         globals[c] = result
     }
 
+    /// Runs a logical not, storing 1 at `c` when the operand at `a` is zero, empty or null, and 0 otherwise.
+    ///
+    /// The test depends on the opcode: a float is zero, a vector is all zero, a string is empty, an entity
+    /// is the world and a function is the null function.
+    ///
+    /// - Parameters:
+    ///   - opcode: The not opcode; any opcode other than the first four is a function test.
+    ///   - a: The word offset of the operand.
+    ///   - c: The word offset where the result goes.
+    /// - Throws: ``VirtualMachineError/Fault/invalidString(_:)`` when a string operand isn't in the string
+    ///   table.
     private mutating func performNot(_ opcode: Opcode, _ a: Int, _ c: Int) throws(VirtualMachineError.Fault) {
         let isFalse: Bool
         switch opcode {
@@ -122,6 +191,18 @@ extension VirtualMachine {
         globals[c] = Self.boolean(isFalse)
     }
 
+    /// Runs a field load, or an `address` instruction that stores a pointer to a field.
+    ///
+    /// `a` holds the entity and `b` the field reference. A load copies one word (three for a vector) of the
+    /// field to `c`; `address` stores a pointer to the field at `c` instead.
+    ///
+    /// - Parameters:
+    ///   - opcode: A load opcode or `address`.
+    ///   - a: The word offset of the entity operand.
+    ///   - b: The word offset of the field operand.
+    ///   - c: The word offset where the loaded value or pointer goes.
+    /// - Throws: ``VirtualMachineError/Fault/assignmentToWorld`` for `address` on the world entity once
+    ///   the level is active, or the fault for an invalid entity or field.
     private mutating func performLoad(_ opcode: Opcode, _ a: Int, _ b: Int, _ c: Int) throws(VirtualMachineError.Fault)
     {
         let entity = globals[a, as: EntityID.self]
@@ -136,6 +217,19 @@ extension VirtualMachine {
         globals.words.replaceSubrange(c..<c + width, with: loaded)
     }
 
+    /// Runs a `call0` to `call8` instruction.
+    ///
+    /// A builtin runs at once through `builtins`; a bytecode function is left for the caller to enter.
+    ///
+    /// - Parameters:
+    ///   - callee: The function to call.
+    ///   - opcode: The call opcode, which gives the number of arguments.
+    ///   - builtins: The provider that runs a builtin callee.
+    /// - Returns: ``Continuation/next`` after a builtin, or ``Continuation/call(function:)`` for a bytecode
+    ///   function.
+    /// - Throws: ``VirtualMachineError/Fault/nullFunctionCall`` if `callee` is null,
+    ///   ``VirtualMachineError/Fault/invalidFunction(_:)`` if it isn't in the program, or a fault from the
+    ///   builtin.
     private mutating func performCall(
         _ callee: FunctionReference, _ opcode: Opcode, builtins: inout some BuiltinProvider
     ) throws(VirtualMachineError.Fault) -> Continuation {
@@ -150,7 +244,13 @@ extension VirtualMachine {
         }
     }
 
-    /// The `state` instruction: `self.frame = a; self.think = b; self.nextthink = time + 0.1`.
+    /// Runs the `state` instruction: `self.frame = a; self.think = b; self.nextthink = time + 0.1`.
+    ///
+    /// - Parameters:
+    ///   - frame: The animation frame to set on `self`.
+    ///   - think: The function to run at the next think.
+    /// - Throws: ``VirtualMachineError/Fault/missingDefinition(_:)`` if the program lacks `self`, `time`,
+    ///   `nextthink`, `frame` or `think`, or the fault for an invalid `self` entity.
     private mutating func performState(frame: Float, think: FunctionReference) throws(VirtualMachineError.Fault) {
         let entity = try entities.validated(globals[require(systemGlobals.selfEntity, "self")])
         let time = globals[try require(systemGlobals.time, "time")]
@@ -161,5 +261,9 @@ extension VirtualMachine {
         entities[entity, try require(systemFields.think, "think")] = think
     }
 
+    /// Returns the float QuakeC uses for a Boolean: 1 for `true`, 0 for `false`.
+    ///
+    /// - Parameter value: The Boolean to convert.
+    /// - Returns: 1 if `value` is `true`; otherwise, 0.
     static func boolean(_ value: Bool) -> Float { value ? truth : falsehood }
 }

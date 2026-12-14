@@ -4,12 +4,27 @@ import Foundation
 import QuakeFoundation
 
 extension EffectsSystem {
-    /// The most beam segments drawn in one frame (`MAX_TEMP_ENTITIES`).
+    /// The most beam segments drawn in one frame, and the room each beam slot reserves for entity numbers
+    /// (`MAX_TEMP_ENTITIES`).
     static let maximumBeamSegments = 64
     /// Segment entity numbers start here, above server and static entities.
     static let beamSegmentBase = 1024
 
     /// Starts a temporary entity's effect and returns the sound it makes, if any.
+    ///
+    /// The client calls this for each `svc_temp_entity` message (`CL_ParseTEnt`). Impacts, explosions and
+    /// splashes add particles and lights at once; a beam is stored and drawn by
+    /// ``beamSegments(time:viewer:room:modelIndex:random:)`` for the next 0.2 seconds.
+    ///
+    /// ```swift
+    /// let sound = effects.spawn(entity, time: state.time, random: &random)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The effect the server asked for.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator.
+    /// - Returns: The sound to play at the effect, or `nil` when it has none.
     mutating func spawn(_ entity: TemporaryEntity, time: Double, random: inout QuakeRandomGenerator) -> LocalSound? {
         switch entity {
         case .impact(let kind, let origin):
@@ -38,6 +53,17 @@ extension EffectsSystem {
         }
     }
 
+    /// Adds the particles of a spike, nail or bullet hitting a surface, and returns its sound.
+    ///
+    /// A nail or bullet makes a few grey particles, a spike or a super spike also makes a `tink` or
+    /// ricochet, and the wizard and knight spikes add their own colour and sound (`CL_ParseTEnt`).
+    ///
+    /// - Parameters:
+    ///   - kind: The kind of impact; kinds that aren't an impact get a default puff.
+    ///   - origin: Where the missile hit, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator.
+    /// - Returns: The sound to play, or `nil` for a kind with none.
     private mutating func impact(
         _ kind: TemporaryEntityKind, at origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator
     ) -> LocalSound? {
@@ -60,6 +86,11 @@ extension EffectsSystem {
         }
     }
 
+    /// Adds the light that flashes at an explosion: radius 350, fading at 300 units a second for 0.5 seconds.
+    ///
+    /// - Parameters:
+    ///   - origin: The explosion's centre, in world units.
+    ///   - time: The client time, in seconds.
     private mutating func addExplosionLight(at origin: SIMD3<Float>, time: Double) {
         let slot = allocateLight(key: 0, time: time)
         lights[slot].origin = origin
@@ -69,6 +100,15 @@ extension EffectsSystem {
     }
 
     /// Reuses the owner's beam, else an expired slot; drops the beam when all are busy (`CL_ParseBeam`).
+    ///
+    /// The beam lasts 0.2 seconds, so the server repeats the message to keep it alive.
+    ///
+    /// - Parameters:
+    ///   - kind: Which beam model to draw.
+    ///   - owner: The entity that fired the beam.
+    ///   - start: The beam's first end, in world units.
+    ///   - end: The beam's far end, in world units.
+    ///   - time: The client time, in seconds.
     private mutating func startBeam(
         _ kind: BeamKind, owner: Int, from start: SIMD3<Float>, to end: SIMD3<Float>, time: Double
     ) {
@@ -79,7 +119,27 @@ extension EffectsSystem {
         beams[slot] = Beam(entity: owner, kind: kind, start: start, end: end, endTime: Float(time + 0.2))
     }
 
-    /// The model segments of every live beam (`CL_UpdateTEnts`). A beam the viewer fires starts at the viewer.
+    /// Returns the model segments of every live beam (`CL_UpdateTEnts`); a beam the viewer fires starts at
+    /// the viewer.
+    ///
+    /// Each beam is cut into segments 30 units apart along its length. A segment's model is turned to face
+    /// along the beam and given a random roll. Segments get entity numbers from ``beamSegmentBase`` up, so
+    /// they don't clash with server entities.
+    ///
+    /// ```swift
+    /// visible += effects.beamSegments(
+    ///     time: state.time, viewer: player, room: maximumVisible - visible.count,
+    ///     modelIndex: { world.modelIndex(of: $0.modelPath) ?? 0 }, random: &random)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - time: The client time, in seconds; beams whose time has passed are skipped.
+    ///   - viewer: The player's pose, whose beam is moved to start at the player's origin.
+    ///   - room: How many more entities the frame can draw.
+    ///   - modelIndex: Called once for each live beam with its ``BeamKind``; returns the index of the model its
+    ///     segments draw in the frame's model list.
+    ///   - random: The shared random generator, used for each segment's roll.
+    /// - Returns: The segments, at most ``maximumBeamSegments`` and at most `room`.
     mutating func beamSegments(
         time: Double, viewer: EntityPose, room: Int, modelIndex: (BeamKind) -> Int,
         random: inout QuakeRandomGenerator
@@ -111,7 +171,10 @@ extension EffectsSystem {
         return segments
     }
 
-    /// Whole-degree pitch and yaw of a beam, each in 0..<360.
+    /// Returns the whole-degree pitch and yaw of a beam, each in 0..<360.
+    ///
+    /// - Parameter span: The vector from the beam's start to its end, in world units.
+    /// - Returns: The pitch in `x` and the yaw in `y`, in degrees.
     private static func beamAngles(_ span: SIMD3<Float>) -> SIMD2<Float> {
         if span.x == 0 && span.y == 0 { return SIMD2(span.z > 0 ? 90 : 270, 0) }
         var yaw = Int(Double(atan2(span.y, span.x)) * 180 / Double.pi)

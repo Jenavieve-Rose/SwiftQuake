@@ -9,24 +9,89 @@ import QuakeHost
 import QuakeMetalRenderer
 import QuakeSoftwareRenderer
 
-/// One timedemo run through one renderer.
+/// A timedemo run of one demo through one renderer, timed frame by frame.
+///
+/// `quaketool benchmark` makes one of these for each ``Configuration`` that
+/// ``ToolCommand/benchmarkConfigurations(demo:repeats:softwareSizes:)`` lists, and joins the rows they
+/// return under ``header`` into one tab-separated table.
+///
+/// The run follows WinQuake's `timedemo` (`CL_TimeDemo_f` and `CL_FinishTimeDemo` in `cl_demo.c`): the demo
+/// plays one message for each host frame, as fast as the machine allows. Unlike WinQuake, which reports only
+/// the mean rate, each frame here is timed on its own, so the percentiles show the slow frames a mean hides.
+///
+/// ```swift
+/// var table = Benchmark.header
+/// for configuration in ToolCommand.benchmarkConfigurations(demo: "demo1", repeats: 3) {
+///     table += try Benchmark(configuration: configuration).run(assets: assets)
+/// }
+/// ```
 @MainActor
 struct Benchmark {
+    /// The settings of one benchmark run: the demo, the renderer, and the sizes it draws at.
+    ///
+    /// Which fields matter depends on ``backend``. The software renderer draws at ``screen`` and ignores
+    /// ``resolution``; the Metal renderer draws at ``resolution`` into the target and ignores ``screen``.
+    /// Both show the finished picture on an off-screen target ``targetWidth`` by ``targetHeight`` pixels.
+    ///
+    /// ```swift
+    /// let configuration = Benchmark.Configuration(
+    ///     demo: "demo1", backend: .metal, screen: .classic, targetWidth: 1920, targetHeight: 1080,
+    ///     resolution: .native, repeats: 3)
+    /// ```
     struct Configuration: Sendable {
+        /// The name of the demo to play, with or without its `.dem` extension, as the game files have it.
         var demo: String
+
+        /// The renderer that draws the demo's frames.
         var backend: GameDisplay.Backend
+
         /// The software renderer's video mode.
         var screen: ScreenGeometry
-        /// The window the picture is drawn into.
+
+        /// The width in pixels of the off-screen target that stands in for the window the picture is drawn
+        /// into.
         var targetWidth: Int
+
+        /// The height in pixels of the off-screen target that stands in for the window.
         var targetHeight: Int
+
+        /// The number of pixels the Metal renderer draws the 3D view with.
         var resolution: RenderResolution
+
+        /// The number of timed passes through the demo, after one untimed pass that warms the caches.
+        ///
+        /// The value must be at least 1: ``Benchmark/run(assets:)`` divides by it.
         var repeats: Int
     }
 
+    /// The settings this run plays the demo with.
     let configuration: Configuration
 
-    /// One row: the run's settings, its frame count, the mean rate and the frame-time percentiles in ms.
+    /// Plays the demo through the configured renderer and returns one row of the benchmark table.
+    ///
+    /// The demo plays ``Configuration/repeats`` + 1 times. The first pass warms the caches and the GPU's
+    /// pipelines and isn't counted. In every later pass each frame is timed from the start of its host frame
+    /// until the GPU has finished the picture, so a frame's time includes reading the demo and drawing it.
+    ///
+    /// The row's fields are separated by tabs, end with a newline and match ``header``:
+    ///
+    /// - The demo's name and the renderer's name.
+    /// - The size: the software screen as `640x480`, or the Metal target and resolution as
+    ///   `1920x1080 native`.
+    /// - The number of frames in one pass.
+    /// - The mean rate in frames a second, over the whole of the timed passes.
+    /// - The 50th, 95th and 99th percentile frame times and the longest frame time, in milliseconds.
+    ///
+    /// ```swift
+    /// let row = try Benchmark(configuration: configuration).run(assets: assets)
+    /// // "demo1\tmetal\t1920x1080 native\t…\n"
+    /// ```
+    ///
+    /// - Parameter assets: The game's files, which hold the demo and everything the renderers load.
+    /// - Returns: The row, as tab-separated text that ends with a newline.
+    /// - Throws: An error from the renderers when the display or the off-screen target can't be made or a
+    ///   frame can't be shown, and an error from `DemoPlayer` when the demo is missing or malformed.
+    /// - Precondition: ``Configuration/repeats`` is at least 1.
     func run(assets: GameAssets) throws -> String {
         let display = try GameDisplay(assets: assets, backend: configuration.backend)
         display.software.screen = configuration.screen
@@ -67,8 +132,15 @@ struct Benchmark {
         return fields.joined(separator: "\t") + "\n"
     }
 
+    /// The first line of the benchmark table: the name of each column of a row that ``run(assets:)`` returns.
+    ///
+    /// The columns are separated by tabs and the line ends with a newline, as the rows do.
     static let header = "demo\trenderer\tsize\tframes\tfps\tp50_ms\tp95_ms\tp99_ms\tmax_ms\n"
 
+    /// Returns `duration` in milliseconds, with its fraction.
+    ///
+    /// - Parameter duration: The length of time to convert.
+    /// - Returns: The whole seconds and the attoseconds of `duration`, each scaled to milliseconds and added.
     private static func milliseconds(_ duration: Duration) -> Double {
         Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
     }

@@ -3,11 +3,37 @@
 import QuakeClient
 
 extension ButtonStates: MoveControls {
+    /// Returns `true` if `button` is down now; otherwise, `false`.
+    ///
+    /// This is `state & 1` in WinQuake. It reads the button without clearing anything.
+    ///
+    /// ```swift
+    /// let isMouseLooking = session.host.buttons.isHeld(.mouseLook)
+    /// ```
+    ///
+    /// - Parameter button: The button to read.
+    /// - Returns: `true` if at least one key holds the button.
     public func isHeld(_ button: MoveButton) -> Bool {
         self[ButtonAction(button)].isHeld
     }
 
-    /// `CL_KeyState`: a press or release since the last read counts as part of the frame.
+    /// Returns the share of the frame `button` was down, and forgets what happened to it since the last
+    /// read.
+    ///
+    /// This is `CL_KeyState`: a press or release since the last read counts as part of the frame. WinQuake
+    /// doesn't time the edges, so it gives each combination a fixed share:
+    ///
+    /// - Down all frame, or up all frame: 1 or 0.
+    /// - Pressed since the last read and still down: 0.5.
+    /// - Released since the last read: 0.
+    /// - Both pressed and released: 0.75 if the button is down now, or 0.25 if it is up.
+    ///
+    /// The client multiplies the result by a speed such as `cl_forwardspeed`. Because the read clears
+    /// ``ButtonState/Phases/pressedSinceRead`` and ``ButtonState/Phases/releasedSinceRead``, a second read
+    /// in the same frame gives 1 or 0.
+    ///
+    /// - Parameter button: The button to read.
+    /// - Returns: The share of the frame the button counts as down, from 0 to 1.
     public mutating func keyState(_ button: MoveButton) -> Float {
         let action = ButtonAction(button)
         let phases = self[action].phases
@@ -23,7 +49,15 @@ extension ButtonStates: MoveControls {
         }
     }
 
-    /// `state & 3` for attack and jump; the press is cleared once read.
+    /// Returns `true` if `button` is down or went down since the last read, and forgets the press;
+    /// otherwise, `false`.
+    ///
+    /// This is `state & 3` in WinQuake's `CL_SendMove`, which reads attack and jump this way so that a tap
+    /// shorter than a frame still fires or jumps once. Only ``ButtonState/Phases/pressedSinceRead`` is
+    /// cleared; a release since the last read is kept.
+    ///
+    /// - Parameter button: The button to read.
+    /// - Returns: `true` if the button is held or was pressed since the last read.
     public mutating func takePress(_ button: MoveButton) -> Bool {
         let action = ButtonAction(button)
         let phases = self[action].phases
@@ -33,6 +67,12 @@ extension ButtonStates: MoveControls {
 }
 
 extension ButtonAction {
+    /// Creates the action that holds the state of the client's `button`.
+    ///
+    /// Every `MoveButton` has an action of the same name. ``ButtonAction/use`` is the one action with no
+    /// `MoveButton`, because the client never reads it.
+    ///
+    /// - Parameter button: The button the client asks for.
     init(_ button: MoveButton) {
         self =
             switch button {

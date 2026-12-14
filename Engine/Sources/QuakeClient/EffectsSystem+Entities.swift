@@ -7,16 +7,58 @@ import simd
 
 extension EffectsSystem {
     /// A sound a temporary entity makes; it is named by path because the server did not precache it.
+    ///
+    /// ``EffectsSystem/spawn(_:time:random:)`` returns one for the effects that have a sound, and the client
+    /// plays it at ``origin``.
+    ///
+    /// ```swift
+    /// let sound = EffectsSystem.LocalSound(path: "weapons/r_exp3.wav", origin: origin)
+    /// ```
     struct LocalSound: Sendable, Equatable {
+        /// The sound's file name under the game's `sound` folder, such as `weapons/tink1.wav`.
         var path: String
+
+        /// Where the sound plays, in world units.
         var origin: SIMD3<Float>
     }
 
     /// The trail a moving model leaves (`R_RocketTrail` types).
+    ///
+    /// A model's trail comes from its flags (see ``init(_:)``). ``EffectsSystem/emit(for:from:trail:time:random:)``
+    /// leaves particles along the line the entity moved this frame, one every 3 units (6 for
+    /// ``slightBlood``).
+    ///
+    /// ```swift
+    /// let trail = EffectsSystem.Trail(model.trailEffects)  // `nil` for a model with no trail flag.
+    /// ```
     enum Trail: Sendable, CaseIterable {
-        case rocket, smoke, blood, wizardTracer, slightBlood, knightTracer, voreTrail
+        /// Fire particles from a rocket, which also carries a light.
+        case rocket
 
-        /// The trail for a model's flags, in the order `CL_RelinkEntities` tests them.
+        /// Fire particles from a grenade, starting further along the fire ramp so they look greyer.
+        case smoke
+
+        /// Falling red particles.
+        case blood
+
+        /// Particles that drift sideways in alternating directions, in the wizard tracer's palette colours.
+        case wizardTracer
+
+        /// Falling red particles spaced twice as far apart as ``blood``, as a zombie leaves.
+        case slightBlood
+
+        /// Particles that drift sideways in alternating directions, in the knight tracer's palette colours.
+        case knightTracer
+
+        /// Short-lived particles scattered within 8 units of the path.
+        case voreTrail
+
+        /// Creates the trail for a model's flags, in the order `CL_RelinkEntities` tests them.
+        ///
+        /// The initializer returns `nil` when no trail flag is set. When several are, the first in the order
+        /// blood, zombie, wizard, knight, rocket, grenade, vore wins.
+        ///
+        /// - Parameter effects: The model's effect flags.
         init?(_ effects: AliasModel.Effects) {
             if effects.contains(.bloodTrail) {
                 self = .blood
@@ -38,7 +80,25 @@ extension EffectsSystem {
         }
     }
 
-    /// The lights and particles an entity gives off as it moves from `previousOrigin` to its pose.
+    /// Adds the lights and particles an entity gives off as it moves from `previousOrigin` to its pose.
+    ///
+    /// The effect flags in `pose.effects` give a bright-field sphere, a muzzle flash, a bright light or a dim
+    /// light; each of the lights takes the entity's slot in ``lights``, so a new one replaces the last. A
+    /// rocket trail also carries a small light. The flags are tested and the random numbers drawn in the order
+    /// of `CL_RelinkEntities` (`cl_main.c`), so the shared generator stays in step with WinQuake.
+    ///
+    /// ```swift
+    /// effects.emit(
+    ///     for: entity.pose, from: previousOrigin, trail: EffectsSystem.Trail(trailEffects), time: state.time,
+    ///     random: &random)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - pose: The entity's pose this frame; its `id` keys the lights it owns.
+    ///   - previousOrigin: Where the entity was when it last gave off effects, in world units.
+    ///   - trail: The trail to leave along the move, or `nil` for none.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator.
     mutating func emit(
         for pose: EntityPose, from previousOrigin: SIMD3<Float>, trail: Trail?, time: Double,
         random: inout QuakeRandomGenerator
@@ -74,6 +134,17 @@ extension EffectsSystem {
         }
     }
 
+    /// Adds the particles of `trail` along the line from `start` to `end`, one every 3 units (6 for a
+    /// ``Trail/slightBlood`` trail).
+    ///
+    /// The loop stops early when the particle pool fills, as `R_RocketTrail` does.
+    ///
+    /// - Parameters:
+    ///   - trail: The kind of trail.
+    ///   - start: The entity's previous position, in world units.
+    ///   - end: The entity's new position, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator.
     private mutating func leaveTrail(
         _ trail: Trail, from start: SIMD3<Float>, to end: SIMD3<Float>, time: Double,
         random: inout QuakeRandomGenerator
@@ -110,7 +181,12 @@ extension EffectsSystem {
         }
     }
 
-    /// Up to three units off a trail point on each axis.
+    /// Returns a point up to three units off `point` on each axis.
+    ///
+    /// - Parameters:
+    ///   - point: The trail point, in world units.
+    ///   - random: The shared random generator.
+    /// - Returns: The moved point.
     private static func jitter(_ point: SIMD3<Float>, random: inout QuakeRandomGenerator) -> SIMD3<Float> {
         var result = point
         for axis in 0..<3 { result[axis] += Float(random.next() % 6 - 3) }

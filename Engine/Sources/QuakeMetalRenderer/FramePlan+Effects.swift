@@ -6,10 +6,20 @@ import QuakeFoundation
 import QuakeSoftwareRenderer
 
 extension FrameBuilder {
-    /// `PARTICLE_Z_CLIP`.
+    /// The nearest a particle may be to the camera, measured along its forward axis, in world units.
+    ///
+    /// This is WinQuake's `PARTICLE_Z_CLIP` (`r_part.c`).
     static let particleNearClip: Float = 8
 
-    /// R_DrawParticles: every particle in front of the near clip and inside the view, in the client's order.
+    /// Appends every particle in front of the near clip and inside the view, in the client's order.
+    ///
+    /// Each particle is projected and sized on the CPU as WinQuake's `R_DrawParticles` (`r_part.c`) and
+    /// `D_DrawParticle` (`d_part.c`) do, so a particle covers the pixels the software renderer covers.
+    /// The resulting ``ScreenPoint`` records are written to the arena, with their offset and count in
+    /// ``FrameBuilder/plan``. A particle's object ID number is its position in the client's list, so it
+    /// doesn't change when others are culled.
+    ///
+    /// - Throws: ``MetalRendererError`` when the arena can't grow to hold the records.
     mutating func addParticles() throws(MetalRendererError) {
         let projection = view.projection
         let orientation = view.orientation

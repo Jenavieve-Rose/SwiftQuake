@@ -4,8 +4,16 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
-    /// PF_aim: the direction to fire from an entity. It keeps `v_forward` when that already
-    /// hits a target, else it bends toward the target nearest the line within `sv_aim`.
+    /// Runs the `aim` builtin, returning the direction to fire from an entity.
+    ///
+    /// This is WinQuake's `PF_aim` (`pr_cmds.c`). It keeps `v_forward` when a trace along it already
+    /// hits a target that takes aim damage. Otherwise it bends the direction toward the target nearest
+    /// to the line of fire, among those within `sv_aim` of it and in clear sight. The result is returned
+    /// to the program as a vector, and `v_forward` is the answer when there is nothing to aim at.
+    ///
+    /// - Parameter machine: The virtual machine whose first builtin argument is the shooting entity,
+    ///   and which receives the direction as the builtin's return value.
+    /// - Throws: `VirtualMachineError.Fault` when the argument isn't a valid entity or a trace fails.
     mutating func aim(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entities = machine.entities
         let shooter = try entities.validated(machine.globals.argument(0))
@@ -49,7 +57,15 @@ extension ServerRuntime {
         machine.globals.setReturnValue(CMath.normalized(end))
     }
 
-    /// Whether teamplay keeps `shooter` from aiming at `target`.
+    /// Returns `true` if teamplay keeps `shooter` from aiming at `target`; otherwise, `false`.
+    ///
+    /// The two are teammates when `teamplay` is on and both have the same positive `team` field.
+    ///
+    /// - Parameters:
+    ///   - shooter: The entity that is aiming.
+    ///   - target: The candidate target.
+    ///   - entities: The entity store to read the `team` fields from.
+    /// - Returns: Whether `target` is on `shooter`'s team.
     private func isTeammate(_ shooter: EntityID, _ target: EntityID, in entities: EntityStore) -> Bool {
         let team = entities[shooter, fields.team]
         return settings[.teamplay] != 0 && team > 0 && team == entities[target, fields.team]

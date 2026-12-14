@@ -9,10 +9,12 @@ extension GameServer {
     public var levelName: String { runtime.levelName }
     /// `sv.time`.
     public var time: Double { runtime.time }
+    /// A Boolean value that indicates whether the level is paused.
     public var isPaused: Bool { runtime.isPaused }
 
-    /// WinQuake's one `rand()`, which the host, client and server share. The host lends it to
-    /// the server for each frame.
+    /// WinQuake's one `rand()`, which the host, client and server share.
+    ///
+    /// The host lends it to the server for each frame.
     public var random: QuakeRandomGenerator {
         get { machine.random }
         set { machine.random = newValue }
@@ -22,6 +24,15 @@ extension GameServer {
     public var consoleVariables: [String: String] { runtime.levelBuiltins.consoleVariables }
 
     /// Takes the host's console variables: every name the level knows gets the host's value.
+    ///
+    /// Names the level doesn't already have are ignored. The server's settings are rebuilt only if a value
+    /// changed.
+    ///
+    /// ```swift
+    /// server.updateConsoleVariables(controls.variables.assignments)
+    /// ```
+    ///
+    /// - Parameter assignments: The host's console variables, by name, with their values as text.
     public mutating func updateConsoleVariables(_ assignments: [String: String]) {
         var changed = false
         for (name, value) in assignments where runtime.levelBuiltins.consoleVariables[name].map({ $0 != value }) == true
@@ -32,19 +43,34 @@ extension GameServer {
         if changed { runtime.settings = ServerSettings(runtime.levelBuiltins.consoleVariables) }
     }
 
-    /// Console text QuakeC queued for the host (`localcmd`, and the `changelevel` builtin), once.
+    /// Returns the console text QuakeC queued for the host, and clears it.
+    ///
+    /// The text comes from the `localcmd` builtin and the `changelevel` builtin. The host runs it as
+    /// console commands, so each piece is returned once.
+    ///
+    /// ```swift
+    /// controls.queuedText += server.takeHostCommands()
+    /// ```
+    ///
+    /// - Returns: The commands queued since the last call; empty if there are none.
     public mutating func takeHostCommands() -> String {
         defer { runtime.hostCommands = "" }
         return runtime.hostCommands
     }
 
-    /// What the server printed to the console since the last call.
+    /// Returns what the server printed to the console since the last call, and clears it.
+    ///
+    /// ```swift
+    /// consoleOutput += server.takeConsoleOutput()
+    /// ```
+    ///
+    /// - Returns: The text printed since the last call; empty if there is none.
     public mutating func takeConsoleOutput() -> String {
         defer { runtime.consoleOutput = "" }
         return runtime.consoleOutput
     }
 
-    /// Whether to record the entities the first player touches, for route checks.
+    /// A Boolean value that indicates whether to record the entities the first player touches.
     public var recordsPlayerTouches: Bool {
         get { runtime.recordsPlayerTouches }
         set { runtime.recordsPlayerTouches = newValue }
@@ -55,14 +81,37 @@ extension GameServer {
 }
 
 /// What the scripted checks read of a player.
+///
+/// ``GameServer/status(of:)`` makes one by copying the fields out of the entity at that moment; it doesn't
+/// change as the level runs. The values are the QuakeC fields as floats, as the program stores them.
+///
+/// ```swift
+/// let status = server.status(of: EntityID(1))
+/// if status.health <= 0 { stop() }
+/// ```
 public struct PlayerStatus: Sendable, Equatable {
+    /// The player's position, in world units.
     public var origin: SIMD3<Float>
+
+    /// The player's `health`.
     public var health: Float
+
+    /// The player's `ammo_shells`.
     public var shells: Float
+
+    /// The player's `items`, as a float holding the item bit field.
     public var items: Float
 }
 
 extension GameServer {
+    /// Returns a snapshot of a player's position, health, shells and items.
+    ///
+    /// ```swift
+    /// let origin = server.status(of: EntityID(1)).origin
+    /// ```
+    ///
+    /// - Parameter entity: The player's entity.
+    /// - Returns: The values the entity's fields hold now.
     public func status(of entity: EntityID) -> PlayerStatus {
         let fields = runtime.fields
         let entities = machine.entities
@@ -71,7 +120,14 @@ extension GameServer {
             shells: entities[entity, fields.shells], items: entities[entity, fields.items])
     }
 
-    /// The entity's `classname`, or the empty string when it has none.
+    /// Returns the entity's `classname`, or the empty string when it has none.
+    ///
+    /// ```swift
+    /// if server.className(of: entity) == "item_sigil" { collected += 1 }
+    /// ```
+    ///
+    /// - Parameter entity: The entity to read.
+    /// - Returns: The class name, such as `"trigger_secret"`.
     public func className(of entity: EntityID) -> String {
         (try? machine.strings.string(machine.entities[entity, runtime.fields.className])) ?? ""
     }

@@ -3,15 +3,31 @@
 // UDP_AddrCompare).
 import Darwin
 
-/// An IPv4 address and UDP port, as NetQuake's `sockaddr_in`. NetQuake peers speak IPv4 only.
+/// An IPv4 address and UDP port, as NetQuake's `sockaddr_in`.
+///
+/// NetQuake peers speak IPv4 only, so the host is always a dotted decimal address. Make one directly
+/// from a known host and port, or with ``init(resolving:defaultPort:)`` from text the player typed,
+/// such as the argument of the `connect` command.
+///
+/// ```swift
+/// let server = NetworkAddress(resolving: "localhost:26001")
+/// // NetworkAddress(host: "127.0.0.1", port: 26001)
+/// ```
 public struct NetworkAddress: Sendable, Hashable, CustomStringConvertible {
-    /// Dotted decimal, such as `192.168.1.4`.
+    /// The host as a dotted decimal address, such as `192.168.1.4`.
     public var host: String
+
+    /// The UDP port.
     public var port: UInt16
 
-    /// `DEFAULTnet_hostport`.
+    /// The port a server listens on unless told otherwise: 26000 (`DEFAULTnet_hostport`).
     public static let defaultPort: UInt16 = 26000
 
+    /// Creates an address from a host and port.
+    ///
+    /// - Parameters:
+    ///   - host: A dotted decimal IPv4 address. It isn't checked.
+    ///   - port: The UDP port.
     public init(host: String, port: UInt16) {
         self.host = host
         self.port = port
@@ -20,8 +36,20 @@ public struct NetworkAddress: Sendable, Hashable, CustomStringConvertible {
     /// `UDP_AddrToString`: `host:port`.
     public var description: String { "\(host):\(port)" }
 
-    /// `UDP_GetAddrFromName`: a dotted address or a host name, with an optional `:port`, resolved
-    /// to IPv4. Returns `nil` when the name does not resolve or the port is not a number.
+    /// Creates an address from a dotted address or a host name, with an optional `:port`, resolved to IPv4
+    /// (`UDP_GetAddrFromName`).
+    ///
+    /// The port is whatever follows the last colon. The initializer fails when the name doesn't resolve,
+    /// or the port isn't a number from 1 to 65535.
+    ///
+    /// ```swift
+    /// NetworkAddress(resolving: "127.0.0.1")  // host 127.0.0.1, port 26000
+    /// NetworkAddress(resolving: "127.0.0.1:0")  // nil
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - text: A dotted address or host name, optionally followed by `:` and a port.
+    ///   - defaultPort: The port to use when `text` has none.
     public init?(resolving text: String, defaultPort: UInt16 = Self.defaultPort) {
         var name = Substring(text)
         var port = defaultPort
@@ -34,8 +62,12 @@ public struct NetworkAddress: Sendable, Hashable, CustomStringConvertible {
         self.init(host: host, port: port)
     }
 
-    /// `UDP_Init`'s `my_tcpip_address`: the first IPv4 address of an interface that is up and not
-    /// the loopback, as other machines on the network reach this one.
+    /// Returns the first IPv4 address of an interface that is up and not the loopback, as other machines on
+    /// the network reach this one.
+    ///
+    /// This is the address `UDP_Init` stores in `my_tcpip_address`.
+    ///
+    /// - Returns: The address as dotted decimal, or `nil` if no interface qualifies.
     public static func localHost() -> String? {
         var interfaces: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&interfaces) == 0, let first = interfaces else { return nil }
@@ -51,14 +83,20 @@ public struct NetworkAddress: Sendable, Hashable, CustomStringConvertible {
         return nil
     }
 
-    /// `inet_ntop` for an IPv4 address in network byte order.
+    /// Returns an IPv4 address as text, through `inet_ntop`.
+    ///
+    /// - Parameter address: The address, in network byte order.
+    /// - Returns: The address as dotted decimal, or `nil` if the conversion fails.
     private static func text(of address: inout in_addr) -> String? {
         var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
         guard inet_ntop(AF_INET, &address, &text, socklen_t(text.count)) != nil else { return nil }
         return String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
-    /// `gethostbyname` for IPv4, through `getaddrinfo`.
+    /// Resolves a name to an IPv4 address through `getaddrinfo`, as `gethostbyname` does.
+    ///
+    /// - Parameter name: A host name or dotted address.
+    /// - Returns: The first IPv4 address as dotted decimal, or `nil` if the name doesn't resolve.
     private static func resolve(_ name: String) -> String? {
         var hints = addrinfo()
         hints.ai_family = AF_INET

@@ -69,5 +69,12 @@ struct RetailDataTests {
 
         let found = RetailData.locateDirectory(environment: [:], searchingUpwardFrom: nested)
         #expect(found?.standardizedFileURL.path == id1.standardizedFileURL.path)
+
+        // The original release wins over whatever version is kept for play.
+        let original = root.url.appending(path: "Original Files/id1", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: original, withIntermediateDirectories: true)
+        try Data().write(to: original.appending(path: "pak0.pak"))
+        let preferred = RetailData.locateDirectory(environment: [:], searchingUpwardFrom: nested)
+        #expect(preferred?.standardizedFileURL.path == original.standardizedFileURL.path)
     }
 }

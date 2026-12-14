@@ -8,7 +8,18 @@ import QuakeClient
 import QuakeFoundation
 
 extension StatusBar {
-    /// Sbar_SortFrags: players with names, most frags first; a bubble sort, so ties keep slot order.
+    /// Returns the slots of the named players, most frags first.
+    ///
+    /// Follows WinQuake's `Sbar_SortFrags` (`sbar.c`). It is a bubble sort, so players with equal frags keep
+    /// slot order.
+    ///
+    /// ```swift
+    /// let ranked = StatusBar.rankedPlayers(hud.scores)
+    /// let leader = ranked.first.map { hud.scores[$0].name }
+    /// ```
+    ///
+    /// - Parameter scores: The score rows, one for each player slot.
+    /// - Returns: The indices into `scores` of the rows that have a name, sorted by falling frag count.
     static func rankedPlayers(_ scores: [PlayerScore]) -> [Int] {
         var order = scores.indices.filter { !scores[$0].name.isEmpty }
         for pass in 0..<order.count {
@@ -20,14 +31,27 @@ extension StatusBar {
         return order
     }
 
-    /// Sbar_ColorForMap: a colour row's brightest-but-one entry.
+    /// Returns the palette index that shows a player colour on the score bars.
+    ///
+    /// Follows WinQuake's `Sbar_ColorForMap` (`sbar.c`), which adds 8 to the colour's first palette entry.
+    ///
+    /// - Parameter row: The colour's first palette index: the four-bit colour shifted left by four.
+    /// - Returns: `row` plus 8, truncated to a byte.
     static func swatch(_ row: Int) -> UInt8 { UInt8(truncatingIfNeeded: row + 8) }
 
+    /// Returns a frag count as three characters, right-aligned and space-padded.
+    ///
+    /// - Parameter frags: The frag count, which may be negative.
+    /// - Returns: The character codes of `frags` formatted with `%3i`, so a larger count is longer than three.
     static func fragText(_ frags: Int) -> [UInt8] {
         Array(String(format: "%3i", Int32(truncatingIfNeeded: frags)).utf8)
     }
 
-    /// Sbar_DrawFrags: the top four players' colours and frags beside the inventory.
+    /// Draws the top four players' colours and frags beside the inventory.
+    ///
+    /// Follows WinQuake's `Sbar_DrawFrags` (`sbar.c`). The view's own player gets a pair of brackets.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawFrags(into screen: inout IndexedFramebuffer) {
         var x = 23
         let y = screenHeight - Self.height - 23
@@ -48,7 +72,11 @@ extension StatusBar {
         }
     }
 
-    /// Sbar_IntermissionOverlay: the level-completed screen with time, secrets and kills.
+    /// Draws the level-completed screen with time, secrets and kills.
+    ///
+    /// Follows WinQuake's `Sbar_IntermissionOverlay` (`sbar.c`). A deathmatch shows the rankings instead.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawIntermission(into screen: inout IndexedFramebuffer) {
         if hud.gameType == Self.deathmatch {
             return Self.drawRankings(pictures: pictures, hud: hud, into: &screen)
@@ -70,13 +98,26 @@ extension StatusBar {
         drawLargeNumber(hud.stats[.totalMonsters], x: 240, y: 144, into: &screen)
     }
 
-    /// Sbar_FinaleOverlay: the episode-end banner.
+    /// Draws the episode-end banner, centred across the canvas.
+    ///
+    /// Follows WinQuake's `Sbar_FinaleOverlay` (`sbar.c`). Nothing is drawn if `gfx/finale.lmp` isn't loaded.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawFinale(into screen: inout IndexedFramebuffer) {
         guard let finale = pictures.loadedPicture(at: "gfx/finale.lmp") else { return }
         screen.drawMaskedPicture(finale, x: (screen.canvasWidth - finale.width) / 2, y: 16)
     }
 
-    // Sbar_IntermissionNumber: like Sbar_DrawNum, at screen coordinates.
+    /// Draws a number of up to three big digits, right-aligned, at canvas coordinates.
+    ///
+    /// Follows WinQuake's `Sbar_IntermissionNumber` (`sbar.c`): like ``drawNumber(_:x:digits:alternate:into:)``,
+    /// but not relative to the bar.
+    ///
+    /// - Parameters:
+    ///   - number: The value to show; a negative value gets a minus sign.
+    ///   - x: The left edge of the three-digit field, in canvas pixels.
+    ///   - y: The top edge of the digits, in canvas pixels.
+    ///   - screen: The canvas to draw on.
     private func drawLargeNumber(_ number: Int, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         let text = Array(String(Int32(truncatingIfNeeded: number)).utf8)
         var column = x + max(0, 3 - text.count) * 24
@@ -87,6 +128,13 @@ extension StatusBar {
         }
     }
 
+    /// Draws a WAD picture with palette index 255 see-through, at canvas coordinates.
+    ///
+    /// - Parameters:
+    ///   - name: The picture's name in `gfx.wad`.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
+    ///   - screen: The canvas to draw on.
     private func drawLarge(_ name: String, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         guard let image = pictures.wadPicture(name) else { return }
         screen.drawMaskedPicture(image, x: x, y: y)
@@ -94,7 +142,15 @@ extension StatusBar {
 }
 
 extension StatusBar {
-    /// Sbar_DeathmatchOverlay: the ranking picture and every player's colours, frags and name.
+    /// Draws the ranking picture and every player's colours, frags and name.
+    ///
+    /// Follows WinQuake's `Sbar_DeathmatchOverlay` (`sbar.c`). It is static so that the intermission and the
+    /// scoreboard can share it. On a wide canvas the layout is centred.
+    ///
+    /// - Parameters:
+    ///   - pictures: The pictures and character sheet to draw with.
+    ///   - hud: The state that holds the score rows and the view's player.
+    ///   - screen: The canvas to draw on.
     static func drawRankings(pictures: PictureLibrary, hud: HUDState, into screen: inout IndexedFramebuffer) {
         let offset = (screen.canvasWidth - 320) >> 1
         if let ranking = pictures.loadedPicture(at: "gfx/ranking.lmp") {
@@ -118,8 +174,12 @@ extension StatusBar {
 }
 
 extension StatusBar {
-    /// Sbar_MiniDeathmatchOverlay: on a screen 512 or more wide, the players nearest in rank to this one,
-    /// right of the bar.
+    /// Draws the players nearest in rank to this one, right of the bar, on a screen 512 or more wide.
+    ///
+    /// Follows WinQuake's `Sbar_MiniDeathmatchOverlay` (`sbar.c`). It shows as many rows as `lines` allows,
+    /// eight pixels each, and nothing when fewer than three fit.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawMiniDeathmatchOverlay(into screen: inout IndexedFramebuffer) {
         guard screenWidth >= 512, lines > 0 else { return }
         let ranked = Self.rankedPlayers(hud.scores)

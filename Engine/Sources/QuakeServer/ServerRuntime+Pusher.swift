@@ -4,8 +4,21 @@
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_Physics_Pusher`: moves a door, platform or train, then thinks if its own clock
-    /// reached the think time.
+    /// Moves a door, platform or train, then thinks if its own clock reached the think time, as
+    /// `SV_Physics_Pusher` does.
+    ///
+    /// The pusher moves for the frame time, or only up to its think time when that comes sooner, by
+    /// its velocity. The think runs when the pusher's local time (`ltime`) has crossed `nextThink` during
+    /// this move.
+    ///
+    /// ```swift
+    /// try runtime.runPusher(pusher, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The pusher entity.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when a blocked or think function faults.
     mutating func runPusher(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let oldLocalTime = machine.entities[entity, fields.localTime]
         let thinkTime = machine.entities[entity, fields.nextThink]
@@ -24,8 +37,18 @@ extension ServerRuntime {
         try run(machine.entities[entity, fields.think], machine: &machine)
     }
 
-    /// `SV_PushMove`: moves the pusher and everything riding it or in its way. When something
-    /// cannot move, the pusher and every entity it moved go back, and its `blocked` function runs.
+    /// Moves the pusher and everything riding it or in its way, as `SV_PushMove` does.
+    ///
+    /// A pusher with no velocity only advances its local time. Otherwise it moves by its velocity times
+    /// `moveTime`, and each entity it carries or shoves is pushed after it. When something can't move out
+    /// of the way, the pusher and every entity pushed so far go back, and the pusher's `blocked` function
+    /// runs.
+    ///
+    /// - Parameters:
+    ///   - pusher: The entity that pushes.
+    ///   - moveTime: How long the pusher moves, in seconds.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when a touch or blocked function faults.
     private mutating func pushMove(_ pusher: EntityID, for moveTime: Float, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -63,9 +86,19 @@ extension ServerRuntime {
         }
     }
 
-    /// Moves `check` with the pusher out of the way and says whether it is now stuck, which
-    /// blocks the push. A point entity, such as a removed missile, never blocks, and a corpse is
-    /// crushed flat instead.
+    /// Moves `check` by the pusher's move, with the pusher out of the way, and returns whether it blocks the push.
+    ///
+    /// The pusher is made not solid while `check` moves. If `check` is then stuck, it blocks the push,
+    /// except that an entity with no width (such as a removed missile) never blocks, and a
+    /// `notSolid` or `trigger` entity (such as a corpse) is crushed flat to a point instead.
+    ///
+    /// - Parameters:
+    ///   - check: The entity being pushed.
+    ///   - move: The pusher's move, in world units.
+    ///   - pusher: The entity that pushes.
+    ///   - machine: The virtual machine whose entities the push changes.
+    /// - Returns: `true` if `check` is stuck and the push must be undone; otherwise, `false`.
+    /// - Throws: `VirtualMachineError.Fault` when a touch function faults.
     private mutating func pushBlocks(
         _ check: EntityID, by move: SIMD3<Float>, pusher: EntityID, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
@@ -85,8 +118,19 @@ extension ServerRuntime {
         return true
     }
 
-    /// The failed half of `SV_PushMove`: the pusher goes back, its `blocked` function may hurt
-    /// or gib whatever is in the way, and every entity already pushed goes back too.
+    /// Undoes a push that something blocked, as the failing half of `SV_PushMove` does.
+    ///
+    /// The pusher goes back to its old origin and local time, its `blocked` function runs (with `other`
+    /// set to the blocking entity) and may hurt or gib it, and every entity already pushed goes back too.
+    ///
+    /// - Parameters:
+    ///   - pusher: The entity that pushed.
+    ///   - origin: The pusher's origin before the push.
+    ///   - moveTime: How long the push lasted, in seconds, taken back off the pusher's local time.
+    ///   - check: The entity that blocked the push.
+    ///   - moved: Each entity pushed so far, with its origin before the push.
+    ///   - machine: The virtual machine whose entities are restored.
+    /// - Throws: `VirtualMachineError.Fault` when the blocked function faults.
     private mutating func undoPush(
         _ pusher: EntityID, to origin: SIMD3<Float>, for moveTime: Float, blockedBy check: EntityID,
         moved: [(entity: EntityID, origin: SIMD3<Float>)], machine: inout VirtualMachine
@@ -106,8 +150,20 @@ extension ServerRuntime {
         }
     }
 
-    /// Whether the pusher carries or shoves `check`: it stands on the pusher, or the pusher's new
-    /// bounds reach it and it is now stuck in the pusher.
+    /// Returns `true` if the pusher carries or shoves `check`; otherwise, `false`.
+    ///
+    /// An entity is pushed when it stands on the pusher, or when the pusher's new bounds reach it and it is
+    /// now stuck in the pusher. Free entities and those with the `push`, `none` or `noClip` move types are
+    /// never pushed.
+    ///
+    /// - Parameters:
+    ///   - check: The entity to test.
+    ///   - pusher: The entity that pushes.
+    ///   - minimum: The low corner of the pusher's bounds after its move, in world units.
+    ///   - maximum: The high corner of the pusher's bounds after its move, in world units.
+    ///   - machine: The virtual machine whose entities are tested.
+    /// - Returns: Whether `check` moves with the pusher.
+    /// - Throws: `VirtualMachineError.Fault` when the stuck test faults.
     private func isPushed(
         _ check: EntityID, by pusher: EntityID, within minimum: SIMD3<Float>, _ maximum: SIMD3<Float>,
         machine: VirtualMachine

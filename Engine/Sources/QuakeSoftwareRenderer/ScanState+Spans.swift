@@ -3,7 +3,7 @@
 // R_LeadingEdge, R_TrailingEdge, R_CleanupSpan).
 
 extension ScanState {
-    /// R_GenerateSpans: one row's edges, left to right, opening and closing surfaces.
+    /// Walks one row's edges from left to right, opening and closing surfaces (`R_GenerateSpans`).
     mutating func generateSpans() {
         let background = SurfaceSlot.background
         surfaces[background].next = background
@@ -26,6 +26,14 @@ extension ScanState {
     }
 
     /// Records a span on a surface (`span_p++`).
+    ///
+    /// The span is stored at ``ScanState/spanCount`` on the current row and becomes the newest of the
+    /// surface's chain. Nothing is recorded once the span pool is full.
+    ///
+    /// - Parameters:
+    ///   - surface: The index of the surface that owns the span.
+    ///   - start: The column of the span's first pixel.
+    ///   - end: The column just past the span's last pixel.
     @inline(__always)
     mutating func addSpan(to surface: Int, from start: Int32, to end: Int32) {
         guard spanCount < ScanLimits.spanCapacity else { return }
@@ -34,7 +42,13 @@ extension ScanState {
         spanCount += 1
     }
 
-    /// R_TrailingEdge: a surface ends here; if it was in front, its span closes and the next one's starts.
+    /// Ends a surface at an edge (`R_TrailingEdge`).
+    ///
+    /// If the surface was in front, its span closes and the next one's starts.
+    ///
+    /// - Parameters:
+    ///   - surface: The index of the surface that ends at the edge.
+    ///   - edge: The index of the edge, whose column is where the surface ends.
     private mutating func trailingEdge(surface: Int, edge: Int) {
         surfaces[surface].spanState -= 1
         guard surfaces[surface].spanState == 0 else { return }
@@ -47,8 +61,12 @@ extension ScanState {
         surfaces[surfaces[surface].next].previous = surfaces[surface].previous
     }
 
-    /// R_LeadingEdge: a surface starts here; it is inserted by key, and if it lands in front the span of
-    /// the surface it covers closes.
+    /// Starts a surface at an edge (`R_LeadingEdge`).
+    ///
+    /// The surface is inserted by key, and if it lands in front the span of the surface it covers closes.
+    ///
+    /// - Parameter edge: The index of the edge, whose leading surface starts at its column. An edge with no
+    ///   leading surface changes nothing.
     private mutating func leadingEdge(_ edge: Int) {
         let surface = edges[edge].leadingSurface
         guard surface != 0 else { return }
@@ -80,8 +98,17 @@ extension ScanState {
         surfaces[other].previous = surface
     }
 
-    // Brush entities in one leaf share a key, so their order comes from depth at the edge: in front if
-    // nearer by more than 1%, or within 1% and getting nearer faster to the right.
+    /// Returns `true` if a brush-entity surface sorts in front of another with the same key at an edge;
+    /// otherwise, `false`.
+    ///
+    /// Brush entities in one leaf share a key, so their order comes from depth at the edge: in front if
+    /// nearer by more than 1%, or within 1% and getting nearer faster to the right.
+    ///
+    /// - Parameters:
+    ///   - surface: The index of the surface being inserted.
+    ///   - other: The index of the surface with the same key that it is compared with.
+    ///   - edge: The index of the edge where `surface` starts; the depths are compared at its column.
+    /// - Returns: Whether `surface` is in front of `other`.
     private func submodelSortsInFront(_ surface: Int, of other: Int, at edge: Int) -> Bool {
         let column =
             Double(Float(edges[edge].u &- SoftwareRenderer.fixed20Fraction))
@@ -93,13 +120,21 @@ extension ScanState {
             && surfaces[surface].inverseDepthStepU >= surfaces[other].inverseDepthStepU
     }
 
-    // `d_ziorigin + fv*d_zistepv` stays in float; adding `fu*d_zistepu` promotes to double.
+    /// Returns a surface's inverse depth (1/z) at a column of the current row.
+    ///
+    /// `d_ziorigin + fv*d_zistepv` stays in float; adding `fu*d_zistepu` promotes to double, as it does in C.
+    ///
+    /// - Parameters:
+    ///   - surface: The surface whose depth plane is evaluated.
+    ///   - column: The column, in pixels, to evaluate at.
+    /// - Returns: 1/z of the surface at that column and the current row.
     private func inverseDepth(of surface: ScanSurface, column: Double) -> Double {
         Double(surface.inverseDepthOrigin + currentRowFloat * surface.inverseDepthStepV)
             + column * Double(surface.inverseDepthStepU)
     }
 
-    /// R_CleanupSpan: closes the frontmost surface at the right edge and resets every surface's depth count.
+    /// Closes the frontmost surface at the right edge and resets the depth count of every surface still open
+    /// (`R_CleanupSpan`).
     private mutating func cleanupSpan() {
         let background = SurfaceSlot.background
         let front = surfaces[background].next

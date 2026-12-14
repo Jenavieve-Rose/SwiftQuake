@@ -6,20 +6,43 @@ import QuakeClient
 
 extension SoftwareRenderer {
     /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
+    ///
+    /// ```swift
+    /// renderer.render(frame)
+    /// ```
+    ///
+    /// - Parameter frame: Everything the frame shows: the level, camera, entities, particles and HUD.
     public func render(_ frame: RenderFrame) {
         renderView(frame)
         drawOverlay(
             frame.hud, lineAdjust: projection.statusBarLineCount / framebuffer.overlayScale, viewRect: projection.rect)
     }
 
-    /// The 2D layer alone over black: the console and menus while no level is shown.
+    /// Draws the 2D layer alone over black: the console and menus while no level is shown.
+    ///
+    /// ```swift
+    /// renderer.renderScreen(hud)
+    /// ```
+    ///
+    /// - Parameter hud: The 2D state to draw: console, menus and any other overlay.
     public func renderScreen(_ hud: HUDState) {
         framebuffer.overlayScale = resolvedHUDScale
         framebuffer.fill(x: 0, y: 0, width: framebuffer.width, height: framebuffer.height, color: 0)
         drawOverlay(hud, lineAdjust: 0, viewRect: nil)
     }
 
-    /// V_RenderView and R_RenderView: the 3D view only, reporting each stage to `stageObserver`.
+    /// Draws the 3D view only, reporting each stage to `stageObserver`.
+    ///
+    /// This is WinQuake's `V_RenderView` and `R_RenderView`. The world and brush entities are drawn through
+    /// the edge scan, then alias models and sprites, the weapon and the particles, and the view is warped if
+    /// the camera is underwater. The observer is called after the world, models, weapon, particles and
+    /// screen stages with the framebuffer as it stands.
+    ///
+    /// ```swift
+    /// renderer.renderView(frame)
+    /// ```
+    ///
+    /// - Parameter frame: Everything the view shows: the level, camera, entities, particles and HUD time.
     public func renderView(_ frame: RenderFrame) {
         prepareLevel(frame.world)
         world?.fileStaticEntities(frame.staticEntities)
@@ -55,7 +78,12 @@ extension SoftwareRenderer {
         return settings.hudScale <= 0 ? largest : min(settings.hudScale, largest)
     }
 
-    /// A new level: fresh per-map state, an empty surface cache, and the sky of its last sky texture.
+    /// Prepares the renderer for a new level: fresh per-map state, an empty surface cache, and the sky of its
+    /// last sky texture.
+    ///
+    /// Nothing happens when `level` is the level already prepared.
+    ///
+    /// - Parameter level: The level the frame shows.
     private func prepareLevel(_ level: ClientWorld) {
         guard world?.identity != level.identity else { return }
         let prepared = PreparedWorld(world: level)
@@ -68,7 +96,12 @@ extension SoftwareRenderer {
         }
     }
 
-    /// R_SetupFrame: the frame count, view rectangle, camera axes, frustum and sky time.
+    /// Sets up the frame's count, view rectangle, camera axes, frustum and sky time.
+    ///
+    /// This is WinQuake's `R_SetupFrame`. It also makes the frame's entity list: the world as entity 0, then
+    /// the visible entities up to ``ScanLimits/visibleEntityCapacity``.
+    ///
+    /// - Parameter frame: The frame about to be drawn.
     private func setUpFrame(_ frame: RenderFrame) {
         frameCount += 1
         // A scaled status bar takes as many more rows of the screen (`sb_lines` times the scale).

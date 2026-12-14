@@ -8,7 +8,17 @@ import QuakeServer
 import QuakeVM
 
 extension LocalGame {
-    /// `Host_Savegame_f`.
+    /// Handles `save`: writes the running single-player game to a saved game file (`Host_Savegame_f`).
+    ///
+    /// It refuses when no local game is running, in multiplayer, at the intermission, or when the server
+    /// can't save. The name can't contain a path.
+    ///
+    /// ```swift
+    /// let output = game.save(ConsoleCommand(name: "save", arguments: ["s0"]))
+    /// ```
+    ///
+    /// - Parameter command: The `save` command, which needs exactly one argument, the save's name.
+    /// - Returns: The console text that says whether the save was done or why it wasn't.
     mutating func save(_ command: ConsoleCommand) -> String {
         guard let server else { return "Not playing a local game.\n" }
         guard server.maximumClients == 1 else { return "Can't save multiplayer games.\n" }
@@ -34,8 +44,20 @@ extension LocalGame {
         return output
     }
 
-    /// `Host_Loadgame_f`: the level spawns at the saved skill, the saved state replaces it, and the
-    /// client connects; the level stays paused until the player is back in.
+    /// Handles `load`: restores a saved game (`Host_Loadgame_f`).
+    ///
+    /// The level spawns at the saved skill, the saved state replaces it, and the client connects; the level
+    /// stays paused until the player is back in.
+    ///
+    /// ```swift
+    /// let output = game.load(ConsoleCommand(name: "load", arguments: ["s0"]), variables: &variables)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - command: The `load` command, which needs exactly one argument, the save's name.
+    ///   - variables: The console variables, whose `skill` the saved game sets.
+    /// - Returns: The console text that says where the game loads from, followed by any error such as a
+    ///   missing file or a saved game of another version.
     mutating func load(_ command: ConsoleCommand, variables: inout ConsoleVariables) -> String {
         guard command.arguments.count == 1 else { return "load <savename> : load a game\n" }
         let name = command.arguments[0]

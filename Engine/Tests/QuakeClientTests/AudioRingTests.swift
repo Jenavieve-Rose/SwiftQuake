@@ -62,8 +62,10 @@ struct AudioRingTests {
             contentsOf: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().appending(path: "Sources/QuakeClient/AudioRing.swift"), encoding: .utf8)
         let start = try #require(source.range(of: "public func render("))
-        let end = try #require(source.range(of: "/// Lets the mixer paint", range: start.upperBound..<source.endIndex))
-        let body = String(source[start.lowerBound..<end.lowerBound])
+        let rest = start.upperBound..<source.endIndex
+        let end = try #require(source.range(of: "public struct AudioRingSink", range: rest))
+        let body = source[start.lowerBound..<end.lowerBound].split(separator: "\n")
+            .filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
         #expect(body.contains("withLockIfAvailable"))
         for forbidden in [
             "withLock {", "withLock(", "append", "Array(", "[Float](", "[Int16](", "print(", "FileHandle", "Data(",

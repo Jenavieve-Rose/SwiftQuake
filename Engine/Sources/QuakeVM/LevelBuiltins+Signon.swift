@@ -6,12 +6,31 @@ import QuakeFoundation
 
 extension LevelBuiltins {
     /// Server message numbers written into the sign-on buffer (protocol.h).
+    ///
+    /// The sign-on buffer is what a client receives when it joins the level, so only messages that describe
+    /// the level itself appear in it. The raw value is the byte that starts the message.
     private enum SignonMessage: UInt8 {
+        /// Describes a static entity: a model with a frame, colormap, skin, origin and angles that never
+        /// moves or thinks.
         case spawnStatic = 20
+
+        /// Describes a looping sound at a fixed point: its position, sample, volume and attenuation.
         case spawnStaticSound = 29
     }
 
-    /// PF_precache_model, PF_precache_sound and PF_precache_file. Each returns its argument.
+    /// Runs the precache builtins, each of which returns its argument.
+    ///
+    /// This covers PF_precache_model, PF_precache_sound and PF_precache_file. A model or sound name is
+    /// added to the level's precache list unless it is already there; a file is accepted and ignored. A
+    /// model's bounds are loaded at the same time. Precaching is only allowed while the level's spawn
+    /// functions run.
+    ///
+    /// - Parameters:
+    ///   - builtin: Which precache builtin was called; the model, sound and file builtins and their
+    ///     second forms are accepted.
+    ///   - machine: The machine whose first argument is the name and whose return slot gets it back.
+    /// - Throws: `programError` when the level is already running, the name is empty, the list is full
+    ///   or the model can't be loaded, and `invalidString` when the name can't be read.
     mutating func precache(_ builtin: Builtin, in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let reference = machine.globals.argument(0, as: StringReference.self)
         machine.globals.setReturnValue(reference)
@@ -28,7 +47,13 @@ extension LevelBuiltins {
         if builtin == .precacheModel || builtin == .precacheModel2 {
             guard !modelPrecache.contains(name) else { return }
             guard modelPrecache.count < Self.maximumModels else { throw .programError("PF_precache_model: overflow") }
-            modelBounds.append(try loadBounds(of: name))
+            let brushModel = try loadBrushModel(name)
+            if let brushModel {
+                modelBounds.append(brushModel.world.cullingBounds)
+            } else {
+                modelBounds.append(try loadBounds(of: name))
+            }
+            brushModels[modelPrecache.count] = brushModel
             modelPrecache.append(name)
         } else {
             guard !soundPrecache.contains(name) else { return }
@@ -37,6 +62,24 @@ extension LevelBuiltins {
         }
     }
 
+    /// Returns the brush model in a file, or `nil` when the file holds another kind of model.
+    ///
+    /// - Parameter path: The model's path in the game data.
+    /// - Returns: The brush model, or `nil` for another kind of model or without a resource provider.
+    /// - Throws: `programError` when the model can't be found or is invalid.
+    private func loadBrushModel(_ path: String) throws(VirtualMachineError.Fault) -> BSPMap? {
+        do {
+            return try resources?.brushModel(at: path)
+        } catch {
+            throw .programError("Mod_ForName: \(path) not found or invalid: \(error)")
+        }
+    }
+
+    /// Returns the bounds of a model file, or `nil` when the level has no resources to load it from.
+    ///
+    /// - Parameter path: The model's path in the game data.
+    /// - Returns: The model's bounds, or `nil` without a resource provider.
+    /// - Throws: `programError` when the model can't be found or is invalid.
     private func loadBounds(of path: String) throws(VirtualMachineError.Fault) -> BSPBounds? {
         guard let resources else { return nil }
         do {
@@ -46,7 +89,16 @@ extension LevelBuiltins {
         }
     }
 
-    /// PF_makestatic: describe the entity in the sign-on message, then free it.
+    /// Describes the entity in the sign-on message, then frees it.
+    ///
+    /// This is PF_makestatic. The entity's model, frame, colormap, skin, origin and angles are written
+    /// to the sign-on buffer, so clients draw it as a static entity. The first argument is the entity.
+    ///
+    /// - Parameter machine: The machine whose first argument names the entity and whose entities hold its
+    ///   fields.
+    /// - Throws: `invalidEntity` for a bad entity number, `programError` when the model wasn't precached or a
+    ///   value can't be written, `invalidString` when the model's name can't be read, and `missingDefinition`
+    ///   when the program lacks a field it needs.
     mutating func makeStatic(in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = try machine.entities.validated(machine.globals.argument(0))
         let entities = machine.entities
@@ -70,7 +122,17 @@ extension LevelBuiltins {
         machine.freeEntity(entity)
     }
 
-    /// PF_ambientsound: a looping sound at a fixed point. An unknown sample is skipped, as in C.
+    /// Adds a looping sound at a fixed point to the sign-on message.
+    ///
+    /// This is PF_ambientsound. An unknown sample is skipped, as in C. The arguments are the position (0),
+    /// the sample name (1), the volume from 0 to 1 (2) and the attenuation (3); they are written as a
+    /// coordinate for each axis, the sample's precache index, the volume times 255 and the attenuation
+    /// times 64.
+    ///
+    /// - Parameter machine: The machine whose argument slots hold the position, sample, volume and
+    ///   attenuation.
+    /// - Throws: `invalidString` when the sample name can't be read, and `programError` when a coordinate
+    ///   can't be written.
     mutating func ambientSound(in machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let position = machine.globals.argument(0, as: SIMD3<Float>.self)
         let sample = try machine.strings.string(machine.globals.argument(1))
@@ -88,7 +150,13 @@ extension LevelBuiltins {
         signon.write(Self.byte(attenuation * 64))
     }
 
-    /// SV_ModelIndex: the precache slot of a model name; the empty name is slot 0.
+    /// Returns the precache slot of a model name; the empty name is slot 0.
+    ///
+    /// This is SV_ModelIndex.
+    ///
+    /// - Parameter name: The model's name.
+    /// - Returns: The model's index in the precache list.
+    /// - Throws: `programError` when the model wasn't precached.
     private func modelIndex(of name: String) throws(VirtualMachineError.Fault) -> Int {
         guard !name.isEmpty else { return 0 }
         guard let index = modelPrecache.firstIndex(of: name) else {
@@ -97,6 +165,11 @@ extension LevelBuiltins {
         return index
     }
 
+    /// Runs a writer closure on the sign-on buffer, turning its failure into a QuakeC fault.
+    ///
+    /// - Parameter body: The code that writes to the buffer. It is called once, with the buffer.
+    /// - Throws: `programError` when `body` throws a `NetworkMessageError`, such as a coordinate that
+    ///   doesn't fit.
     private mutating func write(
         _ body: (inout NetworkMessageWriter) throws(NetworkMessageError) -> Void
     ) throws(VirtualMachineError.Fault) {
@@ -107,7 +180,15 @@ extension LevelBuiltins {
         }
     }
 
-    /// MSG_WriteByte of a float: converted to `int` as C passes it, then truncated to a byte.
+    /// Returns a float as MSG_WriteByte writes it: converted to `int` as C passes it, then truncated to a
+    /// byte.
+    ///
+    /// ```swift
+    /// LevelBuiltins.byte(1.9)  // 1
+    /// ```
+    ///
+    /// - Parameter value: The number to write.
+    /// - Returns: The low eight bits of the number truncated toward zero.
     static func byte(_ value: Float) -> UInt8 {
         UInt8(truncatingIfNeeded: value.truncatedToInt32)
     }

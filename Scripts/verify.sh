@@ -5,7 +5,7 @@
 # Release for arm64, then run every package test and the app tests. Any failure stops the
 # script with a non-zero exit status.
 #
-# Retail-data tests run when SWIFTQUAKE_DATA or "Game Files/id1" beside the project exists;
+# Retail-data tests run when SWIFTQUAKE_DATA, or "Original Files/id1" or "Game Files/id1" beside the project, exists;
 # otherwise they are skipped, which the summary reports.
 set -euo pipefail
 

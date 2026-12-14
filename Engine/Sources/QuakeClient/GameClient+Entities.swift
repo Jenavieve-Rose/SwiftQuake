@@ -5,9 +5,16 @@ import QuakeAssets
 import QuakeFoundation
 
 extension GameClient {
-    /// Static and temporary entities are numbered from here so they never collide with server entities.
+    /// The entity number that static entities are numbered from, so they never collide with server entities.
     static let staticEntityBase = maximumEntities
 
+    /// Starts a new level from the server's description (`CL_ParseServerInfo`).
+    ///
+    /// The client forgets the old level, loads the new level's models and sounds, keeps only the world as an
+    /// entity, and prints the level's banner and name to the console.
+    ///
+    /// - Parameter info: The server-info message: level name, player count, game type and precache lists.
+    /// - Throws: Any error loading the level's assets.
     mutating func startLevel(_ info: ServerInfo) throws {
         levelCount += 1
         let world = try ClientWorld(info: info, assets: assets, generation: levelCount)
@@ -28,6 +35,9 @@ extension GameClient {
     }
 
     /// Makes sure entity `number` exists, growing the list as `CL_EntityNum` does.
+    ///
+    /// - Parameter number: The entity number, from 0 to ``GameClient/maximumEntities`` less one.
+    /// - Throws: `ProtocolViolation` when `number` is out of range.
     private mutating func ensureEntity(_ number: Int) throws {
         _ = try requireEntity(number)
         while state.entities.count <= number {
@@ -35,6 +45,12 @@ extension GameClient {
         }
     }
 
+    /// Records an entity's baseline (`CL_ParseBaseline`).
+    ///
+    /// - Parameters:
+    ///   - baseline: What the entity looks like when it spawns.
+    ///   - number: The entity number.
+    /// - Throws: `ProtocolViolation` when the model, colormap or entity number is out of range.
     mutating func setBaseline(_ baseline: EntityState, of number: Int) throws {
         try requireModel(baseline.model)
         try requireColormap(baseline.colormap)
@@ -42,6 +58,12 @@ extension GameClient {
         state.entities[number].baseline = baseline
     }
 
+    /// Adds an entity that never moves, such as a torch (`CL_ParseStatic`).
+    ///
+    /// Static entities are numbered from ``staticEntityBase`` and always use the normal colours.
+    ///
+    /// - Parameter baseline: The static entity's state.
+    /// - Throws: `ProtocolViolation` when there are too many static entities or the model is out of range.
     mutating func spawnStatic(_ baseline: EntityState) throws {
         guard state.staticEntities.count < ClientState.maximumStaticEntities else {
             throw ProtocolViolation("too many static entities")
@@ -52,7 +74,10 @@ extension GameClient {
         state.staticEntities.append(StaticEntity(pose: pose, leaves: staticLeaves(of: pose)))
     }
 
-    /// The world leaves a static entity's model bounds reach (`R_AddEfrags`).
+    /// Returns the world leaves a static entity's model bounds reach (`R_AddEfrags`).
+    ///
+    /// - Parameter pose: The static entity's pose, placed in the world.
+    /// - Returns: The numbers of the leaves the entity touches, or none when the model is unknown.
     private func staticLeaves(of pose: EntityPose) -> [Int] {
         guard let world = state.world, let model = world.models[pose.model] else { return [] }
         let bounds: BSPBounds
@@ -72,6 +97,14 @@ extension GameClient {
         return world.map.leaves(touching: placed)
     }
 
+    /// Applies one entity update from a server message (`CL_ParseUpdate`).
+    ///
+    /// The first update of a level completes sign-on. The entity's previous and latest origins and angles
+    /// shift along by one, so the relink step can interpolate. An entity that missed the last message, or
+    /// whose model changes to none, snaps to the new place instead.
+    ///
+    /// - Parameter update: The flags and fields that changed since the entity's baseline.
+    /// - Throws: `ProtocolViolation` when the entity, model or colormap is out of range.
     mutating func applyUpdate(_ update: EntityUpdate) throws {
         if signOn == Self.signedOn - 1 {  // The first update completes sign-on.
             signOn = Self.signedOn
@@ -114,6 +147,13 @@ extension GameClient {
         state.entities[update.entity] = entity
     }
 
+    /// Applies the player's own status from a server message (`CL_ParseClientdata`).
+    ///
+    /// Updates the view height, velocity, punch angles, items, ground and water flags and the statistics.
+    /// Items that are new since the last message record the time they were picked up.
+    ///
+    /// - Parameter data: The client-data message.
+    /// - Throws: `ProtocolViolation` when the weapon model is out of range.
     mutating func applyClientData(_ data: ClientData) throws {
         try requireModel(data.weaponModel)
         state.viewHeight = data.viewHeight
@@ -143,7 +183,13 @@ extension GameClient {
             ? data.activeWeapon : Int(Int32(bitPattern: 1 << UInt32(data.activeWeapon & 31)))
     }
 
-    /// A hit on the player: the face flinches, the screen flashes red and the view is kicked away from the source.
+    /// Applies a hit on the player: the face flinches, the screen flashes red and the view is kicked away
+    /// from the source (`V_ParseDamage`).
+    ///
+    /// - Parameters:
+    ///   - armor: The damage the armour took.
+    ///   - blood: The damage the player's health took.
+    ///   - source: Where the damage came from, in world units.
     mutating func applyDamage(armor: Int, blood: Int, from source: SIMD3<Float>) {
         let strength = max(10, Float(blood) * 0.5 + Float(armor) * 0.5)
         state.faceFlinchTime = state.time + 0.2

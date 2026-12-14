@@ -7,37 +7,77 @@ import QuakeClient
 import QuakeSoftwareRenderer
 
 /// How many pixels the GPU draws the 3D view with.
+///
+/// The renderer draws the view into targets of this size and the present pass scales them to the image
+/// rectangle. ``MetalRenderer/resolution`` holds the choice; changing it makes the renderer rebuild its
+/// targets on the next frame.
+///
+/// ```swift
+/// renderer.resolution = .lines(720)
+/// ```
 public enum RenderResolution: Sendable, Equatable, Hashable {
     /// The 2D layer's own pixels, scaled up when shown: 320 by 200 on a 4:3 screen, pixel for pixel what the
     /// software renderer draws.
     case classic
+
     /// One render pixel per device pixel of the image rectangle.
     case native
+
     /// This many rows, as wide as the image's shape asks, never more than native.
+    ///
+    /// The associated value is the number of rows. It is limited to the image rectangle's height, and to at
+    /// least 1.
     case lines(Int)
 }
 
 /// How the Metal renderer fits the game to its window, and which HUD it draws.
+///
+/// ``MetalRenderer/display`` holds the options. The renderer reads them every frame, so a change shows on
+/// the next one. The defaults give the retail look: a centred 4:3 picture with WinQuake's bar.
+///
+/// ```swift
+/// var options = DisplayOptions()
+/// options.fillsWindow = true
+/// options.hudStyle = .modern
+/// renderer.display = options
+/// ```
 public struct DisplayOptions: Sendable, Equatable {
-    /// Fill the whole window instead of a centred 4:3 picture. The view widens to the window's shape (Hor+,
-    /// vkQuake's `fov_adapt`) and the 2D layer keeps square pixels.
+    /// A Boolean value that indicates whether the picture fills the whole window instead of a centred 4:3
+    /// area.
+    ///
+    /// The view widens to the window's shape (Hor+, vkQuake's `fov_adapt`) and the 2D layer keeps square
+    /// pixels.
     public var fillsWindow = false
+
+    /// Which HUD the 2D layer draws: WinQuake's bar, a translucent bar, or vkQuake's modern HUD.
+    ///
+    /// Anything but `.classic` lets the 3D view fill the screen behind the HUD.
     public var hudStyle = HUDStyle.classic
+
     /// How many window pixels each 2D pixel covers when filling the window; 0 picks the largest whole number
     /// that keeps at least 320 by 200 of 2D layer.
     public var hudScale = 0
     /// `scr_sbaralpha`: how opaque the translucent bar's backgrounds are.
+    ///
+    /// The value is limited to 0 through 1 when it is used.
     public var statusBarAlpha: Float = 0.75
 
+    /// Creates options with the retail defaults.
     public init() {}
 }
 
-/// What `render` did with a frame.
+/// What ``MetalRenderer/render(_:to:)`` did with a frame.
+///
+/// ```swift
+/// if try renderer.render(frame, to: target) == .skippedBusy { droppedFrames += 1 }
+/// ```
 public enum FrameOutcome: Sendable, Equatable {
     /// The frame was encoded and committed; it reaches the target when the GPU finishes it.
     case rendered
+
     /// Every frame slot was still in flight, so the frame was dropped rather than waited for.
     case skippedBusy
+
     /// The target had no drawable to give; the 3D view was drawn but not shown.
     case noDrawable
 }
@@ -48,35 +88,92 @@ public enum FrameOutcome: Sendable, Equatable {
 /// Frames go to the GPU through the Metal 4 command API (`GPUCommands`). Up to `FrameSlots.count` frames are in
 /// flight. The CPU never waits for the GPU in a normal frame: a frame that finds every slot busy is skipped.
 /// Only the read-back helpers wait, and they say so.
+///
+/// Make one renderer for a game's assets and keep it. Each frame, give ``render(_:to:)`` the client's
+/// `RenderFrame` and a ``PresentationTarget``; while no level is shown, ``renderScreen(_:palette:to:)`` draws
+/// the console and menus alone. ``settings``, ``resolution`` and ``display`` change what is drawn.
+/// ``keepsTargets`` and ``readTargets()`` are for tests and tools. All the GPU objects are made in
+/// ``init(assets:device:)``; a level's buffers are made when a frame first shows it.
+///
+/// ```swift
+/// let renderer = try MetalRenderer(assets: assets)
+/// let outcome = try renderer.render(frame, to: target)
+/// ```
 @MainActor
 public final class MetalRenderer {
+    /// The GPU the renderer draws with.
     public let device: any MTLDevice
+
+    /// The command queue, the frame slots and the completion bookkeeping every frame goes through.
     let commands: GPUCommands
+
+    /// The software renderer's settings that the Metal renderer follows too, such as the view size and
+    /// the crosshair.
     public var settings = RendererSettings()
+
+    /// How many pixels the 3D view is drawn with.
     public var resolution = RenderResolution.classic
+
+    /// How the game fits the window, and which HUD is drawn.
     public var display = DisplayOptions()
-    /// Keep each frame's targets so `readTargets` can copy them: for tests and tools, at a cost in GPU time.
+
+    /// A Boolean value that indicates whether each frame's targets are kept so that `readTargets` can copy
+    /// them.
+    ///
+    /// Tests and tools set it, at a cost in GPU time.
     public var keepsTargets = false
 
+    /// Every render and compute pipeline state and depth state, made once when the renderer is.
     let pipelines: RenderPipelines
+
+    /// The upload arenas, one for each frame in flight, that each frame's per-frame data is copied into.
     let arenas: [UploadArena]
+
     /// The colormap, the ripple tables and the upload arenas: resident for the renderer's whole life.
     let residency: ResidencyGroup
-    /// Bindings for the vertex and fragment stages. Metal 4 snapshots a table at each draw, so one table per
-    /// stage serves every pass.
+    /// Bindings for the vertex and fragment stages.
+    ///
+    /// Metal 4 snapshots a table at each draw, so one table per stage serves every pass.
     let vertexArguments: any MTL4ArgumentTable
+
+    /// The fragment stage's argument table: twelve buffers and two textures, rebound for each draw.
     let fragmentArguments: any MTL4ArgumentTable
+
+    /// The 64 light levels of 256 colours each, as WinQuake's `host_colormap` has them.
     let colormap: any MTLBuffer
+
+    /// The table the world shader uses to ripple water, slime, lava and teleporter faces.
     let surfaceRipple: any MTLBuffer
+
+    /// The table the compose pass uses to warp the screen under water.
     let screenRipple: any MTLBuffer
+
+    /// The software overlay that draws the 2D layer: the HUD, console, menus and notifications.
     var overlay: ScreenOverlay
+
+    /// The render targets for the current render size, or `nil` before the first frame.
     var targets: SceneTargets?
+
     /// The level being drawn; a new level replaces it and the old one's buffers go when its frames complete.
     private(set) var level: LevelResources?
     /// The 2D layer's size this frame: 320 by 200 unless the window is filled.
     public private(set) var canvas = ScreenGeometry.classic
     /// The view rectangle of the last frame, in 2D layer pixels.
     public private(set) var viewRect = PixelRect(x: 0, y: 0, width: 0, height: 0)
+
+    /// Creates a renderer for a game's assets.
+    ///
+    /// Everything that doesn't change from frame to frame is made here: the command queue, every pipeline,
+    /// the upload arenas, the colormap and ripple tables, the argument tables and the 2D layer's pictures.
+    ///
+    /// ```swift
+    /// let renderer = try MetalRenderer(assets: assets)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - assets: The game's data, which supplies the colormap and the 2D layer's pictures.
+    ///   - device: The GPU to use, or `nil` for the system's default.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when there is no GPU or something can't be made.
     public init(assets: GameAssets, device: (any MTLDevice)? = nil) throws(MetalRendererError) {
         guard let device = device ?? MTLCreateSystemDefaultDevice() else { throw .unavailable("a GPU") }
         self.device = device
@@ -110,9 +207,25 @@ public final class MetalRenderer {
     /// Frames the GPU has not finished yet.
     public var framesInFlight: Int { slots.inFlightCount }
 
+    /// The frame slots, which say how many frames are in flight.
     var slots: FrameSlots { commands.slots }
 
     /// Draws `frame` and shows it on `target`.
+    ///
+    /// The frame is encoded into one command buffer and committed without waiting. If every frame slot is
+    /// still in flight, nothing is drawn and the result says so. The command buffer is committed even if
+    /// encoding throws, so the slot always comes back.
+    ///
+    /// ```swift
+    /// let outcome = try renderer.render(frame, to: target)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - frame: What the client wants drawn: the world, entities, camera, HUD and palette.
+    ///   - target: Where to show the frame.
+    /// - Returns: Whether the frame was drawn, skipped or had nowhere to go.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when a resource can't be made, or when the frame's
+    ///   data doesn't fit the upload arena.
     @discardableResult
     public func render(_ frame: RenderFrame, to target: any PresentationTarget) throws(MetalRendererError)
         -> FrameOutcome
@@ -123,7 +236,13 @@ public final class MetalRenderer {
     }
 
     /// Commits a frame with everything it reads resident and alive, presenting the target's drawable if it
-    /// gave one. Runs even when encoding failed, so the slot always comes back.
+    /// gave one.
+    ///
+    /// This runs even when encoding failed, so the slot always comes back.
+    ///
+    /// - Parameters:
+    ///   - frame: The frame's command buffer and slot.
+    ///   - target: The presentation target, which supplies the drawable and its residency set.
     func commit(_ frame: FrameCommands, to target: any PresentationTarget) {
         var sets = [residency.prepared, target.residencySet]
         var holding: [AnyObject] = []
@@ -138,7 +257,22 @@ public final class MetalRenderer {
         commands.commit(frame, residency: sets, holding: holding, drawable: target.takeDrawable())
     }
 
-    /// The 2D layer alone over black, at this renderer's canvas: the console and menus while no level is shown.
+    /// Draws the 2D layer alone over black, at this renderer's canvas.
+    ///
+    /// This is the console and menus while no level is shown. It follows the same slot, arena and present
+    /// steps as ``render(_:to:)``, without a 3D view.
+    ///
+    /// ```swift
+    /// try renderer.renderScreen(hud, palette: assets.palette, to: target)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - hud: The HUD state to draw: console, menu, notifications.
+    ///   - palette: The 256 colours as red, green and blue bytes.
+    ///   - target: Where to show the screen.
+    /// - Returns: Whether the screen was drawn, skipped or had nowhere to go.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when a resource can't be made, or when the data
+    ///   doesn't fit the upload arena.
     @discardableResult
     public func renderScreen(_ hud: HUDState, palette: [UInt8], to target: any PresentationTarget)
         throws(MetalRendererError) -> FrameOutcome
@@ -165,6 +299,15 @@ public final class MetalRenderer {
             commandBuffer: commandBuffer)
     }
 
+    /// Encodes a whole frame: the 3D scene, the 2D layer and the palette pass.
+    ///
+    /// - Parameters:
+    ///   - frame: What to draw.
+    ///   - slot: The frame slot, which picks the upload arena.
+    ///   - target: Where the frame is shown.
+    ///   - commandBuffer: The command buffer to encode into.
+    /// - Returns: The outcome of the present pass.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when a resource can't be made or the arena is full.
     private func encode(
         _ frame: RenderFrame, slot: Int, target: any PresentationTarget, commandBuffer: any MTL4CommandBuffer
     ) throws(MetalRendererError) -> FrameOutcome {
@@ -185,7 +328,13 @@ public final class MetalRenderer {
             commandBuffer: commandBuffer)
     }
 
-    /// The camera, projection and render scale of a frame.
+    /// Returns the camera, projection and render scale of a frame.
+    ///
+    /// - Parameters:
+    ///   - camera: The frame's camera.
+    ///   - intermission: Whether the intermission screen is showing, which uses the whole view.
+    ///   - targets: The render targets, whose size and the canvas give the render scale.
+    /// - Returns: The view.
     func frameView(camera: Camera, intermission: Bool, targets: SceneTargets) -> FrameView {
         let projection = ViewProjection(
             viewSize: settings.viewSize, fieldOfView: canvas.adaptedFieldOfView(camera.fieldOfView.x),
@@ -196,8 +345,18 @@ public final class MetalRenderer {
         return FrameView(camera: camera, orientation: orientation, projection: projection, renderScale: scale)
     }
 
-    /// The 2D layer for a layout: WinQuake's 320 by 200 in a 4:3 picture, or, filling the window, square pixels
-    /// at a whole-number scale, no larger than the software tables allow.
+    /// Returns the 2D layer's geometry for a layout.
+    ///
+    /// The geometry is WinQuake's 320 by 200 in a 4:3 picture, or, filling the window, square pixels at a
+    /// whole-number scale, no larger than the software tables allow.
+    ///
+    /// ```swift
+    /// renderer.display.fillsWindow = true
+    /// let canvas = renderer.canvasGeometry(for: target.layout)
+    /// ```
+    ///
+    /// - Parameter layout: The target's size and where the image sits in it.
+    /// - Returns: The canvas's size in 2D pixels and the display aspect it is drawn at.
     public func canvasGeometry(for layout: PresentationLayout) -> ScreenGeometry {
         guard display.fillsWindow else { return .classic }
         let width = max(layout.imageRect.width, 1)
@@ -214,7 +373,10 @@ public final class MetalRenderer {
             width: width / scale, height: height / scale, displayAspect: Double(width) / Double(height))
     }
 
-    /// The render size the resolution setting asks for on this layout.
+    /// Returns the render size the resolution setting asks for on this layout.
+    ///
+    /// - Parameter layout: The target's size and where the image sits in it.
+    /// - Returns: The width and height of the render targets, in pixels, each at least 1.
     func renderSize(for layout: PresentationLayout) -> (width: Int, height: Int) {
         let image = layout.imageRect
         switch resolution {
@@ -228,6 +390,12 @@ public final class MetalRenderer {
     }
 
     /// Rebuilds the scene targets when the render size changes (a resize or a resolution switch).
+    ///
+    /// This also updates ``canvas`` for the layout. Targets that already have the right size, and are
+    /// readable if ``keepsTargets`` asks for it, are kept.
+    ///
+    /// - Parameter layout: The target's size and where the image sits in it.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when the targets can't be made.
     func prepareTargets(for layout: PresentationLayout) throws(MetalRendererError) {
         canvas = canvasGeometry(for: layout)
         let size = renderSize(for: layout)
@@ -237,6 +405,11 @@ public final class MetalRenderer {
     }
 
     /// Uploads a new level's brush models, releasing the previous level's.
+    ///
+    /// Nothing happens when `world` is the level already loaded.
+    ///
+    /// - Parameter world: The client's world for the frame.
+    /// - Throws: ``MetalRendererError/unavailable(_:)`` when a buffer or texture can't be made.
     private func prepareLevel(_ world: ClientWorld) throws(MetalRendererError) {
         guard level?.identity != world.identity else { return }
         level = nil

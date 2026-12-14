@@ -7,8 +7,10 @@ import QuakeFoundation
 
 extension MenuSystem {
     /// The options menu's lines: customise controls, console, defaults, nine settings, wheel weapons, the
-    /// crosshair, spatial sound, then the video menu. WinQuake's mouse line appears only in a Windows window; its
-    /// crosshair and wheel weapons had no menu line, and spatial sound is SwiftQuake's own.
+    /// crosshair, spatial sound, then the video menu.
+    ///
+    /// WinQuake's mouse line appears only in a Windows window; its crosshair and wheel weapons had no menu
+    /// line, and spatial sound is SwiftQuake's own.
     static let optionsCount = 16
 
     /// `bindnames`: the actions the keys menu binds, and how it names them.
@@ -21,6 +23,17 @@ extension MenuSystem {
         ("+mlook", "mouse look"), ("+klook", "keyboard look"), ("+moveup", "swim up"), ("+movedown", "swim down"),
     ]
 
+    /// Handles a key on the options page (`M_Options_Key`).
+    ///
+    /// Enter opens the keys page, toggles the console, resets to `default.cfg` or opens the video page for
+    /// those lines, and otherwise steps the highlighted setting up. The left and right arrows step it down
+    /// and up.
+    ///
+    /// - Parameters:
+    ///   - key: The key that was pressed.
+    ///   - context: What the menus know of the game.
+    ///   - interpreter: The command interpreter whose variables the settings change.
+    ///   - effects: The effects to add the page's sounds and commands to.
     mutating func pressOptions(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
@@ -43,7 +56,15 @@ extension MenuSystem {
         }
     }
 
-    /// M_AdjustSliders. `Cvar_SetValue` writes the number with `%f`.
+    /// Changes the setting on the highlighted line (`M_AdjustSliders`).
+    ///
+    /// Sliders step and are clamped to their range; the other lines toggle. `Cvar_SetValue` writes a number
+    /// with `%f`, so these do too.
+    ///
+    /// - Parameters:
+    ///   - step: The direction to move a slider: 1 for up and -1 for down. A toggle ignores it.
+    ///   - interpreter: The command interpreter whose variables are read and set.
+    ///   - effects: The effects to add `menu3.wav` to.
     private mutating func adjustSetting(by step: Float, interpreter: inout CommandInterpreter, effects: inout Effects) {
         effects.sounds.append("misc/menu3.wav")
         let variables = interpreter.variables
@@ -71,6 +92,17 @@ extension MenuSystem {
         }
     }
 
+    /// Handles a key on the keys page (`M_Keys_Key`).
+    ///
+    /// Enter starts grabbing a key for the highlighted action, after clearing its bindings if it already has
+    /// two. While grabbing, the next key is bound unless it is Escape or the backquote. Backspace and Delete
+    /// clear the action's bindings.
+    ///
+    /// - Parameters:
+    ///   - key: The key that was pressed.
+    ///   - context: What the menus know of the game.
+    ///   - interpreter: The command interpreter whose key bindings are read and cleared.
+    ///   - effects: The effects to add the sounds and the `bind` command to.
     mutating func pressKeys(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
@@ -101,12 +133,25 @@ extension MenuSystem {
         }
     }
 
-    /// M_FindKeysForCommand: the first two keys whose binding starts with `command`.
+    /// Returns the first two keys whose binding starts with `command` (`M_FindKeysForCommand`).
+    ///
+    /// ```swift
+    /// let keys = MenuSystem.keys(boundTo: "+jump", in: interpreter.bindings)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - command: The command to look for, such as `+attack`.
+    ///   - bindings: The key bindings to search, in key-number order.
+    /// - Returns: Up to two keys, lowest number first; empty if none is bound.
     static func keys(boundTo command: String, in bindings: KeyBindings) -> [Key] {
         Array((0...255).map { Key(number: UInt8($0)) }.filter { bindings[$0]?.hasPrefix(command) == true }.prefix(2))
     }
 
-    // M_UnbindCommand.
+    /// Clears every binding that starts with `command` (`M_UnbindCommand`).
+    ///
+    /// - Parameters:
+    ///   - command: The command to look for, such as `+attack`.
+    ///   - interpreter: The command interpreter whose key bindings are changed.
     private static func unbind(_ command: String, in interpreter: inout CommandInterpreter) {
         for key in (0...255).map({ Key(number: UInt8($0)) }) where interpreter.bindings[key]?.hasPrefix(command) == true
         {

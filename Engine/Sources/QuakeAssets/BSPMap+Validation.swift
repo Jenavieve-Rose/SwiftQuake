@@ -4,21 +4,48 @@ import Foundation
 import QuakeFoundation
 
 extension BSPMap {
+    /// The most texels a face's lightmap may span along either axis.
+    ///
     /// WinQuake's software lightmap buffer holds 18 × 18 samples, so a face spans at most 256 texels.
+    /// Faces with the `special` texture flag are exempt.
     public static let maximumSurfaceExtent = 256
-    /// Texture coordinates beyond 2²⁸ overflow the software rasterizer's 16.16 fixed point.
+    /// The largest texture coordinate, in either direction, that a face vertex may have.
+    ///
+    /// Coordinates beyond 2²⁸ overflow the software rasterizer's 16.16 fixed point.
     static let maximumTextureCoordinate: Float = 268_435_456
 
+    /// Returns an error that names a record of a lump, with its position in the file.
+    ///
+    /// - Parameters:
+    ///   - lump: The lump that holds the record.
+    ///   - index: The record's index within the lump.
+    ///   - reason: What is wrong with the record.
+    /// - Returns: A `MalformedDataError` whose offset is the start of the record.
     func error(in lump: Lump, record index: Int, _ reason: String) -> MalformedDataError {
         MalformedDataError(
             file: file, section: lump.name,
             offset: lumpOffsets[lump.rawValue] + index * lump.recordSize, reason: reason)
     }
 
+    /// Throws an error about a record of a lump unless `condition` holds.
+    ///
+    /// - Parameters:
+    ///   - condition: The fact that must be true.
+    ///   - lump: The lump that holds the record.
+    ///   - index: The record's index within the lump.
+    ///   - reason: The message for the error, evaluated only when `condition` is false.
+    /// - Throws: `MalformedDataError`, from ``error(in:record:_:)``, when `condition` is false.
     func require(_ condition: Bool, in lump: Lump, record index: Int, _ reason: @autoclosure () -> String) throws {
         guard condition else { throw error(in: lump, record: index, reason()) }
     }
 
+    /// Checks every index and range in the map, so later code can use them without bounds checks.
+    ///
+    /// The map must have a world model, a leaf and a node. Then it checks surfaces, leaves and models,
+    /// and both trees.
+    ///
+    /// - Throws: `MalformedDataError` for the first record that refers outside its target or closes a
+    ///   cycle in a tree.
     func validateReferences() throws {
         try require(
             !submodels.isEmpty && !leaves.isEmpty && !nodes.isEmpty, in: .models, record: 0, "missing world hierarchy")
@@ -27,7 +54,9 @@ extension BSPMap {
         try validateTrees()
     }
 
-    /// Edges, surface edges, texture info, faces and mark surfaces.
+    /// Checks the edges, surface edges, texture info, faces and mark surfaces.
+    ///
+    /// - Throws: `MalformedDataError` for the first record with an index or range outside its target.
     private func validateSurfaces() throws {
         for (index, edge) in edges.enumerated() {
             try require(
@@ -59,6 +88,12 @@ extension BSPMap {
         }
     }
 
+    /// Checks that each leaf's mark surfaces and visibility offset, and each model's ranges and hull roots,
+    /// are in bounds.
+    ///
+    /// Of a model's clip hulls only the first two are checked: the player's and the large monster's.
+    ///
+    /// - Throws: `MalformedDataError` for the first leaf or model that refers outside its target.
     private func validateLeavesAndModels() throws {
         for (index, leaf) in leaves.enumerated() {
             try require(
@@ -82,7 +117,9 @@ extension BSPMap {
         }
     }
 
-    /// Node and clip node references, and the absence of cycles in either tree.
+    /// Checks node and clip node references, and the absence of cycles in either tree.
+    ///
+    /// - Throws: `MalformedDataError` for the first node that refers outside its target or closes a cycle.
     private func validateTrees() throws {
         for (index, node) in nodes.enumerated() {
             try require(
@@ -106,7 +143,16 @@ extension BSPMap {
         }
     }
 
-    /// Computes where a face's lightmap sits, and checks its samples lie inside the lighting lump.
+    /// Returns where a face's lightmap sits, after checking its samples lie inside the lighting lump.
+    ///
+    /// The extents come from the range of texture coordinates over the face's vertices, rounded out to
+    /// multiples of 16 texels, as WinQuake's `CalcSurfaceExtents` does. Faces without the `special`
+    /// texture flag may span at most ``maximumSurfaceExtent`` texels.
+    ///
+    /// - Parameter index: The face's index in ``BSPMap/faces``.
+    /// - Returns: The face's lightmap position and size in texture space.
+    /// - Throws: `MalformedDataError` when a texture coordinate is beyond ``maximumTextureCoordinate``,
+    ///   the face is too large, or its light samples run past the end of the lighting lump.
     func validatedSurfaceExtents(ofFace index: Int) throws -> SurfaceExtents {
         let face = faces[index]
         let info = textureInfo[face.textureInfoIndex]
@@ -139,6 +185,8 @@ extension BSPMap {
     }
 
     /// Decodes every distinct visibility row once, so a corrupt row fails at load instead of in play.
+    ///
+    /// - Throws: `MalformedDataError` from ``potentiallyVisibleSet(fromLeaf:)`` for the first bad row.
     func validateVisibility() throws {
         var checkedOffsets = Set<Int>()
         for (index, leaf) in leaves.enumerated().dropFirst() {
@@ -147,6 +195,10 @@ extension BSPMap {
         }
     }
 
+    /// Returns `true` if `child` names a node or leaf that exists; otherwise, `false`.
+    ///
+    /// - Parameter child: A child of a rendering-tree node, or a model's point hull root.
+    /// - Returns: Whether the index is in range.
     private func isValid(_ child: BSPChild) -> Bool {
         switch child {
         case .node(let index): nodes.indices.contains(index)
@@ -154,6 +206,10 @@ extension BSPMap {
         }
     }
 
+    /// Returns `true` if `child` names a clip node that exists or holds a contents value; otherwise, `false`.
+    ///
+    /// - Parameter child: A child of a clip node, or a model's clip hull root.
+    /// - Returns: Whether the index is in range.
     private func isValid(_ child: ClipChild) -> Bool {
         switch child {
         case .node(let index): clipNodes.indices.contains(index)
@@ -161,7 +217,15 @@ extension BSPMap {
         }
     }
 
-    /// Depth-first search with three colours. A grey node reached again closes a cycle.
+    /// Throws if following the children of any node ever returns to a node still being visited.
+    ///
+    /// The search is depth-first with three colours: a grey node reached again closes a cycle.
+    ///
+    /// - Parameters:
+    ///   - nodeCount: The number of nodes in the tree.
+    ///   - lump: The lump the nodes come from, named in the error.
+    ///   - children: Returns the node indices that a node's children refer to, skipping leaves and contents.
+    /// - Throws: `MalformedDataError` for the first node found on a cycle.
     private func requireAcyclic(nodeCount: Int, in lump: Lump, children: (Int) -> [Int]) throws {
         enum Visit { case unvisited, inProgress, finished }
         enum Step {

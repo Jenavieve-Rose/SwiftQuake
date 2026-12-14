@@ -42,13 +42,11 @@ struct HUDScaleTests {
         var large = IndexedFramebuffer(width: 640, height: 400)
         large.overlayScale = 2
         let sheet = (0..<(128 * 128)).map { UInt8(truncatingIfNeeded: $0 % 7) }
-        let translation = (0...255).map { UInt8(255 - $0) }
         for index in [0, 1] {
             func draw(_ screen: inout IndexedFramebuffer) {
                 screen.fill(x: 10, y: 10, width: 50, height: 20, color: 9)
                 screen.drawPicture(Self.picture, x: 300, y: 190)
                 screen.drawMaskedPicture(Self.picture, x: 20, y: 15)
-                screen.drawTranslatedPicture(Self.picture, x: 40, y: 15, translation: translation)
                 screen.drawCharacter(65, x: 100, y: -3, sheet: sheet)
                 screen.drawString(Array("Quake".utf8), x: 120, y: 100, sheet: sheet)
                 screen.tile(Self.picture, x: 200, y: 50, width: 31, height: 17)

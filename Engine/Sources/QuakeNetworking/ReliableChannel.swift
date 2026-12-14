@@ -15,6 +15,12 @@ import QuakeFoundation
 ///
 /// Time is passed in, in seconds, so the channel can be run against a simulated link. Packets to
 /// send collect in `outgoing`; the owner writes them to its socket.
+///
+/// ```swift
+/// var channel = ReliableChannel()
+/// if channel.canSendReliable(at: now) { try channel.sendReliable(message, at: now) }
+/// for datagram in channel.takeOutgoing() { socket.send(datagram.encoded, to: peer) }
+/// ```
 public struct ReliableChannel: Sendable {
     /// `ReSendMessage` runs when a fragment has waited this long for its acknowledgement.
     public static let retransmitInterval = 1.0
@@ -22,22 +28,39 @@ public struct ReliableChannel: Sendable {
     /// Packets the channel wants written, oldest first.
     public private(set) var outgoing: [Datagram] = []
 
+    /// The sequence number the next reliable fragment is sent with.
     private var sendSequence: UInt32
+
+    /// The sequence number the next acknowledgement must carry to count.
     private var acknowledgedSequence: UInt32
+
+    /// The sequence number the next unreliable message is sent with.
     private var unreliableSendSequence: UInt32
+
+    /// The sequence number of the next reliable fragment to accept.
     private var receiveSequence: UInt32
+
+    /// The lowest sequence number an unreliable message may have to be delivered.
     private var unreliableReceiveSequence: UInt32
+
     /// The unsent rest of the reliable message, starting with the fragment in flight.
     private var unacknowledged: [UInt8] = []
+    /// A Boolean value that indicates whether the last reliable message is fully acknowledged (`canSend`).
     private var canSend = true
-    /// An acknowledgement arrived and the next fragment is due (`sendNext`).
+    /// A Boolean value that indicates whether an acknowledgement has arrived and the next fragment is due
+    /// (`sendNext`).
     private var sendsNextFragment = false
+    /// The time the last reliable fragment was sent, in seconds.
     private var lastSendTime = 0.0
     /// The fragments of the reliable message being received.
     private var partialMessage: [UInt8] = []
 
-    /// A fresh channel. Every sequence starts at `firstSequence`, which is 0 on the wire; tests start
-    /// near the top of the range to cross the wrap.
+    /// Creates a channel with nothing sent or received.
+    ///
+    /// Every sequence starts at `firstSequence`, which is 0 on the wire; tests start near the top of the
+    /// range to cross the wrap.
+    ///
+    /// - Parameter firstSequence: The starting value of every sequence number.
     public init(firstSequence: UInt32 = 0) {
         sendSequence = firstSequence
         acknowledgedSequence = firstSequence
@@ -47,6 +70,8 @@ public struct ReliableChannel: Sendable {
     }
 
     /// Hands over the packets waiting to be written.
+    ///
+    /// - Returns: The packets in ``outgoing``, oldest first. ``outgoing`` is empty afterwards.
     public mutating func takeOutgoing() -> [Datagram] {
         defer { outgoing.removeAll(keepingCapacity: true) }
         return outgoing
@@ -54,14 +79,27 @@ public struct ReliableChannel: Sendable {
 
     // MARK: Sending
 
-    /// `Datagram_CanSendMessage`: whether the last reliable message is fully acknowledged. A due
-    /// fragment is sent first.
+    /// Returns `true` if the last reliable message is fully acknowledged; otherwise, `false`.
+    ///
+    /// This is `Datagram_CanSendMessage`. A fragment that an acknowledgement has released is sent first.
+    ///
+    /// - Parameter time: The current time, in seconds.
+    /// - Returns: `true` if a new reliable message may be started; otherwise, `false`.
     public mutating func canSendReliable(at time: Double) -> Bool {
         if sendsNextFragment { sendFragment(sequence: nextSequence(), at: time) }
         return canSend
     }
 
-    /// `Datagram_SendMessage`: starts a reliable message. Call only when `canSendReliable` is true.
+    /// Starts a reliable message (`Datagram_SendMessage`).
+    ///
+    /// Call only when ``canSendReliable(at:)`` is `true`. The first fragment goes to ``outgoing`` now; the
+    /// rest follow as each is acknowledged.
+    ///
+    /// - Parameters:
+    ///   - message: The message's contents. It can't be empty.
+    ///   - time: The current time, in seconds.
+    /// - Throws: ``ChannelError/busy`` when the last message isn't acknowledged, or
+    ///   ``ChannelError/badLength`` when `message` is empty or longer than `QuakeProtocol.maximumMessage`.
     public mutating func sendReliable(_ message: [UInt8], at time: Double) throws(ChannelError) {
         guard canSend else { throw .busy }
         guard !message.isEmpty, message.count <= QuakeProtocol.maximumMessage else { throw .badLength }
@@ -70,30 +108,46 @@ public struct ReliableChannel: Sendable {
         sendFragment(sequence: nextSequence(), at: time)
     }
 
-    /// `Datagram_SendUnreliableMessage`.
+    /// Queues an unreliable message as one packet (`Datagram_SendUnreliableMessage`).
+    ///
+    /// - Parameter message: The message's contents, from 1 byte to `Datagram.maximumPayload`.
+    /// - Throws: ``ChannelError/badLength`` when `message` is empty or longer than `Datagram.maximumPayload`.
     public mutating func sendUnreliable(_ message: [UInt8]) throws(ChannelError) {
         guard !message.isEmpty, message.count <= Datagram.maximumPayload else { throw .badLength }
         outgoing.append(.unreliable(sequence: unreliableSendSequence, payload: message))
         unreliableSendSequence &+= 1
     }
 
-    /// The start of `Datagram_GetMessage`: a fragment unacknowledged for a second is sent again.
+    /// Sends a fragment again when it has gone unacknowledged for more than a second, as the start of
+    /// `Datagram_GetMessage` does.
+    ///
+    /// - Parameter time: The current time, in seconds.
     public mutating func retransmitIfDue(at time: Double) {
         guard !canSend, time - lastSendTime > Self.retransmitInterval else { return }
         sendFragment(sequence: sendSequence &- 1, at: time)
     }
 
-    /// The end of `Datagram_GetMessage`: the fragment an acknowledgement released is sent.
+    /// Sends the fragment an acknowledgement released, if there is one, as the end of `Datagram_GetMessage`
+    /// does.
+    ///
+    /// - Parameter time: The current time, in seconds.
     public mutating func sendDueFragment(at time: Double) {
         if sendsNextFragment { sendFragment(sequence: nextSequence(), at: time) }
     }
 
+    /// Returns the next reliable sequence number and advances it, wrapping past `UInt32.max`.
+    ///
+    /// - Returns: The sequence number to send the next fragment with.
     private mutating func nextSequence() -> UInt32 {
         defer { sendSequence &+= 1 }
         return sendSequence
     }
 
-    /// `SendMessageNext` and `ReSendMessage`: the first fragment of what is unacknowledged.
+    /// Sends the first fragment of what is unacknowledged, as `SendMessageNext` and `ReSendMessage` do.
+    ///
+    /// - Parameters:
+    ///   - sequence: The sequence number to send the fragment with.
+    ///   - time: The current time, in seconds, recorded for the retransmit timer.
     private mutating func sendFragment(sequence: UInt32, at time: Double) {
         let isEnd = unacknowledged.count <= Datagram.maximumPayload
         let payload = Array(unacknowledged.prefix(Datagram.maximumPayload))
@@ -104,7 +158,16 @@ public struct ReliableChannel: Sendable {
 
     // MARK: Receiving
 
-    /// One packet of `Datagram_GetMessage`'s loop. Returns the message it completes, if any.
+    /// Handles one packet from the peer and returns the message it completes, if any.
+    ///
+    /// This is one pass of `Datagram_GetMessage`'s loop.
+    ///
+    /// A reliable fragment is acknowledged whether or not it is the one expected. An acknowledgement
+    /// for the fragment in flight releases the next fragment, which ``sendDueFragment(at:)`` or
+    /// ``canSendReliable(at:)`` sends.
+    ///
+    /// - Parameter datagram: A packet that arrived from the peer.
+    /// - Returns: The message the packet completes, or `nil` if it completes none.
     public mutating func receive(_ datagram: Datagram) -> ChannelMessage? {
         switch datagram {
         case .control: return nil
@@ -127,6 +190,9 @@ public struct ReliableChannel: Sendable {
         }
     }
 
+    /// Counts an acknowledgement for the fragment in flight and releases the next one.
+    ///
+    /// - Parameter sequence: The sequence number the peer acknowledged.
     private mutating func acknowledge(_ sequence: UInt32) {
         // Only the fragment in flight counts; stale and duplicate acknowledgements are ignored.
         guard sequence == sendSequence &- 1, sequence == acknowledgedSequence else { return }
@@ -140,7 +206,17 @@ public struct ReliableChannel: Sendable {
     }
 }
 
-/// A message a channel cannot send.
+/// The reasons a channel can't send a message.
+///
+/// ``ReliableChannel`` throws ``busy`` and ``badLength``; ``ServerNetwork`` also throws ``closed``.
+///
+/// ```swift
+/// do {
+///     try channel.sendReliable(message, at: now)
+/// } catch .busy {
+///     // Wait until canSendReliable(at:) is true.
+/// }
+/// ```
 public enum ChannelError: Error, Sendable, Equatable {
     /// The last reliable message is not yet acknowledged.
     case busy

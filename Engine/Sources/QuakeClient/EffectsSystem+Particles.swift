@@ -6,7 +6,23 @@ import Foundation
 import QuakeFoundation
 
 extension EffectsSystem {
-    /// A puff of `count` particles drifting along `direction`; 1,024 asks for a rocket explosion.
+    /// Adds a puff of `count` particles drifting along `direction`; 1,024 asks for a rocket explosion.
+    ///
+    /// This is the `svc_particle` effect (`R_RunParticleEffect`). The particles fall under gravity and last
+    /// up to 0.4 seconds. Each takes a random shade from the block of eight palette colours that holds `color`.
+    ///
+    /// ```swift
+    /// effects.runParticleEffect(
+    ///     at: origin, direction: .zero, count: 20, color: 0, time: state.time, random: &random)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the puff, in world units; each particle lands within 8 units of it.
+    ///   - direction: The server's direction vector; each particle's velocity is 15 times it.
+    ///   - count: The number of particles. 1,024 makes a rocket explosion instead, as ``explode(at:time:random:)``.
+    ///   - color: A palette index; the low three bits are replaced by a random value.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func runParticleEffect(
         at origin: SIMD3<Float>, direction: SIMD3<Float>, count: Int, color: Int, time: Double,
         random: inout QuakeRandomGenerator
@@ -25,7 +41,16 @@ extension EffectsSystem {
         }
     }
 
-    /// A rocket explosion: 1,024 particles flying out and cooling through the explosion ramps.
+    /// Adds a rocket explosion: 1,024 particles flying out and cooling through the explosion ramps.
+    ///
+    /// Alternate particles use ``EffectsSystem/Behaviour/explode`` and
+    /// ``EffectsSystem/Behaviour/fadingExplode``. They live for five seconds unless they reach the end of
+    /// their ramp first (`R_ParticleExplosion`).
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the explosion, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func explode(at origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator) {
         for index in 0..<1024 {
             guard hasParticleRoom else { return }
@@ -37,7 +62,15 @@ extension EffectsSystem {
         }
     }
 
-    /// The tarbaby's purple and blue blob burst.
+    /// Adds the tarbaby's purple and blue blob burst: 1,024 particles in two colour groups.
+    ///
+    /// Odd-numbered particles are purple and use ``EffectsSystem/Behaviour/blob``; the others are blue and
+    /// use ``EffectsSystem/Behaviour/spreadingBlob`` (`R_BlobExplosion`).
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the burst, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func blobExplosion(at origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator) {
         for index in 0..<1024 {
             guard hasParticleRoom else { return }
@@ -50,7 +83,16 @@ extension EffectsSystem {
         }
     }
 
-    /// An explosion in a range of palette colours.
+    /// Adds an explosion of 512 particles in a range of palette colours.
+    ///
+    /// The particles take the range's colours in turn and last 0.3 seconds (`R_ParticleExplosion2`).
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the explosion, in world units.
+    ///   - colorStart: The first palette index of the range.
+    ///   - colorLength: The number of palette indices in the range; must be greater than 0.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func colouredExplosion(
         at origin: SIMD3<Float>, colorStart: Int, colorLength: Int, time: Double, random: inout QuakeRandomGenerator
     ) {
@@ -63,7 +105,12 @@ extension EffectsSystem {
         }
     }
 
-    /// A point within 16 units of `origin` and a velocity of up to 256 units a second on each axis.
+    /// Returns a point within 16 units of `origin` and a velocity of up to 256 units a second on each axis.
+    ///
+    /// - Parameters:
+    ///   - origin: The centre to scatter around, in world units.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
+    /// - Returns: The position, then the velocity.
     private static func scatter(
         _ origin: SIMD3<Float>, random: inout QuakeRandomGenerator
     ) -> (SIMD3<Float>, SIMD3<Float>) {
@@ -76,7 +123,15 @@ extension EffectsSystem {
         return (position, velocity)
     }
 
-    /// Lava bubbling up in a 32 × 32 grid, as when Chthon rises.
+    /// Adds lava bubbling up in a 32 × 32 grid, as when Chthon rises.
+    ///
+    /// One falling particle for each grid cell spreads out from the grid, so the effect adds 1,024 particles
+    /// unless the pool fills (`R_LavaSplash`).
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the grid, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func lavaSplash(at origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator) {
         for row in -16..<16 {
             for column in -16..<16 {
@@ -93,7 +148,14 @@ extension EffectsSystem {
         }
     }
 
-    /// The burst of white sparks where a teleporter delivers someone.
+    /// Adds the burst of white sparks where a teleporter delivers someone.
+    ///
+    /// The particles start on a grid around `origin` and fly outwards under gravity (`R_TeleportSplash`).
+    ///
+    /// - Parameters:
+    ///   - origin: The centre of the burst, in world units.
+    ///   - time: The client time, in seconds.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func teleportSplash(at origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator) {
         for row in stride(from: -16, to: 16, by: 4) {
             for column in stride(from: -16, to: 16, by: 4) {
@@ -115,7 +177,16 @@ extension EffectsSystem {
         }
     }
 
-    /// The sphere of particles that orbits an entity with the bright-field effect.
+    /// Adds the sphere of particles that orbits an entity with the bright-field effect.
+    ///
+    /// One particle is added for each vertex normal of the alias-model table (`R_EntityParticles`). Each
+    /// lives for 0.01 seconds, so the entity adds the sphere again every frame. The particles' spin rates
+    /// are drawn from the generator the first time this runs and kept in ``brightFieldRates``.
+    ///
+    /// - Parameters:
+    ///   - origin: The entity's position, in world units.
+    ///   - time: The client time, in seconds, which also sets how far each particle has turned.
+    ///   - random: The shared random generator, drawn from in WinQuake's order.
     mutating func brightField(around origin: SIMD3<Float>, time: Double, random: inout QuakeRandomGenerator) {
         // WinQuake fills the rates when the first one is zero, so a zero first draw refills them.
         if brightFieldRates.first.map({ $0.x == 0 }) ?? true {

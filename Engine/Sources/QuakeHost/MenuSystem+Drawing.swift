@@ -7,6 +7,9 @@ import QuakeCommands
 import QuakeFoundation
 
 extension MenuSystem {
+    /// The quit messages, four lines of 24 characters for each of the eight, in order.
+    ///
+    /// ``quitMessage`` selects a message, and its lines are the four entries from `quitMessage * 4`.
     static let quitMessages = [
         "  Are you gonna quit    ", "  this game just like   ", "   everything else?     ", "                        ",
         " Milord, methinks that  ", "   thou art a lowly     ", " quitter. Is this true? ", "                        ",
@@ -18,8 +21,23 @@ extension MenuSystem {
         "  If you quit now, I'll ", "  throw a blanket-party ", "   for you next time!   ", "                        ",
     ]
 
-    /// M_Draw: a faded game, or a full console background while the console is down, then the page.
-    /// `hostTime` steps the spinning cursor; `realTime` blinks the line cursors.
+    /// Returns what to draw for the page being shown (`M_Draw`).
+    ///
+    /// The drawing starts with a faded game, or a full console background while the console is down, and then
+    /// the page. Coordinates are in the 320 by 200 screen.
+    ///
+    /// ```swift
+    /// input.menu = menu.drawing(
+    ///     consoleIsDown: false, hostTime: time, realTime: time, variables: variables, bindings: bindings)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - consoleIsDown: Whether the console is down, so the menu is drawn over it.
+    ///   - hostTime: The time that steps the spinning cursor, in seconds.
+    ///   - realTime: The time that blinks the line cursors, in seconds.
+    ///   - variables: The console variables the options and video pages show.
+    ///   - bindings: The key bindings the keys page shows.
+    /// - Returns: The drawing steps, in the order they are drawn.
     func drawing(
         consoleIsDown: Bool, hostTime: Double, realTime: Double, variables: ConsoleVariables, bindings: KeyBindings
     ) -> [MenuDrawing] {
@@ -28,6 +46,18 @@ extension MenuSystem {
         return steps
     }
 
+    /// Appends the drawing of one page.
+    ///
+    /// The quit question draws the page it came from first and its own box on top, which is why this takes
+    /// the page as a parameter instead of using ``page``.
+    ///
+    /// - Parameters:
+    ///   - page: The page to draw.
+    ///   - steps: The list to append to.
+    ///   - hostTime: The time that steps the spinning cursor, in seconds.
+    ///   - realTime: The time that blinks the line cursors, in seconds.
+    ///   - variables: The console variables the options and video pages show.
+    ///   - bindings: The key bindings the keys page shows.
     private func draw(
         _ page: Page, into steps: inout [MenuDrawing], hostTime: Double, realTime: Double,
         variables: ConsoleVariables, bindings: KeyBindings
@@ -70,7 +100,13 @@ extension MenuSystem {
         }
     }
 
-    // M_Load_Draw and M_Save_Draw.
+    /// Appends the load or save page: the title, each slot's title and the blinking cursor (`M_Load_Draw`,
+    /// `M_Save_Draw`).
+    ///
+    /// - Parameters:
+    ///   - isLoading: Whether this is the load page rather than the save page.
+    ///   - blink: The character of the blinking cursor.
+    ///   - steps: The list to append to.
     private func drawSlots(isLoading: Bool, blink: UInt8, into steps: inout [MenuDrawing]) {
         steps.append(.centredPicture(isLoading ? "gfx/p_load.lmp" : "gfx/p_save.lmp", y: 4))
         for (slot, title) in slotTitles.enumerated() {
@@ -79,7 +115,9 @@ extension MenuSystem {
         steps.append(.character(blink, x: 8, y: 32 + loadCursor * 8))
     }
 
-    // M_Quit_Draw: one of the eight messages in a box.
+    /// Appends the quit question: one of the eight messages in a box (`M_Quit_Draw`).
+    ///
+    /// - Parameter steps: The list to append to.
     private func drawQuitQuestion(into steps: inout [MenuDrawing]) {
         Self.drawTextBox(x: 56, y: 76, width: 24, lines: 4, into: &steps)
         for line in 0..<4 {
@@ -87,7 +125,14 @@ extension MenuSystem {
         }
     }
 
-    // The plaque, a centred title, the item picture and the spinning cursor beside the chosen item.
+    /// Appends the plaque, a centred title, the item picture and the spinning cursor beside the chosen item.
+    ///
+    /// - Parameters:
+    ///   - title: The title picture, which is centred.
+    ///   - items: The picture of the item names.
+    ///   - cursor: The chosen item, counting from 0; items are 20 lines apart.
+    ///   - spinner: The picture of the spinning cursor.
+    ///   - steps: The list to append to.
     private static func drawTitled(
         _ title: String, items: String, cursor: Int, spinner: String, into steps: inout [MenuDrawing]
     ) {
@@ -97,6 +142,13 @@ extension MenuSystem {
         steps.append(.maskedPicture(spinner, x: 54, y: 32 + cursor * 20))
     }
 
+    /// Appends the options page: its sixteen labels, the five sliders, the on and off settings and the cursor
+    /// (`M_Options_Draw`).
+    ///
+    /// - Parameters:
+    ///   - steps: The list to append to.
+    ///   - realTime: The time that blinks the cursor, in seconds.
+    ///   - variables: The console variables the sliders and settings show.
     private func drawOptions(into steps: inout [MenuDrawing], realTime: Double, variables: ConsoleVariables) {
         func number(_ name: String) -> Float { QuakeNumber.value(of: variables.value(named: name) ?? "0") }
         steps.append(.maskedPicture("gfx/qplaque.lmp", x: 16, y: 4))
@@ -126,6 +178,14 @@ extension MenuSystem {
         steps.append(.character(UInt8(12 + (Int(realTime * 4) & 1)), x: 200, y: 32 + optionsCursor * 8))
     }
 
+    /// Appends the keys page: each action's name and the first two keys bound to it (`M_Keys_Draw`).
+    ///
+    /// An action with no key shows `???`. While a key is being grabbed the cursor is `=` and does not blink.
+    ///
+    /// - Parameters:
+    ///   - steps: The list to append to.
+    ///   - realTime: The time that blinks the cursor, in seconds.
+    ///   - bindings: The key bindings to look the keys up in.
     private func drawKeys(into steps: inout [MenuDrawing], realTime: Double, bindings: KeyBindings) {
         steps.append(.centredPicture("gfx/ttl_cstm.lmp", y: 4))
         if isGrabbingKey {
@@ -152,7 +212,14 @@ extension MenuSystem {
         steps.append(.character(cursor, x: 130, y: 48 + keysCursor * 8))
     }
 
-    // M_DrawSlider: ten bar characters between two ends, the knob placed by `range`.
+    /// Appends a slider: ten bar characters between two ends, with the knob placed by `range`
+    /// (`M_DrawSlider`).
+    ///
+    /// - Parameters:
+    ///   - x: The left edge of the bar, in screen pixels.
+    ///   - y: The top of the slider, in screen pixels.
+    ///   - range: The knob's place from 0 at the left end to 1 at the right; values outside are clamped.
+    ///   - steps: The list to append to.
     static func drawSlider(x: Int, y: Int, range: Float, into steps: inout [MenuDrawing]) {
         let range = min(max(range, 0), 1)
         steps.append(.character(128, x: x - 8, y: y))
@@ -161,7 +228,14 @@ extension MenuSystem {
         steps.append(.character(131, x: x + Int(Float(9 * 8) * range), y: y))
     }
 
-    /// M_DrawTextBox: the box pictures around `width` by `lines` characters.
+    /// Appends the box pictures around `width` by `lines` characters (`M_DrawTextBox`).
+    ///
+    /// - Parameters:
+    ///   - x: The left edge of the box, in screen pixels.
+    ///   - y: The top of the box, in screen pixels.
+    ///   - width: The width of the inside, in characters; the middle is drawn two characters at a time.
+    ///   - lines: The height of the inside, in lines of 8 pixels.
+    ///   - steps: The list to append to.
     static func drawTextBox(x: Int, y: Int, width: Int, lines: Int, into steps: inout [MenuDrawing]) {
         func column(_ x: Int, top: String, middle: (Int) -> String, bottom: String) {
             steps.append(.maskedPicture(top, x: x, y: y))
@@ -181,7 +255,16 @@ extension MenuSystem {
         column(columnX, top: "gfx/box_tr.lmp", middle: { _ in "gfx/box_mr.lmp" }, bottom: "gfx/box_br.lmp")
     }
 
-    /// M_Print (the brown set, +128) and M_PrintWhite.
+    /// Appends the characters of `text` in a row (`M_Print`, `M_PrintWhite`).
+    ///
+    /// The default is the brown character set, which is the white one plus 128.
+    ///
+    /// - Parameters:
+    ///   - text: The text, one byte for each 8-pixel character.
+    ///   - x: The left edge of the first character, in screen pixels.
+    ///   - y: The top of the row, in screen pixels.
+    ///   - white: Whether to use the white set instead of the brown one.
+    ///   - steps: The list to append to.
     static func print(_ text: String, x: Int, y: Int, white: Bool = false, into steps: inout [MenuDrawing]) {
         for (index, byte) in text.utf8.enumerated() {
             steps.append(.character(white ? byte : byte | 128, x: x + 8 * index, y: y))

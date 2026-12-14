@@ -5,19 +5,51 @@
 import QuakeFoundation
 import QuakeVM
 
-/// The player being moved and the command moving it, shared by the steps of `SV_ClientThink`
-/// as WinQuake shares them through file globals.
+/// The player being moved and the command moving it, shared by the steps of `SV_ClientThink`.
+///
+/// WinQuake shares these values between the steps through file globals. `think(client:machine:)` makes
+/// one value for each client each frame, and the air-move, friction and acceleration steps read it.
+/// `airMove` fills in the wished direction and speed before the later steps use them.
+///
+/// ```swift
+/// var move = PlayerMove(
+///     entity: entity, command: clients[index].command,
+///     isOnGround: machine.entities.flags(entity, fields).contains(.onGround))
+/// ```
 private struct PlayerMove {
+    /// The player's entity.
     let entity: EntityID
+
+    /// The client's latest movement command: how hard it pushes forward, sideways and up.
     let command: MoveCommand
+
+    /// A Boolean value that indicates whether the player was on the ground when this frame's move began.
     let isOnGround: Bool
-    /// `wishdir` and `wishspeed`.
+
+    /// The unit direction the player wishes to move in (`wishdir`), or zero if it wishes no movement.
     var wishDirection = SIMD3<Float>.zero
+
+    /// The speed the player wishes to move at (`wishspeed`), capped at the maximum-speed setting.
     var wishSpeed: Float = 0
 }
 
 extension ServerRuntime {
-    /// `SV_ClientThink`: turns the player's view into body angles and moves it by its command.
+    /// Moves a client's player for one frame by its latest command, as `SV_ClientThink` does.
+    ///
+    /// The player's view kick decays, and a dead player (health of 0 or less) goes no further. Otherwise
+    /// the view angles become body angles (pitch minus a third of the view's, the view's yaw, and a roll that
+    /// leans into the side speed), unless QuakeC has set `fixangle`. The player then moves by its
+    /// command: a water jump, swimming (water level 2 or more, unless the player has no-clip) or an air
+    /// move. Players whose move type is `none` aren't moved.
+    ///
+    /// ```swift
+    /// if !runtime.isPaused && runsWorld { try runtime.think(client: index, machine: &machine) }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot in `clients`; the player is entity `index + 1`.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when the ground-friction trace faults.
     mutating func think(client index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = EntityID(index + 1)
         guard machine.entities.moveType(entity, fields) != MoveType.none else { return }
@@ -43,7 +75,15 @@ extension ServerRuntime {
         try airMove(&move, machine: &machine)
     }
 
-    /// `V_CalcRoll`: the sideways lean, from the side speed against `cl_rollspeed`.
+    /// Returns the sideways lean of a moving player, as `V_CalcRoll` does.
+    ///
+    /// The lean grows linearly with the speed to the player's right until it reaches the roll-speed
+    /// setting, and stays at the roll-angle setting beyond that. Leaning left gives a negative value.
+    ///
+    /// - Parameters:
+    ///   - angles: The player's body angles.
+    ///   - velocity: The player's velocity, in units per second.
+    /// - Returns: The roll angle, in degrees.
     private func roll(for angles: SIMD3<Float>, velocity: SIMD3<Float>) -> Float {
         var side = CMath.dot(velocity, CMath.angleVectors(angles).right)
         let sign: Float = side < 0 ? -1 : 1
@@ -53,7 +93,11 @@ extension ServerRuntime {
         return side * sign
     }
 
-    /// `DropPunchAngle`: the view kick decays by 10 degrees a second.
+    /// Decays the player's view kick by 10 degrees a second, as `DropPunchAngle` does.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - entities: The entities whose punch angle is shortened, never below zero length.
     private func dropPunchAngle(_ entity: EntityID, _ entities: inout EntityStore) {
         let punch = entities[entity, fields.punchAngle]
         let direction = CMath.normalized(punch)
@@ -61,7 +105,14 @@ extension ServerRuntime {
         entities[entity, fields.punchAngle] = direction * length
     }
 
-    /// `SV_WaterJump`: keeps the jump's push until it times out or the player leaves the water.
+    /// Keeps a water jump's push until it times out or the player leaves the water, as `SV_WaterJump` does.
+    ///
+    /// The jump ends when the server time passes the entity's `teleportTime` or its water level is 0. The
+    /// horizontal velocity is set from the entity's move direction on every call.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - entities: The entities whose flags and velocity change.
     private func waterJump(_ entity: EntityID, _ entities: inout EntityStore) {
         if time > Double(entities[entity, fields.teleportTime]) || entities[entity, fields.waterLevel] == 0 {
             var flags = entities.flags(entity, fields)
@@ -74,7 +125,16 @@ extension ServerRuntime {
         entities[entity, fields.velocity].y = push.y
     }
 
-    /// `SV_WaterMove`: swimming, with water friction and sinking when idle.
+    /// Moves a swimming player, with water friction and sinking when idle, as `SV_WaterMove` does.
+    ///
+    /// The wished velocity follows the view angles and the command, including its upward push. A player
+    /// that gives no command drifts down at 60 units a second. The wished speed is capped at the
+    /// maximum-speed setting and then scaled by 0.7. Friction slows the current velocity, then the
+    /// velocity accelerates towards the wish.
+    ///
+    /// - Parameters:
+    ///   - move: The player and its command.
+    ///   - entities: The entities whose velocity changes.
     private func waterMove(_ move: PlayerMove, _ entities: inout EntityStore) {
         let entity = move.entity
         let (forward, right, _) = CMath.angleVectors(entities[entity, fields.viewAngle])
@@ -109,8 +169,17 @@ extension ServerRuntime {
         velocity += accelerate * direction
     }
 
-    /// `SV_AirMove`: walking, jumping and flying: friction and acceleration on the ground,
-    /// limited acceleration in the air.
+    /// Moves a walking or flying player by its command, as `SV_AirMove` does.
+    ///
+    /// The wished direction and speed come from the body angles and the command. A walking player has no
+    /// vertical wish. A no-clip player's velocity becomes the wish outright; a player on the ground gets
+    /// friction and then acceleration; a player in the air gets the limited air acceleration. Moving
+    /// backwards is cancelled while the player's `teleportTime` hasn't passed.
+    ///
+    /// - Parameters:
+    ///   - move: The player and its command. Its wished direction and speed are set here.
+    ///   - machine: The virtual machine whose entities hold the velocity, and which the friction trace uses.
+    /// - Throws: `VirtualMachineError.Fault` when the friction trace faults.
     private mutating func airMove(_ move: inout PlayerMove, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -138,7 +207,16 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_UserFriction`: ground friction, doubled near a drop-off so players stop at ledges.
+    /// Slows a player on the ground, as `SV_UserFriction` does.
+    ///
+    /// The friction setting is multiplied by the edge-friction setting when the point 16 units ahead has no
+    /// floor within 34 units below the player's feet, so that players stop at ledges. A speed below the
+    /// stop-speed setting is treated as the stop speed, so slow players stop quickly.
+    ///
+    /// - Parameters:
+    ///   - move: The player and its command.
+    ///   - machine: The virtual machine whose entities hold the velocity, and which the floor trace uses.
+    /// - Throws: `VirtualMachineError.Fault` when the floor trace faults.
     private func applyFriction(_ move: PlayerMove, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = move.entity
         var velocity = machine.entities[entity, fields.velocity]
@@ -162,7 +240,11 @@ extension ServerRuntime {
         machine.entities[entity, fields.velocity] = velocity
     }
 
-    /// `SV_Accelerate`: speeds up toward the wished direction, never past the wished speed.
+    /// Speeds the player up towards its wished direction, never past the wished speed, as `SV_Accelerate` does.
+    ///
+    /// - Parameters:
+    ///   - move: The player, with its wished direction and speed.
+    ///   - entities: The entities whose velocity changes.
     private func accelerate(_ move: PlayerMove, _ entities: inout EntityStore) {
         var velocity = entities[move.entity, fields.velocity]
         let addSpeed = move.wishSpeed - CMath.dot(velocity, move.wishDirection)
@@ -173,8 +255,15 @@ extension ServerRuntime {
         entities[move.entity, fields.velocity] = velocity
     }
 
-    /// `SV_AirAccelerate`: in the air the wished speed counts only up to 30, which still lets
+    /// Speeds the player up in the air, as `SV_AirAccelerate` does.
+    ///
+    /// The wished speed counts only up to 30 when working out how much speed to add, which still lets
     /// players turn while jumping.
+    ///
+    /// - Parameters:
+    ///   - move: The player, with its wished speed.
+    ///   - wish: The wished velocity: the wished direction times the wished speed.
+    ///   - entities: The entities whose velocity changes.
     private func airAccelerate(_ move: PlayerMove, wish: SIMD3<Float>, _ entities: inout EntityStore) {
         let direction = CMath.normalized(wish)
         let wishSpeed = min(CMath.length(wish), 30)

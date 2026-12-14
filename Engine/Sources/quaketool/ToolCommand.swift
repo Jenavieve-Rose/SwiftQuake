@@ -9,6 +9,17 @@ import QuakeSoftwareRenderer
 import QuakeVM
 
 /// One parsed `quaketool` invocation.
+///
+/// `quaketool` is a headless tool for the checks that compare SwiftQuake with the C reference. The first
+/// argument names the command and the rest are `--option value` pairs; `--fields` and `--timedemo` are flags
+/// that take no value. Every command needs `--data`, the game's `id1` folder. ``init(arguments:)`` parses the
+/// arguments into one case, and ``run()`` carries the command out and returns the bytes to print.
+///
+/// ```swift
+/// let command = try ToolCommand(arguments: ["program", "--data", "/Games/Quake/id1"])
+/// let output = try command.run()
+/// FileHandle.standardOutput.write(Data(output))
+/// ```
 enum ToolCommand {
     /// `program --data <id1>`: the facts of the game's `progs.dat`.
     case program(data: URL)
@@ -41,6 +52,7 @@ enum ToolCommand {
     /// `Reference/verify_network.py`.
     case netpeer(data: URL)
 
+    /// The text `quaketool` prints after an error: one line for each command and its options.
     static let usage = """
         usage: quaketool program --data <id1 folder>
                quaketool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields]
@@ -56,10 +68,30 @@ enum ToolCommand {
 
         """
 
+    /// The error thrown when the command line can't be turned into a command.
+    ///
+    /// `main.swift` prints it after `quaketool:`, then ``usage``, and exits with status 1.
+    ///
+    /// ```swift
+    /// throw ToolCommand.UsageError(description: "--data is required")
+    /// ```
     struct UsageError: Error, CustomStringConvertible {
+        /// What is wrong, such as `--data is required` or `unknown command`.
         let description: String
     }
 
+    /// Creates a command from the arguments after the program's name.
+    ///
+    /// Options may come in any order. `--fields` and `--timedemo` are flags; every other `--name` takes the
+    /// next argument as its value. If an option is repeated, the last value wins.
+    ///
+    /// ```swift
+    /// let command = try ToolCommand(arguments: ["spawn", "--data", "id1", "--map", "e1m1", "--fields"])
+    /// ```
+    ///
+    /// - Parameter arguments: The command's name, then its options and flags.
+    /// - Throws: ``UsageError`` when there are no arguments, an option has no value or doesn't start with
+    ///   `--`, `--data` is missing, the command is unknown, or a command's own options are missing or bad.
     init(arguments: [String]) throws {
         guard let name = arguments.first else { throw UsageError(description: "no command given") }
         var options: [String: String] = [:]
@@ -79,6 +111,18 @@ enum ToolCommand {
             named: name, data: URL(filePath: data, directoryHint: .isDirectory), options: options, flags: flags)
     }
 
+    /// Returns the command that a name and its parsed options describe.
+    ///
+    /// Each command checks for the options it needs. `benchmark` defaults to `demo1,demo2,demo3` and three
+    /// repeats, never fewer than one; a size in `--sizes` that isn't two integers separated by `x` is dropped.
+    ///
+    /// - Parameters:
+    ///   - name: The command's name, such as `spawn`.
+    ///   - directory: The game's `id1` folder, from `--data`.
+    ///   - options: Every `--name value` pair on the command line, keyed by the name with its dashes.
+    ///   - flags: The flags that were given, with their dashes.
+    /// - Returns: The matching case of ``ToolCommand``.
+    /// - Throws: ``UsageError`` when a required option is missing, a value is malformed or `name` is unknown.
     private static func command(
         named name: String, data directory: URL, options: [String: String], flags: Set<String>
     ) throws -> ToolCommand {
@@ -133,6 +177,16 @@ enum ToolCommand {
     }
 
     /// Runs the command and returns what it prints, as raw 8-bit text.
+    ///
+    /// Commands that write files (`route` and `mix`) print nothing. `netpeer` doesn't return: it serves the
+    /// game over standard input and output until it ends.
+    ///
+    /// ```swift
+    /// let output = try ToolCommand.program(data: idOneFolder).run()
+    /// ```
+    ///
+    /// - Returns: The bytes for standard output; empty when the command's result is in files.
+    /// - Throws: Any error from loading the game's files, running the command or writing its output.
     func run() throws -> [UInt8] {
         switch self {
         case .program(let data):
@@ -174,7 +228,19 @@ enum ToolCommand {
         }
     }
 
-    /// Every demo's timedemo frame times in each benchmark configuration, as one table.
+    /// Returns every demo's timedemo frame times in each benchmark configuration, as one table.
+    ///
+    /// The table starts with `Benchmark.header` and has the rows `Benchmark/run(assets:)` returns for each demo
+    /// and configuration, run on the main actor.
+    ///
+    /// - Parameters:
+    ///   - data: The game's `id1` folder.
+    ///   - demos: The names of the demos to time.
+    ///   - repeats: How many times each configuration plays each demo.
+    ///   - sizes: Software screen sizes as width and height pairs, or `nil` for the standard configurations
+    ///     (see ``benchmarkConfigurations(demo:repeats:softwareSizes:)``).
+    /// - Returns: The finished table as text.
+    /// - Throws: Any error from loading the game's files or running a benchmark.
     private static func benchmarkTable(
         data: URL, demos: [String], repeats: Int, sizes: [(Int, Int)]?
     ) throws -> String {
@@ -190,6 +256,16 @@ enum ToolCommand {
         }
     }
 
+    /// Returns the capture options that `replay` and `render` share.
+    ///
+    /// `--frames` defaults to `32,128,256`, and every frame number must be a positive integer. `--size`
+    /// is two integers separated by `x`, such as `640x480`, and is optional.
+    ///
+    /// - Parameters:
+    ///   - options: Every `--name value` pair on the command line.
+    ///   - flags: The flags that were given; `--timedemo` selects timedemo playback.
+    /// - Returns: The demo, checkpoint frames, output folder and screen size.
+    /// - Throws: ``UsageError`` when `--demo` or `--out` is missing, or `--frames` or `--size` is malformed.
     private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {
         guard let demo = options["--demo"], let output = options["--out"] else {
             throw UsageError(description: "--demo and --out are required")
@@ -208,14 +284,32 @@ enum ToolCommand {
             output: URL(filePath: output, directoryHint: .isDirectory), screenSize: size)
     }
 
+    /// Returns the game's `progs.dat` as a loaded program.
+    ///
+    /// - Parameter assets: The game's files.
+    /// - Returns: The program read from `progs.dat`.
+    /// - Throws: An error when `progs.dat` is missing or malformed.
     private static func loadProgram(_ assets: GameAssets) throws -> QuakeProgram {
         let file = try assets.files.file("progs.dat")
         return try QuakeProgram(data: file.contents, file: file.path)
     }
 
-    /// The software renderer at WinQuake's 320 by 200 and its largest modes, and Metal in a 1080p window and a
-    /// 14-inch Retina window, at classic and native resolution.
-    /// With `softwareSizes`, the software renderer at those sizes only.
+    /// Returns the benchmark configurations for one demo.
+    ///
+    /// By default these are the software renderer at WinQuake's 320 by 200 and its largest modes, and Metal
+    /// in a 1080p window and a 14-inch Retina window, at classic and native resolution. With `softwareSizes`,
+    /// they are the software renderer at those sizes only. The software render target is twice the screen's
+    /// size in each direction.
+    ///
+    /// ```swift
+    /// let configurations = ToolCommand.benchmarkConfigurations(demo: "demo1", repeats: 3)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - demo: The name of the demo to time.
+    ///   - repeats: How many times each configuration plays the demo.
+    ///   - softwareSizes: Software screen sizes as width and height pairs, or `nil` for the standard set.
+    /// - Returns: The configurations in the order they run: software first, then Metal.
     static func benchmarkConfigurations(
         demo: String, repeats: Int, softwareSizes: [(Int, Int)]? = nil
     ) -> [Benchmark.Configuration] {

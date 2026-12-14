@@ -114,6 +114,7 @@ flowchart LR
 
 - An Apple Silicon Mac (M1 or newer) on **macOS 26** or later
 - **Xcode 26** or later (Swift 6.4+)
+- Xcode's **Metal toolchain**, which compiles the shaders in `Engine/Sources/*/Shaders`. Xcode offers to download it at the first build; from the command line it is `xcodebuild -downloadComponent MetalToolchain`
 - Your own copy of *Quake*: the registered 1.06 `PAK0.PAK` and `PAK1.PAK`
 - Only to change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - Only for the C parity harness: Python 3 and id's source in `../Quake/WinQuake`
@@ -142,11 +143,11 @@ open build/Build/Products/Release/SwiftQuake.app
 
 ### Test
 
-Put the game data where the tests find it: set `SWIFTQUAKE_DATA` to your `id1` folder, or place it in `Game Files/id1` beside the checkout. Without it, retail-data tests are skipped, never silently passed.
+Put the game data where the tests find it: set `SWIFTQUAKE_DATA` to your `id1` folder, or place it in `Original Files/id1` (or `Game Files/id1`) beside the checkout. The fixtures were recorded from the 1996 release and its mission packs, so the parity checks need those exact files; the game itself also plays the 2021 remaster's files. Without any data, retail-data tests are skipped, never silently passed.
 
 ```text
 Quake_Mac/
-├── Game Files/id1/      PAK0.PAK, PAK1.PAK (never committed)
+├── Original Files/id1/  PAK0.PAK, PAK1.PAK (never committed)
 ├── Quake/WinQuake/      id's GPL source (parity harness only)
 └── SwiftQuake/          this repository
 ```
@@ -175,7 +176,7 @@ The C parity harness (`Scripts/parity.sh`) and the headless `quaketool` commands
 
 Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts/verify.sh` builds. A small launcher opens first:
 
-* **Game data.** Choose the folder that contains `id1`. SwiftQuake copies every game folder in it (`id1`, the mission packs and any mods, with their packs, music, maps and everything else) into `~/Library/Application Support/SwiftQuake`, one folder per game under the same name, and plays from there. Your own folder is only read, never changed, and it is remembered: each time the launcher opens it copies anything new, such as music added later, and never overwrites a file already copied. On the same disk macOS clones the files, so the copy is quick and takes no extra space. If the folder is later moved or its drive unplugged, the game still plays from the copy.
+* **Game data.** Choose the folder that contains `id1`. SwiftQuake copies every game folder in it (`id1`, the mission packs and any mods, with their packs, music, maps and everything else) into `~/Library/Application Support/SwiftQuake`, one folder per game under the same name, and plays from there. Your own folder is only read, never changed, and it is remembered: each time the launcher opens it copies anything new, such as music added later, and never overwrites a file already copied. On the same disk macOS clones the files, so the copy is quick and takes no extra space. If the folder is later moved or its drive unplugged, the game still plays from the copy. If the copy holds another version of a game than the folder you choose (the 1996 release and the 2021 remaster, say), SwiftQuake doesn't mix them: it plays from your folder instead.
 * **Game.** *Quake*, or a mission pack, *Scourge of Armagon* (`hipnotic`) or *Dissolution of Eternity* (`rogue`), when its folder with a `pak0.pak` sits beside `id1`. The mission pack's files are searched before `id1`'s, as `-game` does in *WinQuake*, and the engine switches on that pack's status bar, weapons and rules. Without a data folder the launcher says so and asks you to choose one.
 * **Renderer.** **Software** draws *WinQuake*'s picture at the video mode's size (320 × 200 up to 1280 × 1024, chosen in **Options → Video Options** as in *WinQuake*) and shows it stretched to 4:3, as on a CRT; `vid_integerscale 1` scales by whole numbers instead. The last mode, **native 4:3**, matches the display: it renders 4:3 at the screen's height (up to 2040 × 1530), with black bars at the sides. **H** in the same menu (or `sw_hudscale`) scales the status bar, menus and console by whole numbers at high resolutions; the default, 1x, is *WinQuake*'s. **Metal** draws on the GPU at the window's resolution or a lower one, can fill the window (`vid_fill`), and offers *Classic*, *translucent* and *Modern* status bars (`scr_hudstyle`).
 * **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time. A windowed game opens and resizes in whole multiples of the screen's shown size, so the picture fills the window with no black bars; `vid_fill` and **native 4:3** size freely.

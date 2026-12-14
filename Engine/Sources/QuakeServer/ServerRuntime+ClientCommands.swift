@@ -15,7 +15,16 @@ extension ServerRuntime {
         "spawn", "begin", "prespawn", "kick", "ping", "give", "ban",
     ]
 
-    /// One `clc_stringcmd`. Lines that do not start with an allowed command are ignored.
+    /// Runs one command line a client sent in a `clc_stringcmd` message.
+    ///
+    /// A line that doesn't start with an allowed command is ignored. `status`, `tell`, `kick`, `ping` and
+    /// `ban` are allowed but not supported yet, so they do nothing.
+    ///
+    /// - Parameters:
+    ///   - line: The command line, with its arguments.
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's entity.
+    /// - Throws: `VirtualMachineError.Fault` when a command that calls into the program fails.
     mutating func runClientCommand(_ line: String, from index: Int, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -43,12 +52,28 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_ClientPrintf`: a line on one client's console.
+    /// Queues text to print on one client's console.
+    ///
+    /// This is WinQuake's `SV_ClientPrintf`. The text is added to the client's message as a
+    /// `ServerCommand.print`.
+    ///
+    /// - Parameters:
+    ///   - text: The text to print.
+    ///   - index: The client's slot number, counted from 0.
     mutating func clientPrint(_ text: String, to index: Int) {
         clients[index].message.write(ServerCommand.print.rawValue)
         clients[index].message.writeString(bytes: NetworkMessage.bytes(of: text) ?? Array(text.utf8))
     }
 
+    /// Turns an entity flag on or off for a client, and tells the client which.
+    ///
+    /// Does nothing in deathmatch, as `Host_God_f` and `Host_Notarget_f` do.
+    ///
+    /// - Parameters:
+    ///   - flag: The flag to toggle.
+    ///   - name: The word printed before ON or OFF.
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's entity.
     private mutating func toggle(
         _ flag: EntityFlags, named name: String, for index: Int, machine: inout VirtualMachine
     ) {
@@ -60,6 +85,15 @@ extension ServerRuntime {
         clientPrint("\(name) \(flags.contains(flag) ? "ON" : "OFF")\n", to: index)
     }
 
+    /// Switches a client between a movement type and walking, and tells the client which.
+    ///
+    /// Does nothing in deathmatch, as `Host_Noclip_f` and `Host_Fly_f` do.
+    ///
+    /// - Parameters:
+    ///   - moveType: The movement type to switch to, or to leave when it is already set.
+    ///   - name: The word printed before ON or OFF.
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's entity.
     private mutating func toggleMoveType(
         _ moveType: MoveType, named name: String, for index: Int, machine: inout VirtualMachine
     ) {
@@ -70,7 +104,14 @@ extension ServerRuntime {
         clientPrint("\(name) \(isOn ? "ON" : "OFF")\n", to: index)
     }
 
-    /// Host_Name_f for a client: names are cut to 15 characters and announced to everyone.
+    /// Renames a client, cutting the name to 15 characters and announcing it to everyone.
+    ///
+    /// This is WinQuake's `Host_Name_f` as run for a client. Without arguments it does nothing.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - arguments: The words after the command; several are joined with spaces.
+    ///   - machine: The virtual machine that stores the new name for the client's entity.
     private mutating func rename(_ index: Int, to arguments: [String], machine: inout VirtualMachine) {
         guard !arguments.isEmpty else { return }
         let requested = arguments.count == 1 ? arguments[0] : arguments.joined(separator: " ")
@@ -86,7 +127,15 @@ extension ServerRuntime {
         reliableDatagram.writeString(bytes: NetworkMessage.bytes(of: newName) ?? [])
     }
 
-    /// Host_Color_f for a client: shirt and pants colors, each 0–13; the pants pick the team.
+    /// Sets a client's shirt and trouser colours and announces them.
+    ///
+    /// This is WinQuake's `Host_Color_f` as run for a client. Each colour is clamped to 0 to 13, and the
+    /// trousers pick the team (the colour plus 1). With one argument both colours are the same.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - arguments: The shirt colour, then optionally the trouser colour.
+    ///   - machine: The virtual machine that stores the team for the client's entity.
     private mutating func recolor(_ index: Int, _ arguments: [String], machine: inout VirtualMachine) {
         guard let first = arguments.first else { return }
         var top = QuakeNumber.leadingInteger(of: first)
@@ -100,7 +149,14 @@ extension ServerRuntime {
         reliableDatagram.write(UInt8(truncatingIfNeeded: clients[index].colors))
     }
 
-    /// Host_Kill_f for a client: `ClientKill`, unless already dead.
+    /// Kills a client's player by calling the program's `ClientKill`, unless the player is already dead.
+    ///
+    /// This is WinQuake's `Host_Kill_f` as run for a client.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that runs `ClientKill`.
+    /// - Throws: `VirtualMachineError.Fault` when the program function fails.
     private mutating func kill(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = EntityID(index + 1)
         guard machine.entities[entity, fields.health] > 0 else {
@@ -111,6 +167,14 @@ extension ServerRuntime {
         try run(machine.globals[globals.clientKill], machine: &machine)
     }
 
+    /// Pauses or unpauses the game for everyone, if the server allows clients to.
+    ///
+    /// This is WinQuake's `Host_Pause_f` as run for a client. It prints a refusal when `pausable` is off.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's name.
+    /// - Throws: `VirtualMachineError.Fault` when the client's name isn't a valid string.
     private mutating func togglePause(_ index: Int, machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         guard settings[.pausable] != 0 else { return clientPrint("Pause not allowed.\n", to: index) }
         isPaused.toggle()
@@ -120,7 +184,11 @@ extension ServerRuntime {
         reliableDatagram.write(UInt8(isPaused ? 1 : 0))
     }
 
-    /// Host_PreSpawn_f: the static entities and baselines, then sign-on stage 2.
+    /// Sends a client the static entities and baselines, then sign-on stage 2.
+    ///
+    /// This is WinQuake's `Host_PreSpawn_f`. A client that has already spawned only gets a message printed.
+    ///
+    /// - Parameter index: The client's slot number, counted from 0.
     private mutating func preSpawn(_ index: Int) {
         guard !clients[index].isSpawned else { return print("prespawn not valid -- allready spawned\n") }
         clients[index].message.writeBytes(levelBuiltins.signon.bytes)
@@ -129,7 +197,15 @@ extension ServerRuntime {
         clients[index].sendsSignon = true
     }
 
-    /// Host_Say_f: `name: text` to every spawned client.
+    /// Broadcasts `name: text` to every spawned client.
+    ///
+    /// This is WinQuake's `Host_Say_f`. Without arguments it does nothing.
+    ///
+    /// - Parameters:
+    ///   - arguments: The words to say; they are joined with spaces.
+    ///   - index: The slot number of the client who is speaking, counted from 0.
+    ///   - machine: The virtual machine, which this command doesn't use.
+    /// - Throws: Never in practice; the signature matches the other commands that call into the program.
     private mutating func say(_ arguments: [String], from index: Int, machine: VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -137,8 +213,16 @@ extension ServerRuntime {
         broadcastPrint("\u{1}\(clients[index].name): \(arguments.joined(separator: " "))\n")
     }
 
-    /// Host_Give_f: weapons by number, or ammunition and health by letter, outside deathmatch. The mission packs
-    /// add their weapons (`6a`, `9` and `0` in *Hipnotic*) and keep *Rogue*'s two kinds of each ammunition.
+    /// Gives a client weapons, ammunition or health, outside deathmatch.
+    ///
+    /// This is WinQuake's `Host_Give_f` as run for a client. A digit names a weapon, `h` sets health, and
+    /// another letter sets an ammunition count. The mission packs add their weapons (`6a`, `9` and `0` in
+    /// *Hipnotic*) and keep *Rogue*'s two kinds of each ammunition.
+    ///
+    /// - Parameters:
+    ///   - arguments: The item, then the amount for health and ammunition.
+    ///   - index: The client's slot number, counted from 0.
+    ///   - machine: The virtual machine that holds the client's entity.
     private func give(_ arguments: [String], to index: Int, machine: inout VirtualMachine) {
         guard machine.globals[globals.deathmatch] == 0, let item = arguments.first?.utf8, let first = item.first
         else { return }
@@ -155,7 +239,18 @@ extension ServerRuntime {
         }
     }
 
-    /// The item bits `give <digit>` adds: `IT_SHOTGUN << (digit - 2)`, and *Hipnotic*'s own weapons.
+    /// Returns the item bits that `give <digit>` adds.
+    ///
+    /// The bits are `IT_SHOTGUN << (digit - 2)`, plus *Hipnotic*'s own weapons.
+    ///
+    /// ```swift
+    /// let bits = ServerRuntime.weaponBits(Array("3".utf8), missionPack: nil)  // 2
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - item: The characters of the item argument; the first is a digit.
+    ///   - missionPack: The mission pack that is running, or `nil` for the original game.
+    /// - Returns: The bits to add to the player's `items`, or 0 for a digit below 2.
     static func weaponBits(_ item: [UInt8], missionPack: MissionPack?) -> Int32 {
         let digit = Int32(item[0]) - Int32(UInt8(ascii: "0"))
         if missionPack == .hipnotic {
@@ -169,9 +264,10 @@ extension ServerRuntime {
         return digit >= 2 ? 1 << (digit - 2) : 0
     }
 
-    /// The ammunition letters: the count every game has, and *Rogue*'s own fields. Rogue keeps a plain and a
-    /// powered count of each kind, and copies the new count into the shared one only when the weapon in hand
-    /// (`weapon`, above `IT_LIGHTNING` for the powered weapons) uses that kind.
+    /// The ammunition letters: the count every game has, and *Rogue*'s own fields.
+    ///
+    /// Rogue keeps a plain and a powered count of each kind, and copies the new count into the shared one
+    /// only when the weapon in hand (`weapon`, above `IT_LIGHTNING` for the powered weapons) uses that kind.
     private static let ammunition:
         [UInt8: (shared: any KeyPath<ServerFields, ServerFields.Number> & Sendable, rogue: String, powered: Bool)] = [
             UInt8(ascii: "s"): (\.shells, "ammo_shells1", false), UInt8(ascii: "n"): (\.nails, "ammo_nails1", false),
@@ -181,6 +277,16 @@ extension ServerRuntime {
             UInt8(ascii: "p"): (\.cells, "ammo_plasma", true),
         ]
 
+    /// Sets one ammunition count for a player.
+    ///
+    /// Outside *Rogue* only the plain kinds change. In *Rogue* the kind's own field is set too, and the
+    /// shared count follows it when the weapon in hand uses that kind.
+    ///
+    /// - Parameters:
+    ///   - letter: The ammunition letter from the `give` command.
+    ///   - amount: The new count.
+    ///   - player: The player's entity.
+    ///   - machine: The virtual machine that holds the entity and the program's field definitions.
     private func giveAmmunition(_ letter: UInt8, amount: Float, to player: EntityID, machine: inout VirtualMachine) {
         guard let kind = Self.ammunition[letter] else { return }
         let shared = fields[keyPath: kind.shared]

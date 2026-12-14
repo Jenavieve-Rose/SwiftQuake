@@ -69,6 +69,25 @@ struct GameFolderCopyTests {
         #expect(try GameFolderCopy(from: folders.quake, into: folders.library).items.isEmpty)
     }
 
+    @Test("A game whose packs are another version of the library's is left alone, not mixed with it")
+    func differentVersionIsNotMixed() throws {
+        let folders = Folders()
+        // The remaster's one large pack, where the library has the original's two.
+        try folders.write(Folders.pack + "remaster", to: "id1/pak0.pak")
+        try folders.write("remaster song", to: "id1/music/track03.ogg")
+        try folders.write(Folders.pack, to: "dopa/pak0.pak")
+        try folders.write(Folders.pack, to: "id1/PAK0.PAK", in: folders.library)
+        try folders.write(Folders.pack, to: "id1/PAK1.PAK", in: folders.library)
+
+        let copy = try GameFolderCopy(from: folders.quake, into: folders.library)
+        #expect(copy.conflictingGames == ["id1"])
+        #expect(copy.items.map(\.source.lastPathComponent) == ["pak0.pak"])
+        try copy.perform()
+        #expect(folders.read("id1/PAK0.PAK") == Folders.pack)
+        #expect(folders.read("id1/music/track03.ogg") == nil)
+        #expect(folders.read("dopa/pak0.pak") == Folders.pack)
+    }
+
     @Test("Choosing the library itself copies nothing")
     func libraryIsItsOwnSource() throws {
         let folders = Folders()

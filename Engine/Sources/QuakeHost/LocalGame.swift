@@ -10,13 +10,43 @@ import QuakeNetworking
 import QuakeServer
 import QuakeVM
 
-/// The work of a host frame that belongs to the game: its commands, the client's move, the
-/// server frame and the client reading the server.
+/// The game's side of a host frame: the client, the server it plays on and the connection between them.
+///
+/// `GameSession` owns one. ``GameHost`` runs a frame as a series of ``HostStage`` values and calls
+/// ``perform(_:controls:)`` for each; this type does the stages that belong to the game. Its console
+/// commands (`map`, `save`, `connect` and the rest) live in the `LocalGame+` extensions. The client always
+/// plays through a ``ClientConnection``: a loopback channel to the local `GameServer` for single player, or
+/// a network connection to a remote one. The server is `nil` when the client plays a remote server, a demo
+/// or nothing at all.
+///
+/// The stages the game does work in, in the order a frame runs them (WinQuake's `_Host_Frame`):
+///
+/// - ``HostStage/input``: Notes whether a menu or the console has the keyboard and takes the frame's clock.
+/// - ``HostStage/networkPoll``: Answers a pending join request (`pollConnector()`).
+/// - ``HostStage/sendClientCommand``: Sends the player's move and any reliable text (`CL_SendCmd`).
+/// - ``HostStage/server``: Runs the server for the frame's time (`Host_ServerFrame`).
+/// - ``HostStage/readServer``: Parses what the server sent and advances the client (`CL_ReadFromServer`).
+/// - ``HostStage/screen``: Builds the frame the renderer draws (`SCR_UpdateScreen`).
+///
+/// ```swift
+/// var game = LocalGame(assets: assets, program: program, transport: nil)
+/// var controls = HostControls(buttons: buttons, variables: variables, frameDuration: 1.0 / 72)
+/// for stage in HostStage.allCases { game.perform(stage, controls: &controls) }
+/// ```
 struct LocalGame: HostFrameRunner, Sendable {
+    /// The game's files: the pak contents, palette and everything else loaded from disk.
     let assets: GameAssets
+
+    /// The compiled QuakeC game logic (`progs.dat`) that every server this game starts runs.
     let program: QuakeProgram
+
+    /// The client: what it has learned from the server, and the moves and view it produces.
     var client: GameClient
+
+    /// The local server, or `nil` while there is none (no level is running, or the client plays a remote
+    /// server or a demo).
     var server: GameServer?
+
     /// The server's connections: the loopback channel to this client and any network players.
     var network = ServerNetwork()
     /// The client's connection, present while it is connected (`cls.state == ca_connected`).
@@ -33,22 +63,47 @@ struct LocalGame: HostFrameRunner, Sendable {
     var realTime = 0.0
     /// `in_impulse`, sent with the next move.
     var impulse: UInt8 = 0
-    /// Mouse look was held last frame (for `lookspring`).
+    /// A Boolean value that indicates whether mouse look was held last frame (for `lookspring`).
     var wasMouseLooking = false
     /// `host_frametime` when a level spawned this frame: `SV_SpawnServer` sets it to 0.1.
     var frameTimeOverride: Double?
+    /// A Boolean value that indicates whether a menu or the console had the keyboard this frame.
+    ///
+    /// ``HostStage/input`` sets it from the key destination. In a single-player game the server doesn't run
+    /// the world while it is `true`.
     var isMenuOpen = false
+
+    /// A Boolean value that indicates whether servers this game starts record which entities the first
+    /// player touches.
+    ///
+    /// Scripted play sets it; it is copied to each new server. See `GameServer.recordsPlayerTouches`.
     var recordsPlayerTouches = false
+
+    /// The newest frame ``HostStage/screen`` built for the renderer, or `nil` before the first one and
+    /// whenever the client has nothing to show.
     var latestRenderFrame: RenderFrame?
+
     /// The demo being played in the game (`cls.demoplayback`), or nil.
     var demo: DemoPlayer?
     /// The frames and wall time of a `timedemo` (`cls.timedemo`, `td_startframe`, `td_starttime`), or nil.
     var timedemo: TimedemoCount?
+    /// The message of the most recent host error (`Host_Error`), or `nil` if none has happened.
     var lastError: String?
+
+    /// Console text the game has produced that the host hasn't printed yet, such as server prints and host
+    /// errors.
     var consoleOutput = ""
+
     /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
     var saves: SaveDirectory?
 
+    /// Creates a game with no level running and a client that plays through the local server.
+    ///
+    /// - Parameters:
+    ///   - assets: The game's files.
+    ///   - program: The compiled QuakeC game logic.
+    ///   - transport: Opens the UDP sockets for network play, or `nil` to turn networking off (`-nolan`),
+    ///     which leaves only the loopback connection.
     init(assets: GameAssets, program: QuakeProgram, transport: (any DatagramNetwork)? = UDPTransport()) {
         self.assets = assets
         self.program = program
@@ -56,8 +111,10 @@ struct LocalGame: HostFrameRunner, Sendable {
         client = GameClient(assets: assets, source: .localServer)
     }
 
-    /// The stage order. A client of a server over the network sends its move after the console
-    /// runs; otherwise the host runs every stage, which does nothing while it has no server.
+    /// The stage order.
+    ///
+    /// A client of a server over the network sends its move after the console runs; otherwise the host runs
+    /// every stage, which does nothing while it has no server.
     var hostRole: HostRole {
         guard server == nil, connector != nil || (connection != nil && connection != .loopback) else {
             return HostRole()
@@ -75,6 +132,15 @@ struct LocalGame: HostFrameRunner, Sendable {
 
     // MARK: Stages
 
+    /// Runs one stage of the host frame.
+    ///
+    /// Stages the game has no work for do nothing. Stages that need a connection do nothing until there is
+    /// one.
+    ///
+    /// - Parameters:
+    ///   - stage: The stage to run.
+    ///   - controls: The frame's input and timing, which the stage may read and change (for example by
+    ///     queueing console text).
     mutating func perform(_ stage: HostStage, controls: inout HostControls) {
         switch stage {
         case .input:
@@ -96,11 +162,18 @@ struct LocalGame: HostFrameRunner, Sendable {
         }
     }
 
+    /// Returns the time the client and server advance by this frame.
+    ///
+    /// - Parameter controls: The frame's input and timing.
+    /// - Returns: `frameTimeOverride` when a level spawned this frame, otherwise the frame's own duration,
+    ///   in seconds.
     private func frameTime(_ controls: HostControls) -> Double {
         frameTimeOverride ?? controls.frameDuration
     }
 
-    /// `CL_SendCmd`: the move once signed on, then any reliable text the far end is ready for.
+    /// Sends the player's move once signed on, then any reliable text the far end is ready for (`CL_SendCmd`).
+    ///
+    /// - Parameter controls: The frame's input, whose buttons and mouse motion the move is built from.
     private mutating func sendCommand(controls: inout HostControls) {
         guard connection != nil else { return }
         if client.isSignedOn {
@@ -128,7 +201,12 @@ struct LocalGame: HostFrameRunner, Sendable {
         client.clearPendingMessage()
     }
 
-    /// `Host_ServerFrame`, with the shared random generator lent to the server.
+    /// Runs the server for one frame, lending it the client's random generator (`Host_ServerFrame`).
+    ///
+    /// Text the level queues for the host goes to `controls`, and the console variables the level changed
+    /// are copied back. A server error ends the game through ``fail(_:)``.
+    ///
+    /// - Parameter controls: The frame's timing and console variables, and the queue for host commands.
     private mutating func runServer(controls: inout HostControls) {
         guard var server else { return }
         server.updateConsoleVariables(controls.variables.assignments)
@@ -145,12 +223,19 @@ struct LocalGame: HostFrameRunner, Sendable {
         self.server = server
     }
 
-    /// Single player stops while the keys go to a menu or the console; a game with other
-    /// players does not (`Host_ServerFrame` with `svs.maxclients > 1`).
+    /// A Boolean value that indicates whether the server runs the world this frame.
+    ///
+    /// Single player stops while the keys go to a menu or the console; a game with other players does not
+    /// (`Host_ServerFrame` with `svs.maxclients > 1`).
     private var runsWorld: Bool { !isMenuOpen || (server?.maximumClients ?? 1) > 1 }
 
-    /// `CL_ReadFromServer`: the client clock advances and every waiting message is parsed; text
-    /// the server stuffed into the client goes to the command buffer.
+    /// Advances the client's clock and parses every waiting message (`CL_ReadFromServer`).
+    ///
+    /// Text the server stuffed into the client goes to the command buffer. A lost connection or a message
+    /// that fails to parse ends the game through ``fail(_:)``; a server that disconnects ends it with
+    /// `Host_EndGame`.
+    ///
+    /// - Parameter controls: The frame's timing and the queue for stuffed text.
     private mutating func readServer(controls: inout HostControls) {
         guard connection != nil else { return }
         client.advanceTime(by: frameTime(controls))
@@ -178,7 +263,10 @@ struct LocalGame: HostFrameRunner, Sendable {
         }
     }
 
-    /// `SCR_UpdateScreen`: entities are relinked and the view, with its pitch drift, is placed.
+    /// Relinks the entities and places the view, with its pitch drift, into ``latestRenderFrame``
+    /// (`SCR_UpdateScreen`).
+    ///
+    /// - Parameter controls: The frame's timing and the console variables that set the pitch drift.
     private mutating func updateScreen(controls: HostControls) {
         guard connection != nil else { return }
         do {
@@ -189,7 +277,9 @@ struct LocalGame: HostFrameRunner, Sendable {
         }
     }
 
-    /// `Host_Error`: the game stops, the server shuts down and the console says why.
+    /// Stops the game, shuts the server down and tells the console why (`Host_Error`).
+    ///
+    /// - Parameter message: The error text, which is kept in ``lastError`` and printed after `Host_Error: `.
     mutating func fail(_ message: String) {
         lastError = message
         consoleOutput += "Host_Error: \(message)\n"
@@ -197,6 +287,12 @@ struct LocalGame: HostFrameRunner, Sendable {
     }
 
     /// Copies the values the level changed back to the console's variables of the same name.
+    ///
+    /// Only variables whose value differs are set, so unchanged ones don't trigger their change handling.
+    ///
+    /// - Parameters:
+    ///   - assignments: The server's console variables, by name.
+    ///   - variables: The console's variables, which receive any value that differs.
     static func copy(_ assignments: [String: String], into variables: inout ConsoleVariables) {
         for (name, value) in assignments where variables.value(named: name).map({ $0 != value }) == true {
             variables.set(name, to: value)
@@ -205,7 +301,11 @@ struct LocalGame: HostFrameRunner, Sendable {
 }
 
 extension MoveSettings {
-    /// The `cl_` and `v_` variables as the console holds them.
+    /// Creates settings from the `cl_`, `v_` and mouse variables as the console holds them.
+    ///
+    /// A variable the console doesn't have keeps the default of `MoveSettings`.
+    ///
+    /// - Parameter variables: The console's variables.
     init(_ variables: ConsoleVariables) {
         func number(_ name: String, _ fallback: Float) -> Float {
             variables.value(named: name).map(QuakeNumber.value(of:)) ?? fallback

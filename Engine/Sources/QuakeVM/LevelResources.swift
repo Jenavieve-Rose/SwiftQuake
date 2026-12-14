@@ -4,16 +4,54 @@
 import Foundation
 import QuakeAssets
 
-/// Loads what precaching needs from the game data: each model's bounds.
+/// A type that loads what precaching needs from the game data: each model's bounds and collision geometry.
+///
+/// ``LevelBuiltins`` asks its provider for a model's bounds when a QuakeC spawn function precaches
+/// the model, so that a later `setmodel` can size the entity. ``GameAssets`` is the provider the game
+/// uses; tests pass a stub that returns fixed bounds.
+///
+/// ```swift
+/// let spawner = LevelSpawner(program: program, resources: assets)
+/// ```
 public protocol LevelResourceProvider: Sendable {
-    /// The bounds WinQuake's model loader gives the model at `path`. Throws when it is missing
-    /// or malformed, which in WinQuake ends the level (`Mod_ForName` with `crash` set).
+    /// Returns the bounds WinQuake's model loader gives the model at `path`.
+    ///
+    /// Throws when the model is missing or malformed, which in WinQuake ends the level (`Mod_ForName`
+    /// with `crash` set).
+    ///
+    /// - Parameter path: The model's path in the game data, such as `progs/player.mdl`.
+    /// - Returns: The model's bounds, relative to its origin.
+    /// - Throws: An error from the file system or the model's parser when the model can't be loaded.
     func modelBounds(at path: String) throws -> BSPBounds
+
+    /// Returns the brush model at `path`, or `nil` when the file holds another kind of model.
+    ///
+    /// The server collides with a solid entity through its brush model's hulls, and that model can be a file of
+    /// its own, such as `maps/b_explob.bsp`. The default implementation returns `nil`.
+    ///
+    /// - Parameter path: The model's path in the game data.
+    /// - Returns: The brush model, or `nil` for an alias model or a sprite.
+    /// - Throws: An error from the file system or the model's parser when the model can't be loaded.
+    func brushModel(at path: String) throws -> BSPMap?
+}
+
+extension LevelResourceProvider {
+    /// Returns `nil`, for a provider that has no brush models.
+    ///
+    /// - Parameter path: The model's path in the game data. It is ignored.
+    /// - Returns: Always `nil`.
+    public func brushModel(at path: String) throws -> BSPMap? { nil }
 }
 
 extension GameAssets: LevelResourceProvider {
+    /// Returns the bounds of an alias model, sprite or brush model.
+    ///
     /// Alias models span ±16 units whatever their shape; sprites span their largest frame;
     /// brush models span their world submodel, grown by one unit.
+    ///
+    /// - Parameter path: The model's path in the game data. The file's first four bytes decide its kind.
+    /// - Returns: The model's bounds, relative to its origin.
+    /// - Throws: An error when the file is missing or isn't a valid model of its kind.
     public func modelBounds(at path: String) throws -> BSPBounds {
         let file = try files.file(path)
         switch file.contents.prefix(4) {
@@ -29,5 +67,16 @@ extension GameAssets: LevelResourceProvider {
         default:
             return try BSPMap(data: file.contents, file: file.path, source: file.source).world.cullingBounds
         }
+    }
+
+    /// Returns the brush model at `path`, or `nil` when the file is an alias model or a sprite.
+    ///
+    /// - Parameter path: The model's path in the game data. The file's first four bytes decide its kind.
+    /// - Returns: The brush model, or `nil` for another kind of model.
+    /// - Throws: An error when the file is missing or isn't a valid brush model.
+    public func brushModel(at path: String) throws -> BSPMap? {
+        let file = try files.file(path)
+        guard ![Data("IDPO".utf8), Data("IDSP".utf8)].contains(file.contents.prefix(4)) else { return nil }
+        return try BSPMap(data: file.contents, file: file.path, source: file.source)
     }
 }

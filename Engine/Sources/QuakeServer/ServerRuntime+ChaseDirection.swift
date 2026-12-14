@@ -7,8 +7,21 @@ extension ServerRuntime {
     /// `DI_NODIR`: no direction along an axis.
     private static let noDirection: Float = -1
 
-    /// `SV_NewChaseDir`: picks a new direction toward the goal: diagonally, then along each
-    /// axis, then the old direction, then any direction but straight back, then straight back.
+    /// Picks a new walking direction for a monster that chases a goal, and stores it as the monster's
+    /// ideal yaw.
+    ///
+    /// This is WinQuake's `SV_NewChaseDir` (`sv_move.c`). It tries, in order, the diagonal toward the
+    /// goal, then each axis toward it (the nearer axis first, with a random choice that draws a number
+    /// as C's `||` does), then the old direction, then any direction but straight back, then straight
+    /// back. The first direction whose step succeeds is kept. When none does, the old direction stays
+    /// and an entity with no ground below gets the partial-ground flag, as `SV_FixCheckBottom` does.
+    ///
+    /// - Parameters:
+    ///   - actor: The monster that is choosing a direction.
+    ///   - goal: The entity the monster is heading for.
+    ///   - distance: How far each trial step moves, in world units.
+    ///   - machine: The virtual machine that holds the entities and the random number generator.
+    /// - Throws: `VirtualMachineError.Fault` when a trial step's collision test or a program call fails.
     mutating func newChaseDirection(
         _ actor: EntityID, toward goal: EntityID, distance: Float, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
@@ -54,8 +67,12 @@ extension ServerRuntime {
         }
     }
 
-    /// The yaw toward the goal along x (0 or 180) and along y (90 or 270), or no direction when
-    /// within 10 units on that axis.
+    /// Returns the yaw toward the goal along each axis.
+    ///
+    /// An axis with no direction, because the goal is within 10 units of it, holds `noDirection`.
+    ///
+    /// - Parameter delta: The goal's origin minus the actor's origin, in world units.
+    /// - Returns: The yaw along x (0 or 180) in `x` and along y (90 or 270) in `y`.
     private static func axisDirections(toward delta: SIMD3<Float>) -> SIMD2<Float> {
         let alongX: Float = delta.x > 10 ? 0 : (delta.x < -10 ? 180 : noDirection)
         let alongY: Float = delta.y < -10 ? 270 : (delta.y > 10 ? 90 : noDirection)

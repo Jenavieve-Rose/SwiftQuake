@@ -5,15 +5,24 @@ import QuakeAssets
 import QuakeFoundation
 
 extension SoftwareRenderer {
-    /// The highest surface slot a face may take (`surf_max`): the pool's size plus the slot before it.
+    /// The surface slot one past the last that a face may take (`surf_max`).
     var surfaceLimit: Int { ScanLimits.surfaceCapacity + 1 }
 
-    /// Whether the pools can take a face with `edgeCount` edges; a face that does not fit is skipped.
+    /// Returns `true` if the pools can take a face with `count` edges; otherwise, `false`.
+    ///
+    /// A face that doesn't fit is skipped. A small margin is kept for the edges that close a clipped outline.
+    ///
+    /// - Parameter count: The number of edges the face has.
+    /// - Returns: Whether the face fits.
     private func hasRoom(forEdges count: Int) -> Bool {
         guard scan.surfaceCount < surfaceLimit else { return false }
         return (scan.edgeCount - EdgeNode.firstEmitted) + count + 4 < ScanLimits.edgeCapacity
     }
 
+    /// Resets the emitter's per-face state before a face's first edge.
+    ///
+    /// The face has emitted nothing, its nearest depth is zero, edges are emitted rather than only tracked
+    /// for depth, and no projected vertex is carried over from the previous face.
     private func beginFace() {
         emitter.emitted = false
         emitter.nearInverseDepth = 0
@@ -21,8 +30,18 @@ extension SoftwareRenderer {
         emitter.lastVertexValid = false
     }
 
-    /// R_RenderFace: emits a brush face's edges, reusing world edges already emitted this frame, and adds
-    /// its surface if any edge reached the screen.
+    /// Emits a brush face's edges and adds its surface if any edge reached the screen.
+    ///
+    /// This is WinQuake's `R_RenderFace`. World edges already emitted this frame are reused instead of
+    /// projected again. A face that doesn't fit in the edge and surface pools is skipped.
+    ///
+    /// ```swift
+    /// renderFace(FaceReference(brush: model.brush, surface: face), clipFlags: clipFlags)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - face: The face to draw: which prepared brush, and which surface in it.
+    ///   - clipFlags: The frustum planes the face may cross, one bit per plane.
     func renderFace(_ face: FaceReference, clipFlags: UInt8) {
         guard let brush = world?.brushes[face.brush] else { return }
         let surface = brush.tables.surfaces[face.surface]
@@ -56,7 +75,14 @@ extension SoftwareRenderer {
         currentKey &+= 1
     }
 
-    // A world edge emitted earlier this frame is shared; one wholly off screen this frame is skipped.
+    /// Returns `true` if a world edge needs no emitting because an earlier face this frame already dealt
+    /// with it; otherwise, `false`.
+    ///
+    /// An edge emitted earlier this frame is shared with the current surface, and one that was wholly off
+    /// screen this frame is skipped.
+    ///
+    /// - Parameter edgeIndex: The index of the edge in the world map's edges.
+    /// - Returns: Whether the edge is already handled.
     private func reusesCachedEdge(_ edgeIndex: Int) -> Bool {
         guard let entry = world?.edgeCache[edgeIndex] else { return false }
         switch entry {
@@ -71,8 +97,16 @@ extension SoftwareRenderer {
         }
     }
 
-    // The two edges along the left and right frustum planes that close a clipped outline. The right one only
-    // tracks depth: the right plane's own edges already bound the spans.
+    /// Emits the edges along the left and right frustum planes that close a clipped outline.
+    ///
+    /// The right one only tracks depth, because the right plane's own edges already bound the spans.
+    ///
+    /// - Parameters:
+    ///   - left: Whether any edge of the face was cut by the left plane.
+    ///   - right: Whether any edge of the face was cut by the right plane.
+    ///   - clipFlags: The frustum planes the face may cross; the closing edges are clipped against the
+    ///     planes after the one they lie on.
+    ///   - resetsVertex: Whether to forget the last projected vertex before each closing edge.
     private func closeClippedOutline(left: Bool, right: Bool, clipFlags: UInt8, resetsVertex: Bool) {
         if left {
             emitter.owner = nil
@@ -88,7 +122,19 @@ extension SoftwareRenderer {
         }
     }
 
-    /// R_RenderBmodelFace: emits the edges of a brush entity's face after it was split into a world leaf.
+    /// Emits the edges of a brush entity's face after it was split into a world leaf.
+    ///
+    /// This is WinQuake's `R_RenderBmodelFace`. The edges come from the clip pool's list, not from the map,
+    /// and the surface made is marked as part of a submodel and keyed by the leaf it landed in.
+    ///
+    /// ```swift
+    /// renderBrushModelFace(face, firstEdge: edges, clipFlags: clipFlags)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - face: The face the piece belongs to.
+    ///   - firstEdge: The index in the brush clip pool of the piece's first edge, or `nil` for no edges.
+    ///   - clipFlags: The frustum planes the piece may cross, one bit per plane.
     func renderBrushModelFace(_ face: FaceReference, firstEdge: Int?, clipFlags: UInt8) {
         guard let brush = world?.brushes[face.brush] else { return }
         let surface = brush.tables.surfaces[face.surface]
@@ -112,7 +158,16 @@ extension SoftwareRenderer {
         scan.surfaces[scan.surfaceCount - 1].isInSubmodel = true
     }
 
-    // The new surface and the plane of inverse depth across the screen that its spans are drawn with.
+    /// Adds a surface for a face to the scan.
+    ///
+    /// The surface carries the plane of inverse depth across the screen that its spans are drawn with.
+    ///
+    /// - Parameters:
+    ///   - face: The face the surface draws.
+    ///   - flags: The face's surface flags.
+    ///   - planeIndex: The index of the face's plane in the map's planes.
+    ///   - brush: The prepared brush the face belongs to.
+    ///   - key: The sort key that orders the surface against the others.
     private func addSurface(
         _ face: FaceReference, flags: SurfaceFlags, planeIndex: Int, brush: PreparedBrush, key: Int32
     ) {
