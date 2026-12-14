@@ -2,7 +2,15 @@
 // The 162 precomputed vertex normals from id Software's WinQuake anorms.h.
 
 /// The unit normals that alias model vertices index, also used for the bright-field particle sphere.
+///
+/// Each vertex of an alias model stores a byte that selects one of these 162 directions as its normal
+/// (`r_avertexnormals` in `anorms.h`). The enum only holds the table.
+///
+/// ```swift
+/// let normal = VertexNormals.table[Int(vertex.normalIndex)]
+/// ```
 public enum VertexNormals {
+    /// The 162 unit normals, in WinQuake's order.
     public static let table: [SIMD3<Float>] = [
         SIMD3(-0.525731, 0.000000, 0.850651),
         SIMD3(-0.442863, 0.238856, 0.864188),

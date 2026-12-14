@@ -117,4 +117,47 @@ struct HostScreenTests {
         host.advance(by: 0.1)
         #expect(host.interpreter.bindings[Key(number: UInt8(ascii: "k"))] == "+attack")
     }
+
+    @Test("The console key opens the console over the main menu, a Mac addition")
+    func consoleOverMenu() {
+        var host = Self.host()
+        host.openMainMenu()
+        _ = Self.press([Key(number: UInt8(ascii: "`"))], on: &host)
+        #expect(host.keyDestination == .console)
+        // With no game to go back to, closing the console brings the menu back (Con_ToggleConsole_f).
+        _ = Self.press([Key(number: UInt8(ascii: "`"))], on: &host)
+        #expect(host.keyDestination == .menu)
+    }
+
+    @Test("The keys menu keeps the console key while it waits for one, and binds nothing (M_Keys_Key)")
+    func keysMenuBindsConsoleKey() {
+        var host = Self.host()
+        host.interpreter.enqueue("menu_keys\n")
+        host.advance(by: 0.1)
+        _ = Self.press([.enter, Key(number: UInt8(ascii: "`"))], on: &host)
+        host.advance(by: 0.1)
+        #expect(host.keyDestination == .menu)
+        #expect(host.interpreter.bindings[Key(number: UInt8(ascii: "`"))] == "toggleconsole")
+    }
+
+    @Test("A map typed at the console closes it, as Host_Map_f does")
+    func mapClosesConsole() {
+        var host = Self.host()
+        host.interpreter.registerCommand("map")  // LocalGame's command, which a bare host does not have.
+        host.openMainMenu()
+        _ = Self.press([Key(number: UInt8(ascii: "`"))], on: &host)
+        _ = Self.press(Self.keys("map e1m1") + [.enter], on: &host)
+        host.advance(by: 0.1)
+        #expect(host.keyDestination == .game)
+    }
+
+    @Test("map with no level name leaves the console up")
+    func bareMapKeepsConsole() {
+        var host = Self.host()
+        host.interpreter.registerCommand("map")
+        _ = Self.press([Key(number: UInt8(ascii: "`"))], on: &host)
+        _ = Self.press(Self.keys("map") + [.enter], on: &host)
+        host.advance(by: 0.1)
+        #expect(host.keyDestination == .console)
+    }
 }

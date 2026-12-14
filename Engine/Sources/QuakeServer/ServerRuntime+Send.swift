@@ -10,8 +10,26 @@ extension ServerRuntime {
     /// least this often, in seconds.
     static let keepaliveInterval = 5.0
 
-    /// `SV_SendClientMessages`: the unreliable update to each spawned client, a keepalive to one
-    /// still signing on, then any reliable message the connection can take.
+    /// Sends each client its updates for the frame, as `SV_SendClientMessages` does.
+    ///
+    /// Frag changes and broadcast messages are first copied into every client's reliable message. A spawned
+    /// client then gets the unreliable update (see `sendDatagram`); one still signing on gets a keepalive
+    /// if it has heard nothing for ``keepaliveInterval`` seconds. After that, any reliable message the
+    /// connection can take is sent. A client whose connection fails or whose message overflows is dropped
+    /// without goodbyes. Muzzle flashes are cleared at the end.
+    ///
+    /// Under the extended profile a client in the middle of vkQuake's prespawn first gets as much more of it as
+    /// its message has room for (see ``continuePrespawn(_:)``). Its sign-on isn't finished until the last of
+    /// those messages has gone, where a classic sign-on is one message.
+    ///
+    /// ```swift
+    /// try runtime.sendClientMessages(network: &network, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - network: The network the clients' connections belong to.
+    ///   - machine: The virtual machine whose entities supply the updates.
+    /// - Throws: `VirtualMachineError.Fault` when reading the entities for an update faults.
     mutating func sendClientMessages(network: inout ServerNetwork, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -50,15 +68,34 @@ extension ServerRuntime {
         clearMuzzleFlashes(&machine.entities)
     }
 
-    /// `SV_DropClient(true)` from inside the send loop: the connection is closed without goodbyes.
+    /// Drops a client from inside the send loop, as `SV_DropClient(true)` does.
+    ///
+    /// The connection is closed without goodbyes and the slot is reset, with its old frag count set to
+    /// -999999 so that the next client in the slot announces its frags.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot in `clients`.
+    ///   - network: The network that closes the connection.
     private mutating func dropCrashedClient(_ index: Int, network: inout ServerNetwork) {
         if let connection = clients[index].connection { network.close(connection) }
         clients[index] = ClientSlot()
         clients[index].oldFrags = -999_999
     }
 
-    /// `SV_SendClientDatagram`: the time, the player's status and every visible entity, then
-    /// the frame's sounds and particles if they fit. Returns `false` when the connection is gone.
+    /// Sends one client the frame's unreliable update, as `SV_SendClientDatagram` does.
+    ///
+    /// The update holds the time, the player's status and every visible entity, then the frame's sounds
+    /// and particles if they fit under the client's largest unreliable message. That size, and the models and
+    /// entities the client can be told about, come from its ``ClientSlot/limits``. Under the classic profile the
+    /// size is WinQuake's `MAX_DATAGRAM`.
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot in `clients`; the player is entity `index + 1`.
+    ///   - connection: The client's connection.
+    ///   - network: The network that sends the datagram.
+    ///   - machine: The virtual machine whose entities supply the update.
+    /// - Returns: `false` if the connection is gone; otherwise, `true`.
+    /// - Throws: `VirtualMachineError.Fault` when reading the entities faults.
     private mutating func sendDatagram(
         to index: Int, over connection: ConnectionID, network: inout ServerNetwork, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
@@ -75,8 +112,12 @@ extension ServerRuntime {
         return network.sendUnreliable(message.bytes, to: connection) || connection == .loopback
     }
 
-    /// `SV_UpdateToReliableMessages`: announces frag changes, then copies the broadcast
-    /// reliable messages into every client's message.
+    /// Announces frag changes, then copies the broadcast reliable messages into every client's message, as
+    /// `SV_UpdateToReliableMessages` does.
+    ///
+    /// The broadcast buffer is cleared afterwards.
+    ///
+    /// - Parameter machine: The virtual machine whose entities hold each player's frags.
     private mutating func updateToReliableMessages(machine: VirtualMachine) {
         for index in clients.indices {
             let frags = machine.entities[EntityID(index + 1), fields.frags]
@@ -94,8 +135,21 @@ extension ServerRuntime {
         reliableDatagram.clear()
     }
 
-    /// Host_Spawn_f: QuakeC puts the player in the level, then the client gets names, frags,
-    /// colors, light styles, level totals, its view angle and status, and sign-on stage 3.
+    /// Spawns a client's player in the level, as `Host_Spawn_f` does.
+    ///
+    /// QuakeC puts the player in the level (unless a saved game already did), then the client's message
+    /// is replaced by what it needs to start playing: names, frags, colours, light styles, level totals,
+    /// its view angle and status, and sign-on stage 3. Anything left of an extended profile's prespawn is
+    /// abandoned. A client that has already spawned is refused with a console message.
+    ///
+    /// ```swift
+    /// case "spawn": try spawnPlayer(index, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - index: The client's slot in `clients`; the player is entity `index + 1`.
+    ///   - machine: The virtual machine that runs QuakeC and holds the entities.
+    /// - Throws: `VirtualMachineError.Fault` when a QuakeC function faults.
     mutating func spawnPlayer(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard !clients[index].isSpawned else { return print("Spawn not valid -- allready spawned\n") }
         let entity = EntityID(index + 1)
@@ -110,8 +164,16 @@ extension ServerRuntime {
         clients[index].prespawn = nil
     }
 
-    /// Host_Spawn_f's new-player part: a fresh edict, the spawn parameters, `ClientConnect` and
-    /// `PutClientInServer`.
+    /// Sets up a new player's entity, as the new-player part of `Host_Spawn_f` does.
+    ///
+    /// The entity is cleared and given its colormap, team and name. The client's spawn parameters are
+    /// copied into the QuakeC globals, then QuakeC's `ClientConnect` and `PutClientInServer` run.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - index: The client's slot in `clients`.
+    ///   - machine: The virtual machine that runs QuakeC and holds the entities.
+    /// - Throws: `VirtualMachineError.Fault` when a QuakeC function faults.
     private mutating func setUpPlayer(_ entity: EntityID, index: Int, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {
@@ -129,8 +191,17 @@ extension ServerRuntime {
         try run(machine.globals[globals.putClientInServer], machine: &machine)
     }
 
-    /// What a newly spawned client is told: the time, everyone's name, frags and colors, the
-    /// light styles, the level totals, its view angle and status, and sign-on stage 3.
+    /// Returns what a newly spawned client is told.
+    ///
+    /// The message holds the time, everyone's name, frags and colours, the light styles, the level totals
+    /// (secrets and monsters, found and total, as stats 11 to 14), the player's view angle and status, and
+    /// sign-on stage 3.
+    ///
+    /// - Parameters:
+    ///   - entity: The new client's player entity.
+    ///   - machine: The virtual machine whose entities and globals supply the values.
+    /// - Returns: The message, ready to send reliably.
+    /// - Throws: `VirtualMachineError.Fault` when reading the player's status faults.
     private mutating func spawnMessage(for entity: EntityID, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault) -> NetworkMessageWriter
     {

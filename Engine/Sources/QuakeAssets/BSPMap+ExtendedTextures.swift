@@ -4,14 +4,30 @@ import Foundation
 import QuakeFoundation
 
 extension BSPMap {
-    /// The largest texture extended accepts, in texels. vkQuake allocates whatever the header says; a size this
-    /// large is a corrupt file, not a texture.
+    /// The largest texture the extended profile accepts, in texels.
+    ///
+    /// vkQuake allocates whatever size the header says; a size this large is a corrupt file, not a
+    /// texture. A width and height whose product would pass this limit throw `MalformedDataError`.
     static let largestTexture = 1 << 26
 
-    /// A texture as vkQuake keeps it: a size of zero leaves it out; a first mip offset of zero names a texture in
-    /// the level's WADs, and when no WAD supplies it vkQuake falls back to the bytes after the header, as for any
-    /// other texture. Sizes need not be multiples of 16. vkQuake draws mip 0 from the bytes straight after the
-    /// header, whatever the stored offset, and makes the smaller levels itself.
+    /// Returns a texture decoded as vkQuake's `Mod_LoadTextures` keeps it, or `nil` when it has no size.
+    ///
+    /// A width or height of zero leaves the texture out. A first mip offset of zero names a texture in the
+    /// level's WADs, and when no WAD supplies it vkQuake falls back to the bytes after the header, as for
+    /// any other texture. Sizes need not be multiples of 16. vkQuake draws mip 0 from the bytes straight
+    /// after the header, whatever the stored offset, and makes the smaller levels itself.
+    ///
+    /// ```swift
+    /// let record = try lump.subreader(at: offset, length: lump.count - offset, section: "textures")
+    /// let texture = try BSPMap.extendedTexture(record, wads: sidecars.wads)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - record: A reader positioned at the texture's header and running to the end of the lump.
+    ///   - wads: The level's external WADs, searched in order when the first mip offset is zero.
+    /// - Returns: The texture, or `nil` when its width or height is zero.
+    /// - Throws: `MalformedDataError` when the name or header can't be read, or the width and height are
+    ///   negative or larger than ``largestTexture`` allows.
     static func extendedTexture(_ record: BinaryReader, wads: [ExternalWAD]) throws -> Texture? {
         var reader = record
         let name = try reader.readFixedLengthString(byteCount: 16)
@@ -32,8 +48,22 @@ extension BSPMap {
         return texture(name: name, width: width, height: height, offsets: levelOffsets, body: body, available: nil)
     }
 
-    /// `Mod_LoadWadTexture`: the first WAD holding the name decides. It must be a mip texture (or, in a WAD3, a mip
-    /// texture with a palette) of non-zero size; otherwise vkQuake warns and uses the BSP's texture.
+    /// Returns the texture a WAD supplies for `name`, following vkQuake's `Mod_LoadWadTexture`.
+    ///
+    /// The first WAD holding the name decides. The lump must be a mip texture (or, in a WAD3, a mip texture
+    /// with a palette) of non-zero size; otherwise vkQuake warns and uses the BSP's texture, and this
+    /// returns `nil`. Reads past the end of the WAD give zero bytes, as vkQuake's zeroed buffer does. A WAD3
+    /// texture's palette is stored in the result's `palette`.
+    ///
+    /// ```swift
+    /// let texture = try BSPMap.wadTexture(named: "wall", in: [first, second])
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - name: The texture name to look up.
+    ///   - wads: The WADs to search, in priority order.
+    /// - Returns: The texture, or `nil` when no WAD holds a usable one.
+    /// - Throws: `MalformedDataError` when the lump's width and height are negative or too large.
     static func wadTexture(named name: String, in wads: [ExternalWAD]) throws -> Texture? {
         guard let (wad, lump) = wads.lazy.compactMap({ wad in wad.lump(named: name).map { (wad, $0) } }).first,
             lump.type == ExternalWAD.miptexType || wad.isHalfLife && lump.type == ExternalWAD.paletteMiptexType
@@ -78,9 +108,21 @@ extension BSPMap {
         return texture
     }
 
-    /// Mip 0 is the first width × height bytes of `body`, zero past the end (vkQuake's buffer is zeroed and holds
-    /// at most `width × height / 64 × 85` bytes); a smaller level is read where its offset points when it fits,
-    /// else point-sampled from mip 0.
+    /// Returns a texture built from `body` the way vkQuake fills its buffer.
+    ///
+    /// Mip 0 is the first width × height bytes of `body`, zero past the end (vkQuake's buffer is zeroed and
+    /// holds at most `width × height / 64 × 85` bytes). A smaller level is read where its offset points
+    /// when it fits, else point-sampled from mip 0 with ``pointSampled(_:width:level:size:)``.
+    ///
+    /// - Parameters:
+    ///   - name: The texture's name.
+    ///   - width: The width of mip 0, in texels.
+    ///   - height: The height of mip 0, in texels.
+    ///   - offsets: Each mip level's stored offset from the start of the record, which is 40 bytes before
+    ///     the start of `body`.
+    ///   - body: The bytes after the record's 40-byte header.
+    ///   - available: The most bytes of mip 0 to take, or `nil` for the whole of `width × height / 64 × 85`.
+    /// - Returns: The texture, with four mip levels.
     private static func texture(
         name: String, width: Int, height: Int, offsets: [4 of Int], body: [UInt8], available: Int?
     ) -> Texture {

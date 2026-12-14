@@ -9,24 +9,83 @@
 // accesses inside it are checked when the code is compiled (Docs/performance.md).
 
 /// The edge and surface pools, the spans collected from them, and the per-row edge lists of one frame.
+///
+/// The renderer emits each polygon edge into ``edges`` with ``file(_:firstRow:lastRow:sortU:)``, which links it
+/// into a per-row chain. ``SoftwareRenderer`` then scans the view row by row: ``beginRow(_:)`` merges the row's
+/// new edges into the active edge table (a doubly linked list through ``edges``, sorted by column), ``generateSpans()``
+/// walks that table to cut each row into spans owned by the nearest surface, and ``endRow(_:)`` drops the edges
+/// that finish and steps the rest down a row. Indices rather than references link everything, so the pools
+/// are plain arrays and the whole state is one value that the renderer mutates through one call per row.
+///
+/// The edge and surface pools start at WinQuake's sizes, and ``resizePools(to:)`` makes them afresh for each
+/// level. Under the classic profile they stay that size, and a face that doesn't fit is dropped. Under the
+/// extended profile the renderer doubles them when a face needs more room. The span pool's size is always
+/// ``ScanLimits/spanCapacity``. ``undrawnPixelCount`` and ``poolRefusalCount`` report what a frame left out.
+///
+/// The first few slots of each pool are reserved: see ``EdgeNode`` and ``SurfaceSlot``.
+///
+/// ```swift
+/// var scan = ScanState(screenHeight: 200)
+/// scan.beginFrame(rows: 0..<200)
+/// scan.resetActiveEdgeTable(for: rect)
+/// scan.beginRow(row)
+/// scan.generateSpans()
+/// scan.endRow(row)
+/// ```
 struct ScanState: Sendable {
+    /// The edge pool: the four reserved list nodes (``EdgeNode``), then the frame's emitted edges.
     var edges: [ScanEdge]
+
+    /// The number of edge slots in use, including the reserved nodes; the index the next emitted edge takes.
     var edgeCount = EdgeNode.firstEmitted
+
+    /// The surface pool: the reserved slots (``SurfaceSlot``), then the frame's surfaces.
     var surfaces: [ScanSurface]
+
+    /// The number of surface slots in use, including the reserved ones; the index the next surface takes.
     var surfaceCount = SurfaceSlot.firstFace
+
+    /// The span pool that ``addSpan(to:from:to:)`` fills, linked from each surface's newest span.
     var spans: [Span]
+
+    /// The number of spans in use, which is where the next span goes.
     var spanCount = 0
-    /// Each row's sorted chain of edges that start on it, and of edges that end on it.
+
+    /// Each row's sorted chain of edges that start on it, indexed by screen row, or `nil` when none start.
     var newEdges: [Int?]
+
+    /// Each row's chain of edges that end on it, indexed by screen row, or `nil` when none end.
     var removeEdges: [Int?]
+
+    /// The row being scanned, stamped into the spans made on it.
     var currentRow: Int32 = 0
+
+    /// ``currentRow`` as a float, for the depth calculation of surfaces that share a sort key.
     var currentRowFloat: Float = 0
-    /// Whether one-pixel seams are closed (`ScanCapacity.closesSeams`).
+
+    /// A Boolean value that indicates whether one-pixel seams of background between surfaces are closed
+    /// (``ScanCapacity/closesSeams``).
+    ///
+    /// ``resizePools(to:)`` sets it for each level: `true` under the extended profile, `false` under the classic.
     var closesSeams = false
-    /// Pixels no surface covered, and faces, brush-clip pieces and spans a full pool dropped, this frame.
+
+    /// The number of pixels of the view that no surface covered in this frame's scan.
+    ///
+    /// It counts the pixels of the background's spans and of the spans a full pool dropped. The renderer sets
+    /// it back to 0 at the start of each scan.
     var undrawnPixelCount = 0
+
+    /// The number of faces, brush-clip pieces and spans that a full pool dropped this frame.
+    ///
+    /// The renderer sets it back to 0 as it sets up each frame.
     var poolRefusalCount = 0
 
+    /// Creates an empty state for a screen `screenHeight` rows tall.
+    ///
+    /// The pools are allocated at the sizes in ``ScanLimits``, which are the classic profile's.
+    /// ``resizePools(to:)`` makes the edge and surface pools afresh when a level loads.
+    ///
+    /// - Parameter screenHeight: The screen's height in rows.
     init(screenHeight: Int) {
         edges = Array(repeating: ScanEdge(), count: ScanLimits.edgeCapacity + EdgeNode.firstEmitted)
         surfaces = Array(repeating: ScanSurface(), count: ScanLimits.surfaceCapacity + SurfaceSlot.firstFace)
@@ -35,20 +94,37 @@ struct ScanState: Sendable {
         removeEdges = Array(repeating: nil, count: screenHeight + 1)
     }
 
-    /// A new level's edge and surface pools.
+    /// Replaces the edge and surface pools with empty ones of a new level's sizes.
+    ///
+    /// The reserved slots are added to the sizes in `capacity`, and ``closesSeams`` is taken from it. The span
+    /// pool and the per-row lists are left alone.
+    ///
+    /// ```swift
+    /// capacity = ScanCapacity(level.profile)
+    /// scan.resizePools(to: capacity)
+    /// ```
+    ///
+    /// - Parameter capacity: The pool sizes of the level's profile, and whether it closes seams.
     mutating func resizePools(to capacity: ScanCapacity) {
         edges = Array(repeating: ScanEdge(), count: capacity.edges + EdgeNode.firstEmitted)
         surfaces = Array(repeating: ScanSurface(), count: capacity.surfaces + SurfaceSlot.firstFace)
         closesSeams = capacity.closesSeams
     }
 
-    /// The per-row lists for a screen of another height (VID_SetMode).
+    /// Replaces the per-row lists with empty ones for a screen of another height (VID_SetMode).
+    ///
+    /// - Parameter height: The new screen height in rows.
     mutating func resizeRows(toScreenHeight height: Int) {
         newEdges = Array(repeating: nil, count: height + 1)
         removeEdges = Array(repeating: nil, count: height + 1)
     }
 
-    /// R_BeginEdgeFrame: empties the edge and surface pools and the view's per-row edge lists.
+    /// Empties the edge and surface pools and the view's per-row edge lists (`R_BeginEdgeFrame`).
+    ///
+    /// Call it once at the start of each frame, before any edge is filed. The background surface is reset to
+    /// have no spans and the key that sorts it behind everything.
+    ///
+    /// - Parameter rows: The screen rows of the view, whose edge lists are cleared.
     mutating func beginFrame(rows: Range<Int>) {
         edgeCount = EdgeNode.firstEmitted
         surfaceCount = SurfaceSlot.firstFace
@@ -63,8 +139,21 @@ struct ScanState: Sendable {
 
     // MARK: Filing emitted edges
 
-    /// The end of R_EmitEdge: stores a new edge, files it under the row it starts on, sorted by column, and
-    /// under the row it ends on.
+    /// Stores a new edge and files it under the row it starts on, sorted by column, and under the row it ends
+    /// on.
+    ///
+    /// The edge goes into the next free slot, `edgeCount`, which then advances. The pool isn't checked for
+    /// being full here: the renderer makes sure of the room, or drops the face, before it emits a face's edges.
+    ///
+    /// ```swift
+    /// scan.file(edge, firstRow: Int(firstRow), lastRow: Int(lastRow), sortU: sortU)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - edge: The edge to store.
+    ///   - firstRow: The row the edge starts on.
+    ///   - lastRow: The row the edge ends on.
+    ///   - sortU: The 12.20 column the edge sorts by among the row's new edges.
     mutating func file(_ edge: ScanEdge, firstRow: Int, lastRow: Int, sortU: Int32) {
         let index = edgeCount
         edgeCount += 1
@@ -73,8 +162,16 @@ struct ScanState: Sendable {
         removeEdges[lastRow] = index
     }
 
-    // Trailing edges sort after leading edges at the same column. A row's chain ends at the sentinel node,
-    // which never takes part in it.
+    /// Stores `edge` at `index` and links it into the row's sorted chain of new edges.
+    ///
+    /// Trailing edges sort after leading edges at the same column. A row's chain ends at the sentinel node,
+    /// which never takes part in it.
+    ///
+    /// - Parameters:
+    ///   - index: The slot to store the edge in.
+    ///   - edge: The edge to store.
+    ///   - row: The row whose chain the edge joins.
+    ///   - sortU: The 12.20 column the edge sorts by.
     private mutating func insertNewEdge(_ index: Int, edge: ScanEdge, row: Int, sortU: Int32) {
         edges[index] = edge
         guard let first = newEdges[row], edges[first].u < sortU else {
@@ -90,8 +187,15 @@ struct ScanState: Sendable {
         edges[check].next = index
     }
 
-    /// R_EmitCachedEdge: a map edge already emitted this frame now also bounds the newest surface. Returns the
-    /// edge's nearest inverse depth.
+    /// Makes a map edge already emitted this frame also bound the newest surface, as `R_EmitCachedEdge` does.
+    ///
+    /// Returns the edge's nearest inverse depth.
+    ///
+    /// The newest surface (`surfaceCount`) is recorded on the edge as its trailing surface if it has none yet,
+    /// and otherwise as its leading surface.
+    ///
+    /// - Parameter index: The slot of the edge that was emitted for the map edge.
+    /// - Returns: The edge's nearest inverse depth (1/z), for the new surface's own nearest depth.
     mutating func reuseEdge(_ index: Int) -> Float {
         if edges[index].trailingSurface == 0 {
             edges[index].trailingSurface = surfaceCount
@@ -103,7 +207,13 @@ struct ScanState: Sendable {
 
     // MARK: The active edge table
 
-    /// The bracketing nodes of the active edge table, set at the start of each scan of `rect`.
+    /// Sets the bracketing nodes of the active edge table for a scan of `rect`.
+    ///
+    /// Call it at the start of each scan. The head sits at the view's left edge and opens the background; the
+    /// tail sits just past the right edge and closes it. Two more nodes follow: one whose column of -1 stops
+    /// the stepping loop, and the sentinel with the largest column, which ends every sorted chain.
+    ///
+    /// - Parameter rect: The view rectangle, in screen pixels.
     mutating func resetActiveEdgeTable(for rect: PixelRect) {
         edges[EdgeNode.head] = ScanEdge(
             u: Int32(rect.x) << 20, uStep: 0, previous: EdgeNode.head, next: EdgeNode.tail, trailingSurface: 0,
@@ -120,7 +230,10 @@ struct ScanState: Sendable {
             next: EdgeNode.sentinel)
     }
 
-    /// The start of a row in R_ScanEdges: the background is open, and the row's new edges join the active list.
+    /// Opens the background and adds the row's new edges to the active list, as `R_ScanEdges` does at the
+    /// start of a row.
+    ///
+    /// - Parameter row: The screen row about to be scanned.
     mutating func beginRow(_ row: Int) {
         currentRow = Int32(row)
         currentRowFloat = Float(row)
@@ -128,7 +241,10 @@ struct ScanState: Sendable {
         if let first = newEdges[row] { insertNewEdges(first, into: edges[EdgeNode.head].next) }
     }
 
-    /// The end of a row in R_ScanEdges: the edges whose last row this was leave, and the rest step down a row.
+    /// Removes the edges whose last row this was and steps the rest down a row, as `R_ScanEdges` does at the
+    /// end of a row.
+    ///
+    /// - Parameter row: The screen row just scanned.
     mutating func endRow(_ row: Int) {
         if let first = removeEdges[row] { removeEdgeList(first) }
         if edges[EdgeNode.head].next != EdgeNode.tail { stepActiveEdges(from: edges[EdgeNode.head].next) }
@@ -140,7 +256,11 @@ struct ScanState: Sendable {
         spanCount = 0
     }
 
-    /// R_InsertNewEdges: merges a row's sorted new edges into the sorted active list.
+    /// Merges a row's sorted new edges into the sorted active list (`R_InsertNewEdges`).
+    ///
+    /// - Parameters:
+    ///   - first: The first edge of the row's sorted chain of new edges.
+    ///   - list: The edge to start searching from in the active list, normally the head's successor.
     private mutating func insertNewEdges(_ first: Int, into list: Int) {
         var adding: Int? = first
         var position = list
@@ -155,7 +275,9 @@ struct ScanState: Sendable {
         }
     }
 
-    /// R_RemoveEdges: unlinks the edges whose last row this was.
+    /// Unlinks the edges whose last row this was (`R_RemoveEdges`).
+    ///
+    /// - Parameter first: The first edge of the row's removal chain, which links through `nextRemoval`.
     private mutating func removeEdgeList(_ first: Int) {
         var removing: Int? = first
         while let edge = removing {
@@ -165,7 +287,9 @@ struct ScanState: Sendable {
         }
     }
 
-    /// R_StepActiveU: advances every active edge one row and re-sorts any that passed its neighbour.
+    /// Advances every active edge one row and re-sorts any that passed its neighbour (`R_StepActiveU`).
+    ///
+    /// - Parameter first: The first active edge after the head.
     private mutating func stepActiveEdges(from first: Int) {
         var edge = first
         while true {

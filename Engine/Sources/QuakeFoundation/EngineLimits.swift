@@ -4,75 +4,139 @@
 /// overflow behaviour, because WinQuake's behaviour at a full datagram or a full edge pool is part of parity).
 ///
 /// `classic` holds WinQuake 1.09's values and `extended` vkQuake 1.37's. Each cap's site reads its capacity from
-/// here; a test pins every classic value to the WinQuake constant it replaces.
+/// here; a test pins every classic value to the WinQuake constant it replaces. ``EngineProfile/limits`` gives the
+/// set for a profile. Each property is a ``Limit``: the capacity, and the ``Overflow`` behaviour for when content
+/// reaches it.
+///
+/// ```swift
+/// let limits = EngineProfile.classic.limits
+/// if count >= limits.dynamicLights.capacity, limits.dynamicLights.overflow == .replaceFirst {
+///     // Reuse slot 0, as `CL_AllocDlight` does.
+/// }
+/// ```
 public struct EngineLimits: Sendable, Equatable {
     /// What the engine does when a cap is reached.
+    ///
+    /// WinQuake's behaviour at a full datagram or a full edge pool is part of parity, so each cap names what
+    /// happens at the limit. The cases use the engines' own error paths where they have one.
+    ///
+    /// ```swift
+    /// let limit = EngineLimits.classic.datagram  // 1024 bytes, then `.truncate`.
+    /// ```
     public enum Overflow: Sendable, Equatable {
         /// The level ends with a host error (`Host_Error`, `Sys_Error`).
         case hostError
+
         /// QuakeC stops with a run-time error (`PR_RunError`).
         case programError
+
         /// The client that overflowed is dropped from the server.
         case dropClient
+
         /// The rest is left out without a message: entities that do not fit a datagram or a frame.
         case truncate
+
         /// The new item is refused and a console line says so.
         case refuseWithMessage
+
         /// The new item silently replaces an existing one (`CL_AllocDlight` takes slot 0).
         case replaceFirst
+
         /// The capacity is only the initial allocation; storage grows.
         case grows
     }
 
     /// One cap: its size and its overflow behaviour.
+    ///
+    /// The capacity counts the cap's own items (entities, bytes, slots), as the C constant it replaces does.
+    /// For a cap whose ``overflow`` is ``Overflow/grows``, it is only the starting allocation.
+    ///
+    /// ```swift
+    /// let limit = EngineLimits.Limit(1024, .truncate)
+    /// ```
     public struct Limit: Sendable, Equatable {
+        /// The most items the cap holds, in the cap's own unit.
         public let capacity: Int
+
+        /// What happens when content reaches ``capacity``.
         public let overflow: Overflow
 
+        /// Creates a cap.
+        ///
+        /// - Parameters:
+        ///   - capacity: The most items the cap holds.
+        ///   - overflow: What happens when content reaches `capacity`.
         public init(_ capacity: Int, _ overflow: Overflow) {
             self.capacity = capacity
             self.overflow = overflow
         }
     }
 
-    // Server and QuakeC.
-    /// `MAX_EDICTS`: entities, world included.
+    /// The entities, world included (`MAX_EDICTS`).
     public let entities: Limit
-    /// `MAX_MODELS` and `MAX_SOUNDS`: precache slots.
+
+    /// The model precache slots (`MAX_MODELS`).
     public let models: Limit
+
+    /// The sound precache slots (`MAX_SOUNDS`).
     public let sounds: Limit
-    /// `MAX_STACK_DEPTH` and `LOCALSTACK_SIZE` in `pr_exec.c`.
+
+    /// The depth of QuakeC's call stack (`MAX_STACK_DEPTH` in `pr_exec.c`).
     public let callDepth: Limit
+
+    /// The size of QuakeC's local variable stack, in values (`LOCALSTACK_SIZE` in `pr_exec.c`).
     public let localStack: Limit
-    /// `MAX_DATAGRAM`, `NET_MAXMESSAGE` and the sign-on buffer.
+
+    /// The size of an unreliable datagram, in bytes (`MAX_DATAGRAM`).
     public let datagram: Limit
+
+    /// The size of a client's reliable message, in bytes (`NET_MAXMESSAGE`).
     public let reliableMessage: Limit
+
+    /// The size of the sign-on buffer, in bytes.
     public let signon: Limit
 
-    // Client.
-    /// `MAX_EDICTS` on the client, `MAX_STATIC_ENTITIES` and `MAX_VISEDICTS`.
+    /// The entities the client keeps, world included (`MAX_EDICTS` on the client).
     public let clientEntities: Limit
+
+    /// The static entities a level may create (`MAX_STATIC_ENTITIES`).
     public let staticEntities: Limit
+
+    /// The entities the client draws in one frame (`MAX_VISEDICTS`).
     public let visibleEntities: Limit
-    /// `MAX_PARTICLES`, `MAX_DLIGHTS`, `MAX_BEAMS` and `MAX_CHANNELS`.
+
+    /// The particles alive at once (`MAX_PARTICLES`).
     public let particles: Limit
+
+    /// The dynamic lights alive at once (`MAX_DLIGHTS`).
     public let dynamicLights: Limit
+
+    /// The lightning beams alive at once (`MAX_BEAMS`).
     public let beams: Limit
+
+    /// The sound channels playing at once (`MAX_CHANNELS`).
     public let soundChannels: Limit
-    /// `MAX_TEMP_ENTITIES`: beam segments drawn in one frame.
+
+    /// The beam segments drawn in one frame (`MAX_TEMP_ENTITIES`).
     public let temporaryEntities: Limit
-    /// `MAX_ENT_LEAFS`: the world leaves the server records an entity in, for visibility.
+
+    /// The world leaves the server records an entity in, for visibility (`MAX_ENT_LEAFS`).
     public let entityLeaves: Limit
 
-    // Software renderer.
-    /// `NUMSTACKEDGES`, `NUMSTACKSURFACES` and the span pool of `r_edge.c`.
+    /// The edges the software renderer's edge pool holds (`NUMSTACKEDGES` in `r_edge.c`).
     public let edges: Limit
+
+    /// The surfaces the software renderer's surface pool holds (`NUMSTACKSURFACES` in `r_edge.c`).
     public let surfaces: Limit
+
+    /// The spans the software renderer's span pool holds (`r_edge.c`).
     public let spans: Limit
 }
 
 extension EngineLimits {
-    /// WinQuake 1.09 (`quakedef.h`, `pr_exec.c`, `client.h`, `r_shared.h`, `r_part.c`, `sound.h`).
+    /// WinQuake 1.09's caps (`quakedef.h`, `pr_exec.c`, `client.h`, `r_shared.h`, `r_part.c`, `sound.h`).
+    ///
+    /// Each value is pinned by a test to the WinQuake constant it replaces.
     public static let classic = EngineLimits(
         entities: Limit(600, .hostError),
         models: Limit(256, .programError),
@@ -95,9 +159,10 @@ extension EngineLimits {
         surfaces: Limit(800, .truncate),
         spans: Limit(3000, .truncate))
 
-    /// vkQuake 1.37 (`quakedef.h`, `progs.h`, `net.h`, `client.h`, `r_part.c`, `q_sound.h`, `server.h`). Statics,
-    /// visible entities and sign-on buffers are reallocated as they fill; the software renderer's pools grow for
-    /// large maps from Phase 12.
+    /// vkQuake 1.37's caps (`quakedef.h`, `progs.h`, `net.h`, `client.h`, `r_part.c`, `q_sound.h`, `server.h`).
+    ///
+    /// Statics, visible entities and sign-on buffers are reallocated as they fill; the software renderer's
+    /// pools grow for large maps from Phase 12.
     public static let extended = EngineLimits(
         entities: Limit(32000, .hostError),
         models: Limit(8192, .programError),

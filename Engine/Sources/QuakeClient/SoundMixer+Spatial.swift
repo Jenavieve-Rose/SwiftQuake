@@ -5,6 +5,10 @@
 import QuakeFoundation
 
 /// One mono stream the app positions in 3D.
+///
+/// The mixer owns a fixed set of voices (see ``SoundMixer/setSpatialVoices(_:)``). It gives a voice to
+/// each of the loudest world sounds, paints that sound's channel into the voice's own buffer, and updates
+/// the voice's direction every frame so the app can place it around the listener.
 struct SpatialVoice: Sendable {
     /// The mixer channel painting on this voice.
     var channel: Int?
@@ -19,11 +23,12 @@ extension SoundMixer {
     /// Voices beyond this many cost more than they add: Quake rarely has more sounds in earshot.
     public static let maximumSpatialVoices = 32
 
-    /// How many spatial voices the mixer paints: 0 for WinQuake's stereo mix.
-    public var spatialVoiceCount: Int { voices.count }
-
-    /// Switches spatial sound on with `count` voices, or off with 0. Every channel is re-panned at the next
-    /// update; sounds already painted ahead play out as they were.
+    /// Switches spatial sound on with `count` voices, or off with 0.
+    ///
+    /// Every channel is re-panned at the next update; sounds already painted ahead play out as they were.
+    /// Nothing changes when `count` equals the number of voices now.
+    ///
+    /// - Parameter count: The number of voices, clamped to 0 through ``maximumSpatialVoices``.
     public mutating func setSpatialVoices(_ count: Int) {
         let count = min(max(count, 0), Self.maximumSpatialVoices)
         guard count != voices.count else { return }
@@ -81,8 +86,11 @@ extension SoundMixer {
         }
     }
 
-    /// `origin` seen from the listener as a unit vector: right, up, ahead. Straight ahead when it is the
-    /// listener's own place.
+    /// Returns `origin` seen from the listener as a unit vector: right, up, ahead.
+    ///
+    /// - Parameter origin: A position in the world.
+    /// - Returns: The unit vector from the listener to `origin` in the listener's own axes, or straight
+    ///   ahead (0, 0, 1) when `origin` is the listener's own place.
     func direction(of origin: SIMD3<Float>) -> SIMD3<Float> {
         let offset = origin - listener.origin
         let local = SIMD3(
@@ -91,7 +99,13 @@ extension SoundMixer {
         return length > 0 ? local / length : SIMD3(0, 0, 1)
     }
 
-    /// Each painting voice's block, scaled by the volume and clipped to 16 bits as the stereo mix is.
+    /// Writes each painting voice's block to the sink, scaled by the volume and clipped to 16 bits as the
+    /// stereo mix is.
+    ///
+    /// - Parameters:
+    ///   - painting: The indices of the voices that have a channel this block.
+    ///   - blockEnd: The paint time at which the block ends.
+    ///   - sink: Where each voice's mono samples are written.
     mutating func transferVoices(_ painting: [Int], until blockEnd: Int, into sink: inout some MixedAudioSink) {
         let scale = Int32(settings.volume * 256)
         let count = blockEnd - paintedTime

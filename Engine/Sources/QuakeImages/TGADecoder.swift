@@ -4,8 +4,21 @@
 // palette reads entry 0, and bytes past the end of the file read as zero.
 import Foundation
 
+/// A decoder for TGA files that behaves like stb_image's, quirks included.
+///
+/// vkQuake decodes its external textures with stb_image, so replacement textures must come out the same here.
+/// ``ImageDecoders`` calls ``accepts(_:)`` to sniff a file and ``decode(_:)`` to read it. Reads past the end of the
+/// data return zero instead of failing, as stb's do.
+///
+/// ```swift
+/// if TGADecoder.accepts(bytes), let image = TGADecoder.decode(bytes) { use(image) }
+/// ```
 enum TGADecoder {
-    /// `stbi__tga_test`: whether the header describes a TGA stb_image accepts.
+    /// Returns `true` if the header describes a TGA that stb_image accepts, as `stbi__tga_test` does;
+    /// otherwise, `false`.
+    ///
+    /// - Parameter bytes: The file's contents.
+    /// - Returns: Whether the colour type, image type, size and bit depth are ones the loader handles.
     static func accepts(_ bytes: [UInt8]) -> Bool {
         var reader = LenientReader(bytes)
         reader.skip(1)
@@ -27,7 +40,13 @@ enum TGADecoder {
         return [8, 15, 16, 24, 32].contains(bitsPerPixel)
     }
 
-    /// `stbi__tga_get_comp`: the components a pixel decodes to, and whether it is packed 5-5-5.
+    /// Returns how many components a pixel decodes to and whether it is packed 5-5-5, as `stbi__tga_get_comp`
+    /// does.
+    ///
+    /// - Parameters:
+    ///   - bitsPerPixel: The pixel size in bits from the header (the palette entry size for an indexed image).
+    ///   - isGrey: Whether the image type is greyscale, which makes a 16-bit pixel grey plus alpha.
+    /// - Returns: The component count and the 5-5-5 flag, or `nil` for an unsupported depth.
     private static func components(bitsPerPixel: Int, isGrey: Bool) -> (count: Int, isRGB16: Bool)? {
         switch bitsPerPixel {
         case 8: (1, false)
@@ -38,7 +57,17 @@ enum TGADecoder {
         }
     }
 
-    /// `stbi__tga_load` followed by stb's conversion to four components.
+    /// Returns the image a TGA file holds, as `stbi__tga_load` followed by stb's conversion to four components.
+    ///
+    /// Handles uncompressed and run-length-encoded, indexed, colour and grey images, either way up. A size that
+    /// the file couldn't possibly fill is refused before anything is allocated.
+    ///
+    /// ```swift
+    /// let image = TGADecoder.decode(bytes)  // `.format == .rgba`, bytes in R, G, B, A order
+    /// ```
+    ///
+    /// - Parameter bytes: The file's contents.
+    /// - Returns: The image in RGBA, or `nil` when the header is unsupported or its size is invalid.
     static func decode(_ bytes: [UInt8]) -> DecodedImage? {
         var reader = LenientReader(bytes)
         let idLength = reader.byte()
@@ -135,13 +164,24 @@ enum TGADecoder {
             width: width, height: height, format: .rgba, pixels: expandToRGBA(data, components: components))
     }
 
-    /// `stbi__tga_read_rgb16`: five bits per channel, scaled to 0...255 by integer division.
+    /// Reads a packed 5-5-5 pixel, as `stbi__tga_read_rgb16` does, scaling each channel to 0...255 by integer
+    /// division.
+    ///
+    /// - Parameter reader: The reader, advanced by two bytes.
+    /// - Returns: The red, green and blue values.
     private static func rgb16(_ reader: inout LenientReader) -> [UInt8] {
         let value = reader.littleEndian16()
         return [10, 5, 0].map { shift in UInt8(((value >> shift) & 31) * 255 / 31) }
     }
 
-    /// `stbi__convert_format` to four components: grey is copied to red, green and blue; missing alpha is 255.
+    /// Returns `data` converted to four components, as `stbi__convert_format` does.
+    ///
+    /// Grey is copied to red, green and blue; missing alpha is 255.
+    ///
+    /// - Parameters:
+    ///   - data: The pixels, `components` bytes each, in R, G, B (, A) or grey (, A) order.
+    ///   - components: The number of bytes per pixel in `data`, from 1 to 4.
+    /// - Returns: The pixels as red, green, blue and alpha.
     static func expandToRGBA(_ data: [UInt8], components: Int) -> [UInt8] {
         guard components != 4 else { return data }
         var rgba: [UInt8] = []

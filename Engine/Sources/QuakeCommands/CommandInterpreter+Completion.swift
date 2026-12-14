@@ -2,8 +2,19 @@
 // Follows id Software's WinQuake cmd.c (Cmd_CompleteCommand) and cvar.c (Cvar_CompleteVariable).
 
 extension CommandInterpreter {
-    /// The console's tab completion: a command whose name starts with `partial`, else a variable's. Commands
-    /// are searched in name order (WinQuake searched newest first); variables newest first, as in C.
+    /// Returns the first command or variable whose name starts with `partial`, for tab completion.
+    ///
+    /// Commands (built-in and registered) are searched first, in name order; WinQuake searched them newest
+    /// first. Variables are searched newest first, as in C. The match ignores case and returns the name as
+    /// it was registered for a variable, or in lower case for a command.
+    ///
+    /// ```swift
+    /// let interpreter = CommandInterpreter()
+    /// let name = interpreter.completion(of: "sens")  // "sensitivity"
+    /// ```
+    ///
+    /// - Parameter partial: The text typed so far. An empty string completes to nothing.
+    /// - Returns: The completed name, or `nil` when `partial` is empty or nothing starts with it.
     public func completion(of partial: String) -> String? {
         guard !partial.isEmpty else { return nil }
         let prefix = partial.lowercased()

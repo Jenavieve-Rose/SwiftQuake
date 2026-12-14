@@ -61,6 +61,17 @@ struct ModelTests {
         expectMalformed(file: "group.mdl") { try AliasModel(data: outOfRange, file: "group.mdl") }
     }
 
+    @Test("Only a sync type of 1 is random, as WinQuake tests it; the remaster's mg3 has models with others")
+    func aliasSyncTypes() throws {
+        // The header holds the signature, version, scale, origin, radius, eye position and six counts first.
+        let offset = 72
+        for (code, expected) in [(Int32(0), AliasModel.SyncType.synchronized), (1, .random), (.min, .synchronized)] {
+            var data = Self.groupedAliasModel().data
+            withUnsafeBytes(of: code.littleEndian) { data.replaceSubrange(offset..<offset + 4, with: $0) }
+            #expect(try AliasModel(data: data, file: "sync.mdl").syncType == expected)
+        }
+    }
+
     @Test("Sprites decode frame groups")
     func spriteGroups() throws {
         var spr = ByteBuilder()

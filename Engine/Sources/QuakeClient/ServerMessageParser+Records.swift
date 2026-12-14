@@ -6,9 +6,18 @@ import QuakeFoundation
 extension ServerMessageParser {
     /// The most precache entries a server may send, slot 0 included (`MAX_MODELS`, `MAX_SOUNDS`).
     public static let maximumPrecacheCount = 256
+
     /// Precache paths are copied into 64-byte buffers (`MAX_QPATH`).
     public static let maximumPathLength = 63
 
+    /// Reads a compact entity update after its first command byte.
+    ///
+    /// The byte's low seven bits are the first flags. If they include `.moreBits`, a second byte holds
+    /// the next eight. Only the fields the flags name follow (`CL_ParseUpdate`).
+    ///
+    /// - Parameter lowFlags: The command byte with the high bit cleared.
+    /// - Returns: The update, with `nil` for every field that wasn't sent.
+    /// - Throws: ``ProtocolViolation`` when the bytes run out.
     mutating func entityUpdate(lowFlags: UInt16) throws(ProtocolViolation) -> EntityUpdate {
         var flags = UpdateFlags(rawValue: lowFlags).union(.signal)
         if flags.contains(.moreBits) { flags.formUnion(UpdateFlags(rawValue: UInt16(try byte()) << 8)) }
@@ -27,6 +36,10 @@ extension ServerMessageParser {
         return update
     }
 
+    /// Reads a full entity state, as in a baseline (`CL_ParseBaseline`).
+    ///
+    /// - Returns: The state, with no effects.
+    /// - Throws: ``ProtocolViolation`` when the bytes run out.
     mutating func entityState() throws(ProtocolViolation) -> EntityState {
         var state = EntityState()
         state.model = try byte()
@@ -40,6 +53,10 @@ extension ServerMessageParser {
         return state
     }
 
+    /// Reads the fields of `svc_clientdata` that its flags word says are present.
+    ///
+    /// - Returns: The player state; absent optional fields keep their defaults.
+    /// - Throws: ``ProtocolViolation`` when the bytes run out.
     mutating func clientData() throws(ProtocolViolation) -> ClientData {
         let flags = ClientDataFlags(rawValue: try unsignedShort())
         var data = ClientData()
@@ -63,6 +80,12 @@ extension ServerMessageParser {
         return data
     }
 
+    /// Reads the fields of `svc_serverinfo`: the protocol, player count, game type, level name and the
+    /// model and sound precache lists.
+    ///
+    /// - Returns: The level's description.
+    /// - Throws: ``ProtocolViolation`` when the protocol differs, the player count isn't 1 to
+    ///   ``maximumClients``, a list or a path is too long, or the bytes run out.
     mutating func serverInfo() throws(ProtocolViolation) -> ServerInfo {
         _ = try protocolNumber()
         var info = ServerInfo()
@@ -77,7 +100,12 @@ extension ServerMessageParser {
         return info
     }
 
-    /// A list of paths ended by an empty string, returned with the empty slot 0 in front.
+    /// Reads a list of paths ended by an empty string, and returns it with the empty slot 0 in front.
+    ///
+    /// - Parameter kind: The word for the list's contents, used in error messages: `"model"` or `"sound"`.
+    /// - Returns: The paths, with an empty string at index 0 and the first path at index 1.
+    /// - Throws: ``ProtocolViolation`` when the list reaches ``maximumPrecacheCount`` entries, a path is
+    ///   longer than ``maximumPathLength``, or the bytes run out.
     private mutating func precacheList(kind: String) throws(ProtocolViolation) -> [String] {
         var names = [""]
         while true {
@@ -93,6 +121,11 @@ extension ServerMessageParser {
         }
     }
 
+    /// Reads a `svc_sound` packet: a flags byte, the optional volume and attenuation, then the channel,
+    /// sound and origin (`CL_ParseStartSoundPacket`).
+    ///
+    /// - Returns: The sound, with the default volume and attenuation where the flags leave them out.
+    /// - Throws: ``ProtocolViolation`` when the bytes run out.
     mutating func soundStart() throws(ProtocolViolation) -> SoundStart {
         let fields = SoundFieldFlags(rawValue: UInt8(try byte()))
         var sound = SoundStart()
@@ -106,6 +139,11 @@ extension ServerMessageParser {
         return sound
     }
 
+    /// Reads a `svc_temp_entity` message: a kind byte and the fields that kind carries (`CL_ParseTEnt`).
+    ///
+    /// - Returns: The effect.
+    /// - Throws: ``ProtocolViolation`` when the kind is unknown, a coloured explosion's colour range is
+    ///   empty, or the bytes run out.
     mutating func temporaryEntity() throws(ProtocolViolation) -> TemporaryEntity {
         let code = try byte()
         guard let kind = TemporaryEntityKind(rawValue: UInt8(code)) else {

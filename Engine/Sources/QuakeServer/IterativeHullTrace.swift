@@ -6,14 +6,36 @@ import QuakeAssets
 
 extension ClipHull {
     /// What `Q1BSP_RecursiveHullTrace` reports for one part of a sweep.
+    ///
+    /// ``iterate(_:startFraction:endFraction:_:_:whole:_:)`` returns one for each part of the move it visits, and
+    /// uses the near part's value to decide whether the far part needs visiting.
     private enum Reach {
+        /// The part of the move is in open space or a liquid.
         case empty
+
+        /// The part of the move is inside a solid or clip leaf.
         case solid
+
+        /// The move hit a surface in this part, and the result holds the impact.
         case impact
     }
 
-    /// vkQuake's sweep (ledger L11): FTE's trace, which splits a move at the actual crossing points and
-    /// measures the final impact against the whole move. Solid and clip contents stop it (`CONTENTMASK_ANYSOLID`).
+    /// Returns the first point where a box moving along a line hits the hull, using vkQuake's sweep (ledger L11).
+    ///
+    /// This is FTE's trace, which splits a move at the actual crossing points and measures the final impact
+    /// against the whole move. Solid and clip contents stop it (`CONTENTMASK_ANYSOLID`). The extended profile
+    /// uses it in place of WinQuake's `SV_RecursiveHullCheck`.
+    ///
+    /// ```swift
+    /// let trace = hull.iterativeTrace(from: origin, to: origin + velocity * frameTime)
+    /// if trace.fraction < 1 { velocity = .zero }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - start: The box's origin before the move, in hull space.
+    ///   - end: The box's origin after the move if nothing is in the way.
+    /// - Returns: The trace: how far the move got as a fraction, where it stopped, the plane it hit, and what
+    ///   the move passed through.
     func iterativeTrace(from start: SIMD3<Float>, to end: SIMD3<Float>) -> TraceResult {
         var result = TraceResult(endPosition: end)
         if start == end {
@@ -25,9 +47,21 @@ extension ClipHull {
         return result
     }
 
+    /// Returns `true` if a leaf with these contents stops a move; otherwise, `false`.
+    ///
+    /// - Parameter contents: The leaf's contents.
+    /// - Returns: Whether the contents are solid or clip.
     private static func stops(_ contents: BSPContents) -> Bool { contents == .solid || contents == .clip }
 
-    /// The leaf branch of `Q1BSP_RecursiveHullTrace`, also the point test of `SV_RecursiveHullCheck`.
+    /// Updates `result` for a leaf and reports what the leaf is.
+    ///
+    /// This is the leaf branch of `Q1BSP_RecursiveHullTrace`, and also the point test of
+    /// `SV_RecursiveHullCheck`.
+    ///
+    /// - Parameters:
+    ///   - contents: The leaf's contents.
+    ///   - result: The trace to update: its solid, open and water flags.
+    /// - Returns: ``Reach/solid`` for a leaf that stops the move; otherwise, ``Reach/empty``.
     @discardableResult
     private static func recordIterativeLeaf(_ contents: BSPContents, in result: inout TraceResult) -> Reach {
         if stops(contents) {
@@ -43,7 +77,22 @@ extension ClipHull {
         return .empty
     }
 
-    /// `Q1BSP_RecursiveHullTrace`.
+    /// Traces one part of a move down the clip tree, as `Q1BSP_RecursiveHullTrace` does.
+    ///
+    /// It walks down while both ends of the part are on the same side of a node's plane. At a node the part
+    /// crosses, it splits the part where the whole move crosses the plane, visits the near side, and visits the
+    /// far side only if the near side was empty. A far side that is solid gives the impact, measured against
+    /// the whole move and backed off by ``ClipHull/surfaceEpsilon``.
+    ///
+    /// - Parameters:
+    ///   - child: The tree position to start from.
+    ///   - startFraction: How far along the whole move this part begins, from 0 to 1.
+    ///   - endFraction: How far along the whole move this part ends, from 0 to 1.
+    ///   - start: Where this part of the move begins.
+    ///   - end: Where this part of the move ends.
+    ///   - whole: The start and end of the entire move.
+    ///   - result: The trace to fill in as the walk finds contents and an impact.
+    /// - Returns: What this part of the move reached.
     private func iterate(
         _ child: ClipChild, startFraction: Float, endFraction: Float, _ start: SIMD3<Float>, _ end: SIMD3<Float>,
         whole: (start: SIMD3<Float>, end: SIMD3<Float>), _ result: inout TraceResult
@@ -97,12 +146,28 @@ extension ClipHull {
         return .impact
     }
 
-    /// `VectorInterpolate`: `a + (b - a) * t`, in single precision.
+    /// Returns the point a fraction of the way from `a` to `b`, as `VectorInterpolate` does.
+    ///
+    /// The result is `a + (b - a) * t`, in single precision.
+    ///
+    /// - Parameters:
+    ///   - a: The start point.
+    ///   - t: The fraction of the way to `b`; 0 gives `a` and 1 gives `b`.
+    ///   - b: The end point.
+    /// - Returns: The interpolated point.
     private static func interpolate(_ a: SIMD3<Float>, _ t: Float, _ b: SIMD3<Float>) -> SIMD3<Float> {
         SIMD3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
     }
 
-    /// `DoublePrecisionDotProduct (normal, point) - dist`, rounded once to float.
+    /// Returns how far a point is in front of a plane, computed in double precision.
+    ///
+    /// The value is `DoublePrecisionDotProduct (normal, point) - dist`, rounded once to float.
+    ///
+    /// - Parameters:
+    ///   - normal: The plane's normal.
+    ///   - distance: The plane's distance from the origin along `normal`.
+    ///   - point: The point to measure.
+    /// - Returns: The signed distance, positive in front of the plane.
     private static func doubleDistance(_ normal: SIMD3<Float>, _ distance: Float, _ point: SIMD3<Float>) -> Float {
         let dot =
             Double(normal.x) * Double(point.x) + Double(normal.y) * Double(point.y)
@@ -112,7 +177,12 @@ extension ClipHull {
 }
 
 extension HullPlane {
+    /// Returns how far a point is in front of the plane, for choosing a side at a clip node.
+    ///
     /// vkQuake's node test: one coordinate for an axial plane, otherwise a double dot product.
+    ///
+    /// - Parameter point: The point to measure.
+    /// - Returns: The signed distance, positive in front of the plane.
     func doubleDistance(to point: SIMD3<Float>) -> Float {
         if let axis { return point[axis] - distance }
         let dot =
@@ -121,7 +191,13 @@ extension HullPlane {
         return Float(dot - Double(distance))
     }
 
-    /// vkQuake's crossing test against the whole move: one coordinate, otherwise `DotProduct` in single precision.
+    /// Returns how far a point is in front of the plane, for finding where the whole move crosses it.
+    ///
+    /// vkQuake's crossing test against the whole move: one coordinate, otherwise `DotProduct` in single
+    /// precision.
+    ///
+    /// - Parameter point: The point to measure.
+    /// - Returns: The signed distance, positive in front of the plane.
     func signedDistanceInFloat(to point: SIMD3<Float>) -> Float {
         if let axis { return point[axis] - distance }
         return normal.x * point.x + normal.y * point.y + normal.z * point.z - distance

@@ -6,22 +6,52 @@ import QuakeFoundation
 import QuakeHost
 import QuakeSoftwareRenderer
 
-/// Plays a level's encounter (run forward, fire from the 61st frame) and, every tenth frame, draws the player's
-/// view and the level alone from the same point facing the four compass directions, at 320 by 200 and at 1600 by
-/// 1200. Each line names the checkpoint, how many pixels of the 3D view no surface covered, and how many faces,
-/// brush pieces and spans a full pool dropped. WinQuake's rasterizer leaves the odd one-pixel seam between faces
-/// at high resolutions on id1 maps too; a pool refusal is what a capacity limit would add.
+/// Plays a level's encounter (run forward, fire from the 61st frame) and, every tenth frame, draws the
+/// player's view and the level alone from the same point facing the four compass directions, at 320 by 200
+/// and at 1600 by 1200.
+///
+/// Each line names the checkpoint, how many pixels of the 3D view no surface covered, and how many faces,
+/// brush pieces and spans a full pool dropped. WinQuake's rasterizer leaves the odd one-pixel seam between
+/// faces at high resolutions on id1 maps too; a pool refusal is what a capacity limit would add.
+///
+/// `ToolCommand` makes one for the `undrawn` command. ``run(assets:)`` plays the level and returns the report,
+/// and the caller prints it. At the end of the report one `pools` line for each renderer gives the sizes of
+/// its edge, surface and brush-edge pools.
+///
+/// ```swift
+/// let capture = UndrawnCapture(map: "e1m1", profile: nil)
+/// let report = try capture.run(assets: assets)
+/// ```
 struct UndrawnCapture {
+    /// The screen sizes each view is drawn at: WinQuake's classic 320 by 200 and 1600 by 1200.
     static let modes = [ScreenGeometry.classic, ScreenGeometry(width: 1600, height: 1200)]
+
+    /// How many played frames pass between checkpoints.
     static let checkpointInterval = 10
 
+    /// The error thrown when the scripted play can't finish.
+    ///
+    /// The command line prints its ``description`` and exits with a failure.
     struct Failure: Error, CustomStringConvertible {
+        /// The reason, as the session reported it or as ``run(assets:)`` words it.
         let description: String
     }
 
+    /// The map to play, such as `e1m1`.
     let map: String
+
+    /// The engine profile to play under, or `nil` for the default.
     let profile: EngineProfile?
 
+    /// Plays the map and returns the capture's report.
+    ///
+    /// The report has one line for each checkpoint, view and screen size, and a closing `pools` line for each
+    /// renderer.
+    ///
+    /// - Parameter assets: The game's assets.
+    /// - Returns: The report, one tab-separated line at a time.
+    /// - Throws: ``Failure`` when the session reports an error or doesn't sign on in time, or an error from
+    ///   starting the session or drawing a frame.
     func run(assets: GameAssets) throws -> String {
         var session = try ScriptedPlay.retailSession(assets: assets, map: map, profile: profile)
         // The player's view and the level-alone views each keep their own renderers: a renderer files the static
@@ -56,6 +86,19 @@ struct UndrawnCapture {
         return report
     }
 
+    /// Draws a checkpoint's views in every renderer and returns their lines of the report.
+    ///
+    /// The player's view goes to the `view` renderers. The level alone seen from the player's position facing
+    /// each compass direction goes to the `level` renderers. At the first checkpoint a control view from far
+    /// above the level is added, which must report every pixel as undrawn.
+    ///
+    /// - Parameters:
+    ///   - frame: The render frame to draw.
+    ///   - number: The count of played frames at this checkpoint.
+    ///   - renderers: Each renderer with the kind of view it draws, `view` or `level`.
+    /// - Returns: One line for each view and screen size: the map, `number`, the view's name, the size, the
+    ///   undrawn pixel count and the pool refusal count.
+    /// - Throws: An error from building a level-only frame.
     private func checkpoint(
         _ frame: RenderFrame, number: Int, renderers: [(String, SoftwareRenderer)]
     ) throws -> String {

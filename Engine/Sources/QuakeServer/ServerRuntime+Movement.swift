@@ -6,8 +6,26 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_WalkMove`: a player's move. When a wall stops it, the move is tried again 18 units
-    /// higher and then pressed back down, which climbs stairs.
+    /// Moves a walking entity through its velocity for one frame, climbing steps, as `SV_WalkMove` does.
+    ///
+    /// The entity first flies along its velocity for the frame time. When a wall stops it and it was on the
+    /// ground (or in water), the move is tried again from the old origin, 18 units higher (``stepHeight``),
+    /// with the vertical velocity removed. The entity is then pressed back down (see `pressDown`), which is how
+    /// players climb stairs. The step is skipped for entities that aren't `walk` movers, when the `noStep`
+    /// setting is non-zero, and while the entity is in a water jump.
+    ///
+    /// Under the classic profile, if the raised move is blocked and ends where it started, the entity is
+    /// considered stuck and an unstick move is tried (`SV_TryUnstick`). The extended profile skips this, as
+    /// vkQuake does whenever its QuakeC extensions are on, which is always (ledger L14).
+    ///
+    /// ```swift
+    /// try walkMove(entity, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to move.
+    ///   - machine: The virtual machine whose entities and globals the move reads and writes.
+    /// - Throws: `VirtualMachineError.Fault` when a QuakeC touch function that the move triggers faults.
     mutating func walkMove(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         var flags = machine.entities.flags(entity, fields)
         let wasOnGround = flags.contains(.onGround)
@@ -48,8 +66,19 @@ extension ServerRuntime {
         try pressDown(entity, by: downMove, orRestore: (noStepOrigin, noStepVelocity), machine: &machine)
     }
 
-    /// The end of a stair climb: press back down. Landing on a floor keeps the climb; anything
-    /// else restores the plain move.
+    /// Presses an entity back down at the end of a stair climb.
+    ///
+    /// Landing on a floor keeps the climb, and a solid BSP entity then gets the `onGround` flag and its
+    /// ground entity. Anything else restores the move made without the step.
+    ///
+    /// - Parameters:
+    ///   - entity: The entity that has just stepped up.
+    ///   - move: The push, in world units, with only a `z` component: down by the step height, plus
+    ///     the old vertical velocity times the frame time.
+    ///   - plainMove: The origin and velocity the entity had after the move that wasn't raised, restored when
+    ///     the push doesn't land on a floor.
+    ///   - machine: The virtual machine whose entities the push changes.
+    /// - Throws: `VirtualMachineError.Fault` when a QuakeC touch function that the push triggers faults.
     private mutating func pressDown(
         _ entity: EntityID, by move: SIMD3<Float>, orRestore plainMove: (origin: SIMD3<Float>, velocity: SIMD3<Float>),
         machine: inout VirtualMachine
@@ -69,7 +98,19 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_Physics_Noclip`: flies through everything.
+    /// Moves an entity that flies through everything, as `SV_Physics_Noclip` does.
+    ///
+    /// The entity thinks first. If it still exists, its angles and origin advance by their velocities
+    /// times the frame time, and it is linked without touching triggers.
+    ///
+    /// ```swift
+    /// try runNoClip(entity, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to move.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when the entity's think function faults.
     mutating func runNoClip(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard try runThink(entity, machine: &machine) else { return }
         let scale = Float(frameTime)
@@ -80,7 +121,23 @@ extension ServerRuntime {
         try link(entity, touchingTriggers: false, machine: &machine)
     }
 
-    /// `SV_Physics_Toss`: grenades, gibs and other thrown things, including fly and bounce.
+    /// Moves a thrown, bouncing or flying entity, as `SV_Physics_Toss` does.
+    ///
+    /// This runs grenades, gibs and other thrown things, and entities with the `fly`, `flyMissile` and
+    /// `bounce` move types. Unless the entity is on the ground, it thinks, takes gravity (all but the
+    /// flying types), and is pushed by its velocity. When it hits a surface its velocity is clipped
+    /// along the surface (with an overbounce of 1.5 for `bounce`, otherwise 1), and it comes to rest on a
+    /// floor that is flatter than ``floorNormal``. A bouncing entity only rests once its upward speed
+    /// is under 60.
+    ///
+    /// ```swift
+    /// try runToss(entity, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to move.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when a think or touch function faults.
     mutating func runToss(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard try runThink(entity, machine: &machine) else { return }
         guard !machine.entities.flags(entity, fields).contains(.onGround) else { return }  // At rest.
@@ -108,8 +165,20 @@ extension ServerRuntime {
         try checkWaterTransition(entity, machine: &machine)
     }
 
-    /// `SV_Physics_Step`: monsters fall under gravity until they land, then move only by their
-    /// own thinks.
+    /// Moves a monster-style entity, as `SV_Physics_Step` does.
+    ///
+    /// An entity that isn't on the ground, flying or swimming falls under gravity until it lands, and
+    /// plays a landing sound when it lands hard (its downward speed was more than a tenth of the
+    /// gravity setting). After that it moves only by its own think functions.
+    ///
+    /// ```swift
+    /// try runStep(entity, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to move.
+    ///   - machine: The virtual machine whose entities the move changes.
+    /// - Throws: `VirtualMachineError.Fault` when a think or touch function faults.
     mutating func runStep(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         // Freefall when not on the ground and not flying or swimming.
         if machine.entities.flags(entity, fields).isDisjoint(with: [.onGround, .fly, .swim]) {
@@ -129,8 +198,16 @@ extension ServerRuntime {
         try checkWaterTransition(entity, machine: &machine)
     }
 
-    /// `SV_CheckWaterTransition`: splashes when entering or leaving water. WinQuake stores the
-    /// contents in `waterlevel` on the way out, and that quirk stays.
+    /// Plays a splash when an entity enters or leaves water, as `SV_CheckWaterTransition` does.
+    ///
+    /// The first call for an entity only records the contents at its origin. After that the splash plays
+    /// whenever the entity's in-water state changes. WinQuake stores the contents in `waterlevel` on the
+    /// way out of the water, and that quirk stays.
+    ///
+    /// - Parameters:
+    ///   - entity: The entity to check.
+    ///   - machine: The virtual machine whose entities the check updates.
+    /// - Throws: `VirtualMachineError.Fault` when the sound can't be started.
     private mutating func checkWaterTransition(_ entity: EntityID, machine: inout VirtualMachine)
         throws(VirtualMachineError.Fault)
     {

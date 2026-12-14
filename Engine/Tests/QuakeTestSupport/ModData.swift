@@ -10,6 +10,11 @@ import Testing
 /// for. A test that needs a mod uses `.enabled(if: ModData.isAvailable(.ad), ModData.skipReason(.ad))` and the
 /// `.modData` tag; when the mod is absent or a different release, the test is skipped and says why.
 public enum ModData {
+    /// A community mod the parity suites use; its raw value is the name of its folder beside `id1`.
+    ///
+    /// ```swift
+    /// let folder = ModData.directory(.ad)
+    /// ```
     public enum Mod: String, CaseIterable, Sendable {
         /// Dimension of the Past (MachineGames, 2016), as shipped in the 2021 re-release.
         case dopa
@@ -46,12 +51,18 @@ public enum ModData {
         ],
     ]
 
-    /// The mod's folder beside the located `id1`, whether or not it is present.
+    /// Returns the mod's folder beside the located `id1`, whether or not it is present.
+    ///
+    /// - Parameter mod: The mod to find.
+    /// - Returns: The folder's URL, or `nil` when no retail `id1` was found.
     public static func directory(_ mod: Mod) -> URL? {
         RetailData.directory?.deletingLastPathComponent().appending(path: mod.rawValue, directoryHint: .isDirectory)
     }
 
-    /// Why the mod's tests cannot run, or `nil` when every pinned file is present and matches.
+    /// Returns why the mod's tests can't run, or `nil` when every pinned file is present and matches.
+    ///
+    /// - Parameter mod: The mod to check.
+    /// - Returns: A sentence naming the missing or mismatched file, or `nil` when the mod is usable.
     public static func problem(_ mod: Mod) -> String? {
         guard let folder = directory(mod) else { return "no retail id1 found, so no \(mod.rawValue) beside it" }
         for (path, expected) in (expectedDigests[mod] ?? [:]).sorted(by: { $0.key < $1.key }) {
@@ -65,9 +76,16 @@ public enum ModData {
         return nil
     }
 
+    /// Returns `true` if every pinned file of the mod is present and matches its digest; otherwise, `false`.
+    ///
+    /// - Parameter mod: The mod to check.
+    /// - Returns: Whether the mod's tests can run.
     public static func isAvailable(_ mod: Mod) -> Bool { problem(mod) == nil }
 
-    /// The comment a skipped test shows.
+    /// Returns the comment a skipped test shows.
+    ///
+    /// - Parameter mod: The mod the test needs.
+    /// - Returns: A comment saying the mod is needed beside `id1`, and why it isn't usable.
     public static func skipReason(_ mod: Mod) -> Comment {
         Comment(rawValue: "needs \(mod.rawValue) beside id1: " + (problem(mod) ?? "present"))
     }

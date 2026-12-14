@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The modern HUD follows vkQuake's statusbar.c (Sbar_DrawModern, Sbar_DrawSmallAmmoCounter) and draw.c's corner
+// The modern HUD follows vkQuake's sbar.c (Sbar_DrawModern, Sbar_DrawSmallAmmoCounter) and draw.c's corner
 // canvases (CANVAS_BOTTOMLEFT, CANVAS_BOTTOMRIGHT, CANVAS_TOPRIGHT, CANVAS_TOPLEFT): each group is laid out on a
 // 320 by 200 area pinned to one corner of the screen. vkQuake's Sbar_DrawPic adds the bar's 24 rows to every y;
 // the coordinates here include them. Only the Metal renderer offers it; the software renderer keeps WinQuake's bar.
@@ -10,17 +10,44 @@ import QuakeFoundation
 
 extension StatusBar {
     /// A 320 by 200 area pinned to a corner of the screen.
+    ///
+    /// Each group of the modern HUD is laid out inside one of these, with coordinates measured from the
+    /// area's top left corner, so the group keeps its place whatever the screen size. A corner is made by
+    /// ``bottomLeft``, ``bottomRight`` or ``topRight``.
+    ///
+    /// ```swift
+    /// let corner = bottomLeft
+    /// drawModernFace(at: Corner(x: corner.x + 20, y: corner.y + 159), into: &screen)
+    /// ```
     private struct Corner {
+        /// The canvas column of the area's left edge.
         let x: Int
+
+        /// The canvas row of the area's top edge.
         let y: Int
     }
 
+    /// The area pinned to the bottom left corner of the screen.
     private var bottomLeft: Corner { Corner(x: 0, y: screenHeight - 200) }
+
+    /// The area pinned to the bottom right corner of the screen.
     private var bottomRight: Corner { Corner(x: screenWidth - 320, y: screenHeight - 200) }
+
+    /// The area pinned to the top right corner of the screen.
     private var topRight: Corner { Corner(x: screenWidth - 320, y: 0) }
 
-    /// Sbar_DrawModern. `lines` 0 (viewsize 120) hides it; 24 (viewsize 110) leaves out the powerups, the
-    /// small ammunition counts and the weapons.
+    /// Draws the modern HUD: health, armour and powerups at the bottom left, ammunition and keys at the
+    /// bottom right, the weapons up the right edge and the frag list at the top left.
+    ///
+    /// Follows vkQuake's `Sbar_DrawModern` (`sbar.c`). A `lines` of 0 (viewsize 120) hides it; 24
+    /// (viewsize 110) leaves out the powerups, the small ammunition counts and the weapons. A dead player
+    /// sees the classic score bar instead.
+    ///
+    /// ```swift
+    /// bar.drawModern(into: &framebuffer)
+    /// ```
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawModern(into screen: inout IndexedFramebuffer) {
         if hud.stats[.health] <= 0 {
             // The score bar at the bottom centre, as the classic bar shows it.
@@ -40,6 +67,11 @@ extension StatusBar {
         if hud.scores.count(where: { !$0.name.isEmpty }) > 1 { drawFragList(into: &screen) }
     }
 
+    /// Draws the face, the health, the armour (or invulnerability) and, if asked, the powerups.
+    ///
+    /// - Parameters:
+    ///   - showsPowerups: A Boolean value that selects drawing the ring, suit, quad and pack items as well.
+    ///   - screen: The canvas to draw on.
     private func drawHealthAndArmor(showsPowerups: Bool, into screen: inout IndexedFramebuffer) {
         let corner = bottomLeft
         drawModernFace(at: Corner(x: corner.x + 20, y: corner.y + 159), into: &screen)
@@ -73,6 +105,12 @@ extension StatusBar {
         }
     }
 
+    /// Draws the current ammunition and its icon and, if asked, the four ammunition counts.
+    ///
+    /// - Parameters:
+    ///   - showsCounts: A Boolean value that selects drawing the small counts of shells, nails, rockets and
+    ///     cells.
+    ///   - screen: The canvas to draw on.
     private func drawAmmunition(showsCounts: Bool, into screen: inout IndexedFramebuffer) {
         let corner = bottomRight
         let ammo = hud.stats[.ammo]
@@ -99,7 +137,11 @@ extension StatusBar {
         }
     }
 
-    // Sigils then keys, right to left beside the ammunition.
+    /// Draws the sigils, then the keys, right to left beside the ammunition.
+    ///
+    /// - Parameters:
+    ///   - showsDetail: A Boolean value that selects the higher position used when the inventory is shown.
+    ///   - screen: The canvas to draw on.
     private func drawKeys(showsDetail: Bool, into screen: inout IndexedFramebuffer) {
         let corner = bottomRight
         let y = corner.y + (showsDetail ? 97 : 118) + 24
@@ -123,7 +165,9 @@ extension StatusBar {
         }
     }
 
-    // The weapons up the right edge; the one in hand stands further out, the others hang off the edge.
+    /// Draws the weapons up the right edge; the one in hand stands further out, the others hang off the edge.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     private func drawWeaponColumn(into screen: inout IndexedFramebuffer) {
         let corner = topRight
         let items = hud.items.rawValue
@@ -164,7 +208,9 @@ extension StatusBar {
         }
     }
 
-    // The players by frags at the top left, below the notify lines.
+    /// Draws up to eight players by frags at the top left, below the notify lines.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     private func drawFragList(into screen: inout IndexedFramebuffer) {
         var y = 40
         for slot in Self.rankedPlayers(hud.scores).prefix(8) {
@@ -184,7 +230,11 @@ extension StatusBar {
         }
     }
 
-    // Sbar_DrawFace without the classic bar's team colours.
+    /// Draws the player's face as the classic bar does, without its team colours.
+    ///
+    /// - Parameters:
+    ///   - corner: The canvas position of the face's top left.
+    ///   - screen: The canvas to draw on.
     private func drawModernFace(at corner: Corner, into screen: inout IndexedFramebuffer) {
         let items = hud.items
         let name: String
@@ -204,6 +254,14 @@ extension StatusBar {
         drawModernPicture(name, x: corner.x, y: corner.y, into: &screen)
     }
 
+    /// Draws a number of up to three big digits, right-aligned, clipped to the canvas.
+    ///
+    /// - Parameters:
+    ///   - number: The value to show; a negative value gets a minus sign.
+    ///   - x: The left edge of the three-digit field, in canvas pixels.
+    ///   - y: The top edge of the digits, in canvas pixels.
+    ///   - alternate: A Boolean value that selects the red digits (`anum_`) instead of the normal ones.
+    ///   - screen: The canvas to draw on.
     private func drawModernNumber(
         _ number: Int, x: Int, y: Int, alternate: Bool, into screen: inout IndexedFramebuffer
     ) {
@@ -218,6 +276,13 @@ extension StatusBar {
         }
     }
 
+    /// Draws a WAD picture with palette index 255 see-through, clipped to the canvas.
+    ///
+    /// - Parameters:
+    ///   - name: The picture's name in `gfx.wad`; nothing is drawn if there is none.
+    ///   - x: The picture's left edge, in canvas pixels.
+    ///   - y: The picture's top edge, in canvas pixels.
+    ///   - screen: The canvas to draw on.
     private func drawModernPicture(_ name: String, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
         guard let image = pictures.wadPicture(name) else { return }
         screen.drawClippedPicture(image, x: x, y: y, masked: true)

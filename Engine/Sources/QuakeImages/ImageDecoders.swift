@@ -6,8 +6,32 @@ import Foundation
 import ImageIO
 import QuakeFoundation
 
+/// The decoders for the image formats vkQuake reads beside WinQuake's own.
+///
+/// Each returns a ``DecodedImage`` that matches what vkQuake's `Image_LoadImage` returns for the same bytes, so
+/// a capture of either engine's pixels can be compared byte for byte. The type has no values; it only groups
+/// the functions. Callers usually reach them through the image lookup, which picks the decoder from the file's
+/// extension.
+///
+/// ```swift
+/// let image = try ImageDecoders.decodeSTB(file.contents, file: "textures/wall.png")
+/// ```
 public enum ImageDecoders {
-    /// stb_image as vkQuake builds it (PNG, JPEG and TGA only). The file's extension does not matter.
+    /// Returns the image in `data`, decoded as stb_image does in vkQuake's build (PNG, JPEG and TGA only).
+    ///
+    /// The format is chosen from the bytes, and the file's extension doesn't matter. The PNG and JPEG
+    /// signatures are tested before the TGA header.
+    ///
+    /// ```swift
+    /// let image = try ImageDecoders.decodeSTB(file.contents, file: path)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - data: The file's contents.
+    ///   - file: The file's name, for error messages.
+    /// - Returns: The decoded image, which is always four bytes a pixel.
+    /// - Throws: `MalformedDataError` when the bytes are not a PNG, JPEG or TGA image, or ImageIO can't decode
+    ///   a PNG or JPEG.
     public static func decodeSTB(_ data: Data, file: String) throws -> DecodedImage {
         let bytes = [UInt8](data)
         if bytes.starts(with: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || bytes.starts(with: [0xff, 0xd8]) {
@@ -19,8 +43,18 @@ public enum ImageDecoders {
         return image
     }
 
-    /// PNG and JPEG through ImageIO, read as stored: no colour management, 16-bit samples reduced to their high
-    /// byte, grey expanded to RGB and missing alpha set to 255, as stb_image returns four components.
+    /// Returns a PNG or JPEG decoded through ImageIO, read as stored.
+    ///
+    /// There is no colour management. 16-bit samples are reduced to their high byte, grey is expanded to RGB
+    /// and missing alpha is set to 255, as stb_image returns four components. Palette images that ImageIO
+    /// leaves indexed go through ``expandIndexed(_:samples:file:)``.
+    ///
+    /// - Parameters:
+    ///   - data: The file's contents.
+    ///   - file: The file's name, for error messages.
+    /// - Returns: The decoded image, in `.rgba` format.
+    /// - Throws: `MalformedDataError` when ImageIO can't decode the data, or its sample size or channel
+    ///   layout isn't one this reads.
     static func decodeSystem(_ data: Data, file: String) throws -> DecodedImage {
         func failure(_ reason: String) -> MalformedDataError {
             MalformedDataError(file: file, section: "image", offset: 0, reason: reason)
@@ -61,8 +95,17 @@ public enum ImageDecoders {
         return DecodedImage(width: width, height: height, format: .rgba, pixels: rgba)
     }
 
-    /// A palette PNG that ImageIO leaves indexed: each index looked up in the colour table, every pixel opaque
-    /// (ImageIO expands a palette with transparency itself).
+    /// Returns a palette PNG that ImageIO leaves indexed, with each index looked up in the colour table.
+    ///
+    /// Every pixel is opaque, because ImageIO expands a palette with transparency itself. An index past the
+    /// end of the table gives black.
+    ///
+    /// - Parameters:
+    ///   - image: The decoded image, with an 8-bit palette of RGB entries.
+    ///   - samples: The image's indices, `bytesPerRow` bytes for each row.
+    ///   - file: The file's name, for error messages.
+    /// - Returns: The image in `.rgba` format.
+    /// - Throws: `MalformedDataError` when the palette isn't 8 bits with RGB entries.
     private static func expandIndexed(_ image: CGImage, samples: Data, file: String) throws -> DecodedImage {
         guard let space = image.colorSpace, image.bitsPerPixel == 8, space.baseColorSpace?.numberOfComponents == 3
         else { throw MalformedDataError(file: file, section: "image", offset: 0, reason: "unsupported palette") }
@@ -81,8 +124,22 @@ public enum ImageDecoders {
         return DecodedImage(width: image.width, height: image.height, format: .rgba, pixels: rgba)
     }
 
-    /// `Image_LoadPCX`: version 5, RLE, 8 bits in one plane, a 768-byte palette at the end of the file; every pixel
-    /// opaque. Rows are `bytes_per_line` long and the padding is dropped.
+    /// Returns a PCX picture decoded as vkQuake's `Image_LoadPCX` does.
+    ///
+    /// The file must be version 5, run-length encoded, with 8 bits in one plane and a 768-byte palette at
+    /// the end. Every pixel is opaque. Rows are `bytes_per_line` long and the padding is dropped. A file
+    /// that claims a size its bytes can't encode is refused before anything is allocated.
+    ///
+    /// ```swift
+    /// let image = try ImageDecoders.decodePCX(file.contents, file: "gfx/logo.pcx")
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - data: The file's contents.
+    ///   - file: The file's name, for error messages.
+    /// - Returns: The picture, in `.rgba` format.
+    /// - Throws: `MalformedDataError` when the file is too short, isn't version 5, has the wrong encoding or
+    ///   bit depth, or has an impossible size.
     public static func decodePCX(_ data: Data, file: String) throws -> DecodedImage {
         let bytes = [UInt8](data)
         func failure(_ reason: String) -> MalformedDataError {
@@ -129,7 +186,17 @@ public enum ImageDecoders {
         return DecodedImage(width: width, height: height, format: .rgba, pixels: rgba)
     }
 
-    /// `Image_LoadLMP`: a width, a height and one palette index per pixel; `nil` unless the sizes add up exactly.
+    /// Returns a `.lmp` picture decoded as vkQuake's `Image_LoadLMP` does, or `nil` unless the sizes add up exactly.
+    ///
+    /// The file is a 32-bit little-endian width and height, then one palette index for each pixel.
+    ///
+    /// ```swift
+    /// let picture = ImageDecoders.decodeLMP(file.contents)
+    /// ```
+    ///
+    /// - Parameter data: The file's contents.
+    /// - Returns: The picture, in `.indexed` format, or `nil` when the file's length isn't 8 plus the width
+    ///   times the height.
     public static func decodeLMP(_ data: Data) -> DecodedImage? {
         let bytes = [UInt8](data)
         guard bytes.count >= 8 else { return nil }

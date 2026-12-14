@@ -7,14 +7,40 @@ import QuakeNetworking
 import QuakeVM
 
 /// How far vkQuake's prespawn has gone for one client (`sendsignon` and `signonidx`), under the extended profile.
+///
+/// The prespawn sends the level's baselines, static entities, ambient sounds and sign-on buffers to a joining
+/// client, a few at a time as its message has room. The client's slot holds one of these from the client's
+/// `prespawn` command until the last stage is flushed, and ``ServerRuntime/continuePrespawn(_:)`` advances it
+/// each frame. Moving to a new stage resets ``index`` to 0.
+///
+/// ```swift
+/// clients[index].prespawn = PrespawnProgress()  // starts at the baselines
+/// ```
 struct PrespawnProgress: Sendable, Equatable {
+    /// The part of the level data being sent, in the order the stages run.
+    ///
+    /// ``ServerRuntime/continuePrespawn(_:)`` finishes one stage before it starts the next, and a stage may
+    /// take several frames when the client's message fills up.
     enum Stage: Sendable, Equatable {
-        case baselines, statics, ambients, signon
+        /// The entity baselines.
+        case baselines
+
+        /// The static entities (`svc_spawnstatic`).
+        case statics
+
+        /// The ambient sounds (`svc_spawnstaticsound`).
+        case ambients
+
+        /// The sign-on buffers, ending with sign-on stage 2.
+        case signon
+
         /// Everything is written; the stage ends once the message goes out (`PRESPAWN_FLUSH`).
         case flush
     }
 
+    /// The stage the prespawn is in.
     var stage = Stage.baselines
+
     /// The next baseline, static, ambient sound or sign-on buffer to write.
     var index = 0
 }
@@ -23,8 +49,14 @@ extension ServerRuntime {
     /// The baseline, static and ambient stages stop once the message passes its size less this.
     static let prespawnMargin = 128
 
-    /// One frame of vkQuake's prespawn: as many baselines, statics, ambient sounds and sign-on buffers as fit in the
-    /// client's message, then sign-on stage 2. What does not fit waits for a later frame.
+    /// Writes one frame of vkQuake's prespawn to a client's message.
+    ///
+    /// It writes as many baselines, statics, ambient sounds and sign-on buffers as fit in the client's message,
+    /// then sign-on stage 2. What doesn't fit waits for a later frame. Statics and ambient sounds beyond the
+    /// client's model and sound limits are skipped. Only a local client gets several sign-on buffers in one
+    /// frame. Does nothing if the client has no prespawn in progress.
+    ///
+    /// - Parameter index: The client's index in `clients`.
     mutating func continuePrespawn(_ index: Int) {
         guard var progress = clients[index].prespawn else { return }
         var message = clients[index].message
@@ -80,7 +112,11 @@ extension ServerRuntime {
         clients[index].prespawn = progress
     }
 
-    /// `svc_spawnstatic` in protocol 15.
+    /// Writes an `svc_spawnstatic` message in protocol 15.
+    ///
+    /// - Parameters:
+    ///   - state: The static entity to describe.
+    ///   - message: The message to append to.
     private static func writeStatic(_ state: StaticEntityState, to message: inout NetworkMessageWriter) {
         message.write(ServerCommand.spawnStatic.rawValue)
         message.write(UInt8(truncatingIfNeeded: state.modelIndex))
@@ -93,12 +129,16 @@ extension ServerRuntime {
         }
     }
 
-    /// `svc_spawnstaticsound`, with volume and attenuation clamped to a byte.
+    /// Writes an `svc_spawnstaticsound` message, with volume and attenuation clamped to a byte.
+    ///
+    /// - Parameters:
+    ///   - sound: The ambient sound to describe.
+    ///   - message: The message to append to.
     private static func writeAmbient(_ sound: AmbientSound, to message: inout NetworkMessageWriter) {
         message.write(ServerCommand.spawnStaticSound.rawValue)
         for axis in 0..<3 { message.writeCoordinate(converting: sound.origin[axis]) }
         message.write(UInt8(sound.soundIndex))
-        message.write(UInt8(min(max(sound.volume * 255, 0), 255)))
-        message.write(UInt8(min(max(sound.attenuation * 64, 0), 255)))
+        message.write(UInt8(truncatingIfNeeded: min(max(sound.volume * 255, 0), 255).truncatedToInt32))
+        message.write(UInt8(truncatingIfNeeded: min(max(sound.attenuation * 64, 0), 255).truncatedToInt32))
     }
 }

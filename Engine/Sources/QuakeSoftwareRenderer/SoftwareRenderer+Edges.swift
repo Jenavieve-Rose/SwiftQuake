@@ -4,34 +4,94 @@
 import QuakeFoundation
 
 /// The globals R_EmitEdge and R_ClipEdge share between the edges of one face.
+///
+/// The renderer keeps one of these. ``SoftwareRenderer/renderFace(_:clipFlags:)`` and
+/// ``SoftwareRenderer/renderBrushModelFace(_:firstEdge:clipFlags:)`` reset the per-face fields before each
+/// face, then feed the face's edges through ``SoftwareRenderer/clipEdge(_:_:planes:)``. The edges are
+/// clipped against the frustum and projected, and the state carries what one edge leaves for the next: the
+/// last projected vertex, the nearest depth, and where the outline crossed the left and right planes, so
+/// that the outline can be closed along them afterwards.
+///
+/// ```swift
+/// emitter.leftClipped = false
+/// emitter.rightClipped = false
+/// clipEdge(start, end, planes: clipFlags)
+/// makesLeftEdge = makesLeftEdge || emitter.leftClipped
+/// ```
 struct EdgeEmitterState: Sendable {
-    /// The last projected vertex, reused as the next edge's first when the edges chain (`r_u1`…).
+    /// A Boolean value that indicates whether the last projected vertex can start the next edge.
+    ///
+    /// When edges chain end to start, the next edge reuses the stored vertex (`r_u1`…) instead of
+    /// projecting it again.
     var lastVertexValid = false
+
+    /// The screen column of the last projected vertex, in pixels.
     var lastU: Float = 0
+
+    /// The screen row of the last projected vertex, in pixels.
     var lastV: Float = 0
+
+    /// The inverse of the last projected vertex's depth.
     var lastInverseDepth: Float = 0
+
+    /// The last projected vertex's row rounded up to a whole row.
     var lastCeilingV: Int32 = 0
+
     /// The nearest inverse depth on the face, for its mip level (`r_nearzi`).
     var nearInverseDepth: Float = 0
-    /// Only track depth, emit nothing (the right-edge closing pass).
+
+    /// A Boolean value that indicates whether edges only track depth and emit nothing.
+    ///
+    /// It is set for the right-edge closing pass.
     var tracksDepthOnly = false
+
+    /// A Boolean value that indicates whether any edge of the current face has reached the scan.
+    ///
+    /// A face whose edges are all off screen or horizontal adds no surface.
     var emitted = false
+
     /// The cache entry the map edge being clipped will get (`cacheoffset`).
     var cacheEntry = EdgeCacheEntry.uncacheable
+
     /// The map edge being emitted, if it belongs to the world map (`r_pedge`).
     var owner: Int?
+
+    /// A Boolean value that indicates whether the current edge was cut by the left frustum plane.
     var leftClipped = false
+
+    /// A Boolean value that indicates whether the current edge was cut by the right frustum plane.
     var rightClipped = false
+
+    /// Where the outline last came in through the left plane, in world units.
     var leftEnter = SIMD3<Float>.zero
+
+    /// Where the outline last went out through the left plane, in world units.
     var leftExit = SIMD3<Float>.zero
+
+    /// Where the outline last came in through the right plane, in world units.
     var rightEnter = SIMD3<Float>.zero
+
+    /// Where the outline last went out through the right plane, in world units.
     var rightExit = SIMD3<Float>.zero
 }
 
 /// Clip-plane numbers whose crossings close a face's outline (`leftedge`, `rightedge`).
+///
+/// The numbers index the frustum's clip planes, which ``SoftwareRenderer/clipEdge(_:_:planes:)`` tests in
+/// order from the lowest bit, so a mask of planes has bit ``left`` for the left plane and bit ``right`` for
+/// the right.
+///
+/// ```swift
+/// if index == ClipSide.left { emitter.leftClipped = true }
+/// ```
 enum ClipSide {
+    /// The index of the left frustum plane.
     static let left = 0
+
+    /// The index of the right frustum plane.
     static let right = 1
+
+    /// A mask with the bit of each of the four frustum planes set.
     static let all: UInt8 = 0b1111
 }
 
@@ -39,7 +99,22 @@ extension SoftwareRenderer {
     /// Faces closer than this are clamped to it (`NEAR_CLIP`).
     static let nearClip = 0.01
 
-    /// R_ClipEdge: clips an edge against each plane in `planes` (lowest bit first), then emits what is left.
+    /// Clips an edge against each frustum plane in `planes`, then emits what is left.
+    ///
+    /// This is WinQuake's `R_ClipEdge`. Planes are taken lowest bit first. An edge that crosses a plane is
+    /// cut there and the rest is clipped against the remaining planes; an edge wholly outside is dropped.
+    /// The crossings of the left and right planes are saved in ``EdgeEmitterState`` so the outline can be
+    /// closed along them, and the edge's cache entry is marked `uncacheable` when it was cut.
+    ///
+    /// ```swift
+    /// clipEdge(brush.map.vertices[first], brush.map.vertices[second], planes: clipFlags)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - start: The edge's first end, in world units.
+    ///   - end: The edge's second end, in world units.
+    ///   - planes: A mask of the frustum planes to clip against, one bit per plane; 0 emits the edge as it
+    ///     is.
     func clipEdge(_ start: SIMD3<Float>, _ end: SIMD3<Float>, planes: UInt8) {
         var remaining = planes
         while remaining != 0 {
@@ -82,6 +157,17 @@ extension SoftwareRenderer {
         emitEdge(start, end)
     }
 
+    /// Returns the point where an edge crosses a plane.
+    ///
+    /// The point is found by interpolating from `start` by the fraction of the edge that lies on the first
+    /// end's side, so the two distances must have opposite signs.
+    ///
+    /// - Parameters:
+    ///   - start: The edge's first end.
+    ///   - end: The edge's second end.
+    ///   - startDistance: The signed distance of `start` from the plane.
+    ///   - endDistance: The signed distance of `end` from the plane.
+    /// - Returns: The crossing point, in the space of `start` and `end`.
     @inline(__always)
     private static func crossing(
         _ start: SIMD3<Float>, _ end: SIMD3<Float>, _ startDistance: Float, _ endDistance: Float
@@ -92,7 +178,14 @@ extension SoftwareRenderer {
             start.z + fraction * (end.z - start.z))
     }
 
-    /// A world point projected to the screen, clamped half a pixel outside the view, with its inverse depth.
+    /// Returns a world point projected to the screen, clamped to the view's limits, with its inverse depth.
+    ///
+    /// The point is moved into the view's frame and its depth is held at ``nearClip`` or more. The column and
+    /// row are clamped to the projection's limits, which lie half a pixel outside the view.
+    ///
+    /// - Parameter point: A position in world units.
+    /// - Returns: The screen column `u` and row `v` in pixels, and `inverseDepth`, the reciprocal of the
+    ///   point's depth.
     @inline(__always)
     func projectVertex(_ point: SIMD3<Float>) -> (u: Float, v: Float, inverseDepth: Float) {
         var transformed = view.transform(point - view.modelOrigin)
@@ -105,7 +198,14 @@ extension SoftwareRenderer {
         return (u, v, inverseDepth)
     }
 
-    /// R_EmitEdge: projects an edge and files it under the row it starts on, sorted by column.
+    /// Projects an edge and files it under the row it starts on, sorted by column.
+    ///
+    /// This is WinQuake's `R_EmitEdge`. An edge that stays on one pixel row adds nothing to the scan, and an
+    /// edge whose face only tracks depth updates ``EdgeEmitterState/nearInverseDepth`` and goes no further.
+    ///
+    /// - Parameters:
+    ///   - start: The edge's first end, in world units, already clipped to the frustum.
+    ///   - end: The edge's second end, in world units, already clipped to the frustum.
     func emitEdge(_ start: SIMD3<Float>, _ end: SIMD3<Float>) {
         var u0: Float
         var v0: Float
@@ -137,8 +237,19 @@ extension SoftwareRenderer {
         scan.file(edge, firstRow: Int(firstRow), lastRow: Int(lastRow), sortU: sortU)
     }
 
-    // The edge's rows, from the higher end's rounded-up row to the row above the lower end's, and its column
-    // at the first row's centre and per row in 12.20 fixed point. A downward edge trails the current surface.
+    /// Makes the scan edge for a projected edge, with the rows it covers.
+    ///
+    /// The rows run from the higher end's rounded-up row to the row above the lower end's. The edge's column
+    /// at the first row's centre, and its step per row, are in 12.20 fixed point. A downward edge trails the
+    /// current surface and an upward edge leads it.
+    ///
+    /// - Parameters:
+    ///   - start: The first end's screen column in `x` and row in `y`, in pixels.
+    ///   - ceilingV0: The first end's row rounded up.
+    ///   - end: The second end's screen column in `x` and row in `y`, in pixels.
+    ///   - ceilingV1: The second end's row rounded up.
+    ///   - nearInverseDepth: The larger inverse depth of the two ends.
+    /// - Returns: The scan edge, and the first and last rows it covers.
     private func scanEdge(
         from start: SIMD2<Float>, ceiling ceilingV0: Int32, to end: SIMD2<Float>, ceiling ceilingV1: Int32,
         nearInverseDepth: Float
@@ -169,11 +280,18 @@ extension SoftwareRenderer {
         return (edge, firstRow, lastRow)
     }
 
-    /// One in 12.20 fixed point, and the fraction that rounds a column up.
+    /// One in 12.20 fixed point.
     static let fixed20One: Int32 = 0x10_0000
+
+    /// The largest fraction in 12.20 fixed point, added to a column to round it up.
     static let fixed20Fraction: Int32 = 0xF_FFFF
 
-    /// R_EmitCachedEdge: a map edge already emitted this frame now also bounds the current surface.
+    /// Makes a map edge that was already emitted this frame also bound the current surface.
+    ///
+    /// This is WinQuake's `R_EmitCachedEdge`. The edge isn't projected again; it is marked as the other
+    /// surface's boundary too, and its nearest depth is folded into the face's.
+    ///
+    /// - Parameter index: The index of the scan edge that was emitted for the map edge.
     func emitCachedEdge(_ index: Int) {
         let nearInverseDepth = scan.reuseEdge(index)
         if nearInverseDepth > emitter.nearInverseDepth { emitter.nearInverseDepth = nearInverseDepth }

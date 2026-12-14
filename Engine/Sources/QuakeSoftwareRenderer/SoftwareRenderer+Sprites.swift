@@ -7,23 +7,70 @@ import QuakeClient
 import QuakeFoundation
 
 /// A corner of the sprite's poster: world position and texel position (`vec5_t`).
+///
+/// A sprite is drawn as a flat rectangle, a poster, that starts with four corners. Clipping the poster to
+/// the view frustum can add more corners, and each new corner's position and texel are interpolated
+/// along the edge it lies on.
+///
+/// ```swift
+/// let corner = SpriteCorner(position: origin + up + left, texel: SIMD2(0, 0))
+/// ```
 struct SpriteCorner {
+    /// The corner's position in the world, in world units.
     var position = SIMD3<Float>.zero
+
+    /// The corner's position on the sprite's image, in texels: `x` across from the left, `y` down from the top.
     var texel = SIMD2<Float>.zero
 }
 
-/// A projected corner (`emitpoint_t`).
+/// A projected corner of the sprite's poster (`emitpoint_t`).
+///
+/// The corners that survive clipping are projected to the screen, and the sprite rasterizer walks the
+/// edges between them to find the rows and columns the sprite covers.
+///
+/// ```swift
+/// let point = SpriteScreenPoint(
+///     u: projection.xCenter + projection.xScale * inverse * camera.x,
+///     v: projection.yCenter - projection.yScale * inverse * camera.y)
+/// ```
 struct SpriteScreenPoint {
+    /// The corner's screen column, in pixels, with fractions.
     var u: Float = 0
+
+    /// The corner's screen row, in pixels, with fractions.
     var v: Float = 0
 }
 
-/// The axes a sprite is drawn along and its frame (`spritedesc_t`).
+/// The axes a sprite is drawn along, and where it is (`spritedesc_t`).
+///
+/// ``SoftwareRenderer/spriteAxes(_:entity:view:)`` fills in the three axes from the sprite's
+/// orientation type, and ``SoftwareRenderer/drawSprite(_:pose:)`` fills in the positions. The rest of the
+/// sprite setup and the rasterizer read it.
+///
+/// ```swift
+/// guard var description = SoftwareRenderer.spriteAxes(sprite.orientation, entity: entity, view: view)
+/// else { return }
+/// description.origin = entity.origin
+/// ```
 package struct SpriteDescription: Sendable {
+    /// The poster's normal, as a unit vector in world space (`vpn`).
+    ///
+    /// It points the way the viewer looks at the poster: into the screen, away from the viewer.
     package var forward = SIMD3<Float>.zero
+
+    /// The direction of the sprite image's horizontal axis, as a unit vector in world space.
     package var right = SIMD3<Float>.zero
+
+    /// The direction of the sprite image's vertical axis, as a unit vector in world space.
     package var up = SIMD3<Float>.zero
+
+    /// The sprite's position in the world, in world units, after any beam length is applied.
     package var origin = SIMD3<Float>.zero
+
+    /// The vector from the sprite's ``origin`` to the viewer, in world units (`modelorg`).
+    ///
+    /// A sprite whose ``forward`` has a non-negative dot product with this vector is seen from behind and
+    /// isn't drawn.
     package var modelOrigin = SIMD3<Float>.zero
 }
 
@@ -35,7 +82,20 @@ extension SoftwareRenderer {
     /// `MAXWORKINGVERTS`: the clipped poster never has more corners.
     static let spriteCornerCapacity = 20
 
-    /// R_DrawSprite: choose the sprite's axes from its orientation type, then clip, project and draw it.
+    /// Draws one sprite entity: chooses its axes from its orientation type, then clips, projects and draws it.
+    ///
+    /// This is `R_DrawSprite` (`r_sprite.c`). The frame shown is the entity's frame, or frame 0 when that
+    /// is out of range; a frame group picks its image from the client's time. A sprite with a beam length
+    /// is moved back along its ``SpriteDescription/forward`` axis by that length. Nothing is drawn for an
+    /// upright sprite seen from straight above or below, or for one seen from behind.
+    ///
+    /// ```swift
+    /// drawSprite(sprite, pose: entity)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - sprite: The sprite model to draw.
+    ///   - entity: The entity's pose: its origin, angles, frame and sync base.
     func drawSprite(_ sprite: SpriteModel, pose entity: EntityPose) {
         let frameNumber = sprite.frames.indices.contains(entity.frame) ? entity.frame : 0
         let frame = sprite.frames[frameNumber].element(clientTime: time, syncBase: entity.syncBase)
@@ -50,8 +110,22 @@ extension SoftwareRenderer {
         drawSpriteFrame(frame, description: description)
     }
 
-    /// R_DrawSprite's axes for each orientation type, or nil for an upright sprite seen from straight above or
-    /// below.
+    /// Returns the axes a sprite is drawn along for its orientation type.
+    ///
+    /// These are the axes `R_DrawSprite` (`r_sprite.c`) chooses. The result's `origin` and `modelOrigin`
+    /// are left at zero for the caller to fill in. An upright sprite (`.facingUpright` or
+    /// `.viewParallelUpright`) has no axes when the direction it follows is almost straight up or
+    /// down, within 1 degree.
+    ///
+    /// ```swift
+    /// let description = SoftwareRenderer.spriteAxes(.viewParallel, entity: entity, view: view)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - orientation: The sprite's orientation type, from its file's header.
+    ///   - entity: The sprite entity; its position and, for the oriented types, its angles are used.
+    ///   - view: The camera axes and position.
+    /// - Returns: The sprite's axes, or `nil` for an upright sprite seen from straight above or below.
     package static func spriteAxes(
         _ orientation: SpriteModel.Orientation, entity: EntityPose, view: ViewOrientation
     ) -> SpriteDescription? {
@@ -88,11 +162,25 @@ extension SoftwareRenderer {
         return description
     }
 
+    /// Returns `true` if a direction's vertical component is within 1 degree of straight up or down;
+    /// otherwise, `false`.
+    ///
+    /// - Parameter z: The `z` component of a unit direction.
+    /// - Returns: Whether `z` is beyond `uprightLimit` in either direction.
     private static func isNearlyVertical(_ z: Float) -> Bool {
         Double(z) > uprightLimit || Double(z) < -uprightLimit
     }
 
-    // R_SetupAndDrawSprite: build the poster, clip it to the frustum, project it and rasterize it.
+    /// Builds the sprite's poster, clips it to the frustum, projects it and rasterizes it.
+    ///
+    /// This is `R_SetupAndDrawSprite` (`r_sprite.c`). The poster's four corners lie in the plane of the
+    /// description's `right` and `up` axes, placed so the frame's origin lands on the description's
+    /// origin. Nothing is drawn if the sprite is seen from behind, or if clipping leaves fewer than three
+    /// corners.
+    ///
+    /// - Parameters:
+    ///   - frame: The image to draw and where it sits relative to the sprite's origin.
+    ///   - description: The sprite's axes and position.
     private func drawSpriteFrame(_ frame: SpriteModel.Frame, description: SpriteDescription) {
         guard CMath.dot(description.forward, description.modelOrigin) < 0 else { return }
         let width = Float(frame.image.width)
@@ -130,7 +218,17 @@ extension SoftwareRenderer {
             projection: projection, into: &bandDraws)
     }
 
-    // R_ClipSpriteFace: keep the side of `plane` the view looks into, adding a corner where an edge crosses it.
+    /// Clips the poster's corners against one frustum plane, returning how many corners result.
+    ///
+    /// This is `R_ClipSpriteFace` (`r_sprite.c`). It keeps the corners on the side of `plane` the view looks
+    /// into, adding a corner where an edge crosses the plane. The input list is read from
+    /// `spriteClip.corners[input]` and the result is written to the other list, so calls alternate.
+    ///
+    /// - Parameters:
+    ///   - input: The index, 0 or 1, of the list of corners to clip.
+    ///   - count: The number of corners in that list.
+    ///   - plane: The frustum plane to clip against.
+    /// - Returns: The number of corners written to the other list.
     private func clipSpriteCorners(from input: Int, count: Int, plane: ClipPlane) -> Int {
         let output = input ^ 1
         var distances: [21 of Float] = .init(repeating: 0)
@@ -166,7 +264,20 @@ extension SoftwareRenderer {
 }
 
 /// The two ping-pong corner lists of the sprite clipper and the projected points (`clip_verts`, `outverts`).
+///
+/// The renderer keeps one of these and reuses it for every sprite, so drawing a sprite allocates nothing.
+/// Each clip pass reads one corner list and writes the other, then the corners left after the last pass
+/// are projected into ``points``. Every list has one spare element, so a list can repeat its first corner
+/// at the end to avoid wrapping.
+///
+/// ```swift
+/// spriteClip.corners[0][0] = SpriteCorner(position: origin + up + left, texel: SIMD2(0, 0))
+/// ```
 struct SpriteClipBuffers {
+    /// The two lists of corners the clip passes alternate between, each with room for the clipped poster's
+    /// corners and one repeat of the first.
     var corners: [2 of [21 of SpriteCorner]] = .init(repeating: .init(repeating: SpriteCorner()))
+
+    /// The projected corners of the clipped poster, with the first repeated after the last.
     var points: [21 of SpriteScreenPoint] = .init(repeating: SpriteScreenPoint())
 }

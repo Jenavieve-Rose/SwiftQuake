@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import QuakeFoundation
+import QuakeTestSupport
 import Testing
 
 @testable import QuakeServer
@@ -20,5 +22,14 @@ struct ClientLimitsTests {
         var steps: [[Int]] = []
         while limits.shrinkPrecaches() { steps.append([limits.models, limits.sounds]) }
         #expect(steps == [[256, 128], [128, 128], [128, 64], [64, 64]])
+    }
+
+    @Test(
+        "A local player gets the local datagram limit from the first level on", .tags(.retailData),
+        .enabled(if: RetailData.isAvailable))
+    func firstLevelIsLocal() throws {
+        var level = try RetailServer(profile: .extended)
+        try level.frame()
+        #expect(level.server.runtime.clients[0].limits == .protocolFifteen(isLocal: true))
     }
 }

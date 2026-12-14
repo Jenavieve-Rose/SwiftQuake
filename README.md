@@ -138,6 +138,7 @@ On the `v2` branch, 2.0 adds **feature parity with vkQuake 1.37**, so that *Dime
 
 - An Apple Silicon Mac (M1 or newer) on **macOS 26** or later
 - **Xcode 26** or later (Swift 6.4+)
+- Xcode's **Metal toolchain**, which compiles the shaders in `Engine/Sources/*/Shaders`. Xcode offers to download it at the first build; from the command line it is `xcodebuild -downloadComponent MetalToolchain`
 - Your own copy of *Quake*: the registered 1.06 `PAK0.PAK` and `PAK1.PAK`
 - Only to change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - Only for the C parity harness: Python 3 and id's source in `../Quake/WinQuake`
@@ -166,11 +167,11 @@ open build/Build/Products/Release/SwiftQuake.app
 
 ### Test
 
-Put the game data where the tests find it: set `SWIFTQUAKE_DATA` to your `id1` folder, or place it in `Game Files/id1` beside the checkout. Without it, retail-data tests are skipped, never silently passed.
+Put the game data where the tests find it: set `SWIFTQUAKE_DATA` to your `id1` folder, or place it in `Original Files/id1` (or `Game Files/id1`) beside the checkout. The fixtures were recorded from the 1996 release and its mission packs, so the parity checks need those exact files; the game itself also plays the 2021 remaster's files. Without any data, retail-data tests are skipped, never silently passed.
 
 ```text
 Quake_Mac/
-├── Game Files/id1/      PAK0.PAK, PAK1.PAK (never committed)
+├── Original Files/id1/  PAK0.PAK, PAK1.PAK (never committed)
 ├── Quake/WinQuake/      id's GPL source (parity harness only)
 └── SwiftQuake/          this repository
 ```
@@ -204,7 +205,7 @@ Open `SwiftQuake.xcodeproj` in Xcode and press **⌘R**, or run the app `Scripts
 * **Renderer.** **Software** draws *WinQuake*'s picture at the video mode's size (320 × 200 up to 1280 × 1024, chosen in **Options → Video Options** as in *WinQuake*) and shows it stretched to 4:3, as on a CRT; `vid_integerscale 1` scales by whole numbers instead. The last mode, **native 4:3**, matches the display: it renders 4:3 at the screen's height (up to 2040 × 1530), with black bars at the sides. **H** in the same menu (or `sw_hudscale`) scales the status bar, menus and console by whole numbers at high resolutions; the default, 1x, is *WinQuake*'s. **Metal** draws on the GPU at the window's resolution or a lower one, can fill the window (`vid_fill`), and offers *Classic*, *translucent* and *Modern* status bars (`scr_hudstyle`).
 * **Start in full screen.** Borderless full screen on its own Space. **⌃⌘F** switches at any time. A windowed game opens and resizes in whole multiples of the screen's shown size, so the picture fills the window with no black bars; `vid_fill` and **native 4:3** size freely.
 
-**Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console, and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept per game in `~/Library/Application Support/SwiftQuake`, so the retail folder is never written to. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
+**Play** opens the game at *WinQuake*'s main menu. The keyboard and mouse work as they did in 1996: escape opens the menus, the key left of **1** opens the console (from the menus too, and a `map` typed there closes it as the level loads), and the mouse turns while the game has the keys (`+mlook` looks up and down). Saves (`save`/`load`, or the menus), bindings and volumes are kept in a folder for each game, `~/Library/Application Support/SwiftQuake/id1`, `…/hipnotic` and so on, so the retail folder is never written to. Settings from SwiftQuake 1.3 and earlier, which used folders with numbered names, move across the first time each game starts. The game starts with mouse look on (`+mlook`, saved in `config.cfg` as *WinQuake* does); `-mlook` at the console turns it off, and that choice is kept. Saves already in the game folder appear in the load menu. Game controllers work too: every button, the d-pad and each stick direction is a key to bind in **Options → Customize controls**. No layout is bound for you.
 
 **Multiplayer** works from the console, as it did in *WinQuake*, and with *WinQuake* itself. To host, type `maxplayers 4` (deathmatch turns on; add `coop 1` for co-op) and `map e1m1`; other players reach you on UDP port 26000, which `port` changes. To join, type `connect` and the host's address, such as `connect 192.168.1.20`. The port comes from `port`, not from the address, because Quake reads `:` as a separator. `status` lists the players, `say` chats, and `disconnect` leaves. The multiplayer menu still says *No Communications Available*.
 

@@ -8,20 +8,36 @@ extension Tag {
 }
 
 /// Mutated copies of a valid file, the same sequence on every run, for audit A12.3: each decoder must survive
-/// 10,000 of them without a trap. A decoder may throw or return nothing; it may not crash.
+/// 10,000 of them without a trap.
+///
+/// A decoder may throw or return nothing; it may not crash.
+///
+/// A mutator is a small random number generator (SplitMix64) seeded by the test, so a failure can be repeated.
+/// ``mutate(_:)`` makes one mutated copy, and ``run(_:count:_:)`` feeds a decoder many of them.
+///
+/// ```swift
+/// var mutator = ByteMutator(seed: 333)
+/// let decoded = mutator.run(validFile) { bytes in (try? BSPMap(data: Data(bytes), file: "fuzz.bsp")) != nil }
+/// ```
 public struct ByteMutator: Sendable {
     /// The values that reach edge cases when written over a 16- or 32-bit field.
     static let interestingWords: [Int64] = [
         0, 1, -1, 2, 15, 16, 255, 256, 32767, 32768, 65535, 65536, 0x7FFF_FFFF, -0x8000_0000,
     ]
 
+    /// The generator's state, advanced by every number drawn.
     private var state: UInt64
 
+    /// Creates a mutator whose sequence of mutations is fixed by `seed`.
+    ///
+    /// - Parameter seed: The generator's starting state. The same seed gives the same mutations.
     public init(seed: UInt64) {
         state = seed
     }
 
-    /// SplitMix64.
+    /// Returns the next number of the SplitMix64 sequence.
+    ///
+    /// - Returns: A 64-bit pseudo-random number.
     private mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
         var mixed = state
@@ -30,12 +46,23 @@ public struct ByteMutator: Sendable {
         return mixed ^ (mixed >> 31)
     }
 
+    /// Returns a pseudo-random number below `bound`.
+    ///
+    /// - Parameter bound: The exclusive upper limit; a bound of 1 or less gives 0.
+    /// - Returns: A number from 0 up to but not including `bound`.
     private mutating func below(_ bound: Int) -> Int {
         bound <= 1 ? 0 : Int(next() % UInt64(bound))
     }
 
-    /// `seed` with one to eight mutations: flipped bits, bytes set to 0 or 255, edge-case words written over a field,
-    /// a cut, a dropped or repeated stretch, or bytes added at the end.
+    /// Returns `seed` with one to eight mutations.
+    ///
+    /// Each mutation is one of: a flipped bit, a byte set to 0 or 255 or to a random value, an edge-case word
+    /// written over a 16- or 32-bit field, a cut that drops everything from some point on, a dropped or
+    /// repeated stretch of up to 64 bytes, or up to 32 random bytes added at the end. An empty input becomes
+    /// one random byte first.
+    ///
+    /// - Parameter seed: The valid file to mutate; it isn't changed.
+    /// - Returns: The mutated copy.
     public mutating func mutate(_ seed: [UInt8]) -> [UInt8] {
         var bytes = seed
         for _ in 0...below(8) {
@@ -68,7 +95,16 @@ public struct ByteMutator: Sendable {
         return bytes
     }
 
-    /// Runs `decode` on `count` mutations of `seed`; how many of them decoded.
+    /// Runs `decode` on `count` mutations of `seed`, returning how many of them decoded.
+    ///
+    /// The result is for tests that want to know the fuzzing wasn't vacuous, for example that some mutations
+    /// still decode. The call is `@discardableResult` for tests that only need it not to crash.
+    ///
+    /// - Parameters:
+    ///   - seed: The valid file to mutate.
+    ///   - count: How many mutated copies to try.
+    ///   - decode: Called once for each mutated copy with its bytes; returns `true` if the decoder accepted them.
+    /// - Returns: How many calls of `decode` returned `true`.
     @discardableResult
     public mutating func run(_ seed: [UInt8], count: Int = 10_000, _ decode: ([UInt8]) -> Bool) -> Int {
         var decoded = 0

@@ -5,25 +5,66 @@
 import Foundation
 import QuakeFoundation
 
+/// A texture WAD file that a level names, with its directory of lumps.
+///
+/// A level's worldspawn `wad` key names the WADs that supply textures whose first mip offset in the BSP is 0.
+/// ``GameFileSystem`` finds and reads each file with ``init(path:data:)``, and ``BSPMap`` looks textures up
+/// with ``lump(named:)``. Both Quake's `WAD2` and Half-Life's `WAD3` are read (``isHalfLife``); a WAD3
+/// texture carries its own palette. The WAD's bytes are kept whole and ``lumps`` index into them.
+///
+/// ```swift
+/// if let wad = ExternalWAD(path: "gfx/start.wad", data: file.contents), let lump = wad.lump(named: "wall") {
+///     let header = lump.offset  // The texture's header in `wad.data`.
+/// }
+/// ```
 public struct ExternalWAD: Sendable, Equatable {
+    /// One entry of a WAD's directory.
+    ///
+    /// A lump is a name, a type and a range of the file's bytes. ``ExternalWAD/init(path:data:)`` makes them
+    /// from the directory, and ``ExternalWAD/lump(named:)`` finds one. A texture lump starts with a 40-byte
+    /// header (name, size and mip offsets) followed by the pixels.
     public struct Lump: Sendable, Equatable {
         /// Lowercased and cut at the first NUL or 16 bytes, as `W_CleanupName` leaves it.
         public let name: String
+
+        /// The byte offset of the lump's data from the start of the file.
         public let offset: Int
+
+        /// The lump's length in bytes, after any cut for a lump that runs past the end of the file.
         public let size: Int
+
+        /// The lump's type byte: ``ExternalWAD/miptexType`` or ``ExternalWAD/paletteMiptexType`` for a texture.
         public let type: UInt8
     }
 
+    /// The lump type of a Quake mip texture (`TYP_MIPTEX`).
     static let miptexType: UInt8 = 68  // TYP_MIPTEX
+
+    /// The lump type of a Half-Life mip texture that carries a palette (`TYP_MIPTEX_PALETTE`).
     static let paletteMiptexType: UInt8 = 67  // TYP_MIPTEX_PALETTE, Half-Life
 
+    /// The search-path name the WAD was read from, such as `gfx/start.wad`.
     public let path: String
+
+    /// A Boolean value that indicates whether the file is a Half-Life `WAD3` rather than a Quake `WAD2`.
     public let isHalfLife: Bool
+
+    /// The whole file, which each lump's ``Lump/offset`` indexes.
     public let data: Data
+
+    /// The directory, in file order.
+    ///
+    /// Entries past the end of the file are left out.
     public let lumps: [Lump]
 
-    /// `W_AddWadFile`: `nil`, as vkQuake warns and skips the file, when it is not a WAD or has no lumps. A lump that
-    /// runs past the end is cut as vkQuake cuts it.
+    /// Creates a WAD from a file's bytes, or `nil` when the file is not a WAD or has no lumps.
+    ///
+    /// This follows vkQuake's `W_AddWadFile`, which warns and skips such a file. A lump that runs past the
+    /// end of the file is cut as vkQuake cuts it.
+    ///
+    /// - Parameters:
+    ///   - path: The search-path name the bytes came from.
+    ///   - data: The file's contents.
     public init?(path: String, data: Data) {
         let bytes = [UInt8](data)
         func int32(_ offset: Int) -> Int? {
@@ -63,21 +104,36 @@ public struct ExternalWAD: Sendable, Equatable {
         self.lumps = lumps
     }
 
-    /// `W_CleanupName`: up to 16 bytes, stopping at a NUL, with A–Z lowercased.
+    /// Returns a lump name as `W_CleanupName` leaves it: up to 16 bytes, stopping at a NUL, with A–Z lowercased.
+    ///
+    /// - Parameter bytes: The raw name bytes.
+    /// - Returns: The cleaned name.
     static func cleanName(_ bytes: some Sequence<UInt8>) -> String {
         let kept = bytes.prefix(16).prefix { $0 != 0 }.map { (0x41...0x5a).contains($0) ? $0 + 0x20 : $0 }
         return String(decoding: kept, as: UTF8.self)
     }
 
-    /// `W_GetLumpinfo`: the first lump with the name.
+    /// Returns the first lump with `name`, as vkQuake's `W_GetLumpinfo` does.
+    ///
+    /// - Parameter name: The name to find; it is cleaned the same way lump names are, so case doesn't matter.
+    /// - Returns: The lump, or `nil` when the WAD has none by that name.
     func lump(named name: String) -> Lump? {
         let clean = Self.cleanName(Array(name.utf8))
         return lumps.first { $0.name == clean }
     }
 
-    /// `W_LoadWadList`'s name handling: each `;`-separated entry reduced to its base name (`COM_FileBase`, which
-    /// writes `?model?` for a name shorter than two characters, an empty entry included) with `.wad` added. The list
-    /// ends at the end of the text, so a trailing `;` adds nothing.
+    /// Returns the file names a worldspawn `wad` key lists, following `W_LoadWadList`'s name handling.
+    ///
+    /// Each `;`-separated entry is reduced to its base name (`COM_FileBase`, which writes `?model?` for a
+    /// name shorter than two characters, an empty entry included) with `.wad` added. The list ends at the
+    /// end of the text, so a trailing `;` adds nothing.
+    ///
+    /// ```swift
+    /// ExternalWAD.fileNames(inWadKey: #"c:\quake\gfx\base.wad;extra"#)  // ["base.wad", "extra.wad"]
+    /// ```
+    ///
+    /// - Parameter value: The text of the `wad` key.
+    /// - Returns: One file name for each entry, in the order listed.
     public static func fileNames(inWadKey value: String) -> [String] {
         var names: [String] = []
         var entries = value.split(separator: ";", omittingEmptySubsequences: false)

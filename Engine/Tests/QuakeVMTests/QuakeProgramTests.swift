@@ -96,13 +96,21 @@ struct QuakeProgramTests {
         let globalDefinitions = sectionOffset(data, index: 1)
         let functions = sectionOffset(data, index: 3)
         let strings = sectionOffset(data, index: 4)
-        expectMalformed(data.replacing(UInt16(9), at: globalDefinitions), section: "global definitions")
         expectMalformed(data.replacing(UInt16(60_000), at: globalDefinitions + 2), section: "global definitions")
         expectMalformed(data.replacing(Int32(99_999), at: globalDefinitions + 4), section: "global definitions")
         // Function 2 (main): start past the last statement, then nine parameters.
         expectMalformed(data.replacing(Int32(500), at: functions + 2 * 36), section: "functions")
         expectMalformed(data.replacing(Int32(9), at: functions + 2 * 36 + 24), section: "functions")
         expectMalformed(data.replacing(UInt8(65), at: strings), section: "strings")
+    }
+
+    @Test("Type numbers WinQuake doesn't have load as unknown, as in the remaster's dopa, mg1 and mg3 programs")
+    func unknownDefinitionType() throws {
+        let data = Self.sample().data
+        let program = try QuakeProgram(
+            data: data.replacing(UInt16(14), at: sectionOffset(data, index: 1)), file: "test.dat")
+        #expect(program.globalDefinitions.first?.type == .unknown)
+        #expect(program.globalDefinitions.dropFirst().allSatisfy { $0.type != .unknown })
     }
 
     /// T3.4: the retail program's measured facts.

@@ -4,7 +4,23 @@ import QuakeAssets
 import QuakeFoundation
 
 extension ToolCommand {
-    /// The command called `name`, from the options and flags that followed it.
+    /// Returns the command called `name`, built from the options and flags that followed it.
+    ///
+    /// Each command checks for the options it needs and fills in defaults for the rest, such as
+    /// `--profile classic` for `spawn` and `--map e1m1` for `encounter`.
+    ///
+    /// ```swift
+    /// let command = try ToolCommand.command(
+    ///     named: "spawn", data: directory, options: ["--map": "e1m1"], flags: [])
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - name: The command's name, such as `spawn` or `assets`.
+    ///   - directory: The game's data folder.
+    ///   - options: The command line's options with values, by name including the leading dashes.
+    ///   - flags: The command line's options without values, including the leading dashes.
+    /// - Returns: The command to run.
+    /// - Throws: `UsageError` when `name` is unknown, a required option is missing or a value is malformed.
     static func command(
         named name: String, data directory: URL, options: [String: String], flags: Set<String>
     ) throws -> ToolCommand {
@@ -94,6 +110,14 @@ extension ToolCommand {
         }
     }
 
+    /// Returns the options shared by the `replay` and `render` commands.
+    ///
+    /// - Parameters:
+    ///   - options: The command line's options with values. `--demo` and `--out` are required; `--frames` is a
+    ///     comma-separated list of positive frame numbers (default `32,128,256`) and `--size` is `WIDTHxHEIGHT`.
+    ///   - flags: The command line's options without values; `--timedemo` selects timed playback.
+    /// - Returns: The replay options.
+    /// - Throws: `UsageError` when a required option is missing or a frame number or size is malformed.
     private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {
         guard let demo = options["--demo"], let output = options["--out"] else {
             throw UsageError(description: "--demo and --out are required")

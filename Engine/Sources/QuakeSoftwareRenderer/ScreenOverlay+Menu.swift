@@ -5,8 +5,21 @@ import QuakeAssets
 import QuakeClient
 
 extension ScreenOverlay {
-    /// M_Draw: the menu goes over everything else, last.
-    /// Menus are laid out on 320 by 200 and centred across a wider screen (`(vid.width - 320) >> 1`).
+    /// Draws the menu's steps over everything else, last, as M_Draw does.
+    ///
+    /// Menus are laid out on 320 by 200 and centred across a wider screen (`(vid.width - 320) >> 1`). When
+    /// ``OverlayLayout/centresMenusVertically`` is set they are centred down the screen too. Each step is
+    /// drawn in order, so later steps cover earlier ones. A step whose picture isn't in the library is
+    /// skipped.
+    ///
+    /// ```swift
+    /// overlay.drawMenu(hud.screen.menu, into: &framebuffer)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - menu: The menu's drawing steps for this frame, in drawing order. Positions are in the menu's
+    ///     320 by 200 area.
+    ///   - framebuffer: The indexed framebuffer to draw into.
     mutating func drawMenu(_ menu: [MenuDrawing], into framebuffer: inout IndexedFramebuffer) {
         let dx = (framebuffer.canvasWidth - 320) >> 1
         let dy = layout.centresMenusVertically ? (framebuffer.canvasHeight - 200) >> 1 : 0

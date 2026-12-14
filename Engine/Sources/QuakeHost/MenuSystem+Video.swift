@@ -18,6 +18,14 @@ extension MenuSystem {
 
     // MARK: Keys
 
+    /// Handles a key on the video page, by the kind of page showing.
+    ///
+    /// - Parameters:
+    ///   - key: The key that was pressed.
+    ///   - context: What the menus know of the game.
+    ///   - interpreter: The command interpreter whose variables the Metal page changes and the software page
+    ///     reads.
+    ///   - effects: The effects to add the page's sounds and commands to.
     mutating func pressVideo(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
@@ -28,7 +36,17 @@ extension MenuSystem {
         }
     }
 
-    // VID_MenuKey.
+    /// Handles a key on the software video page (`VID_MenuKey`).
+    ///
+    /// The arrows move through the mode list, which has three modes to a row and wraps. Enter sets the
+    /// highlighted mode, `T` tests it for five seconds, `D` makes the current mode the default and `H` steps
+    /// the HUD scale. Keys are ignored while a test is running.
+    ///
+    /// - Parameters:
+    ///   - key: The key that was pressed.
+    ///   - context: What the menus know of the game.
+    ///   - interpreter: The command interpreter whose variables say the current mode and HUD scale.
+    ///   - effects: The effects to add the sounds and the mode commands to.
     private mutating func pressSoftwareVideo(
         _ key: Key, context: MenuContext, interpreter: CommandInterpreter, effects: inout Effects
     ) {
@@ -84,7 +102,14 @@ extension MenuSystem {
         }
     }
 
-    /// VID_Update's test check: five seconds after `T`, the mode in use before goes back.
+    /// Ends a mode test once its five seconds are up (`VID_Update`'s test check).
+    ///
+    /// The first call after `T` starts the timer, five seconds from `realTime`. A later call at or after that
+    /// time ends the test.
+    ///
+    /// - Parameter realTime: The host's real time, in seconds.
+    /// - Returns: The `vid_mode` command that puts back the mode in use before the test, or none while the
+    ///   test is still running or there is none.
     mutating func updateVideoTest(realTime: Double) -> [String] {
         guard var test = videoTest else { return [] }
         guard let end = test.endTime else {
@@ -97,7 +122,15 @@ extension MenuSystem {
         return ["vid_mode \(test.previousMode)\n"]
     }
 
-    /// The software HUD scale after `scale` in the menu's cycle: 1 to 8, then auto.
+    /// Returns the software HUD scale after `scale` in the menu's cycle: 1 to 8, then auto.
+    ///
+    /// ```swift
+    /// MenuSystem.nextHUDScale(after: 8)  // 0, which is auto
+    /// MenuSystem.nextHUDScale(after: 0)  // 1
+    /// ```
+    ///
+    /// - Parameter scale: The current `sw_hudscale`, where 0 means auto.
+    /// - Returns: The next value: 1 after auto, one more after 1 to 7, and 0 after 8 or more.
     static func nextHUDScale(after scale: Int) -> Int {
         switch scale {
         case 0: 1
@@ -106,16 +139,37 @@ extension MenuSystem {
         }
     }
 
-    /// How the menu names a software HUD scale.
+    /// Returns how the menu names a software HUD scale.
+    ///
+    /// ```swift
+    /// MenuSystem.hudScaleName(1)  // "1x (original)"
+    /// MenuSystem.hudScaleName(3)  // "3x"
+    /// ```
+    ///
+    /// - Parameter scale: A `sw_hudscale` value, where 0 or less means auto.
+    /// - Returns: `auto`, `1x (original)`, or the scale followed by `x`.
     static func hudScaleName(_ scale: Int) -> String {
         scale <= 0 ? "auto" : scale == 1 ? "1x (original)" : "\(scale)x"
     }
 
+    /// Returns the video mode in use, from the `vid_mode` and `_vid_default_mode_win` variables.
+    ///
+    /// - Parameter variables: The console variables.
+    /// - Returns: The index into ``VideoMode/all`` of the mode `VideoMode.current(modeVariable:defaultVariable:)`
+    ///   picks.
     static func currentMode(_ variables: ConsoleVariables) -> Int {
         func number(_ name: String) -> Float { QuakeNumber.value(of: variables.value(named: name) ?? "-1") }
         return VideoMode.current(modeVariable: number("vid_mode"), defaultVariable: number("_vid_default_mode_win"))
     }
 
+    /// Handles a key on the Metal video page: the up and down arrows move the cursor, the left arrow steps
+    /// the highlighted setting down, and the right arrow and Enter step it up.
+    ///
+    /// - Parameters:
+    ///   - key: The key that was pressed.
+    ///   - context: What the menus know of the game.
+    ///   - interpreter: The command interpreter whose variables the settings change.
+    ///   - effects: The effects to add the sounds to.
     private mutating func pressMetalVideo(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
@@ -129,6 +183,16 @@ extension MenuSystem {
         }
     }
 
+    /// Changes the setting on the highlighted line of the Metal page.
+    ///
+    /// The lines are, in order: `vid_fullscreen`, `vid_fill`, `r_resolution`, `scr_hudstyle` (three styles),
+    /// `scr_hudscale` (0 to 8, where 0 is auto) and `scr_sbaralpha` (0 to 1 in steps of 0.1). The first two
+    /// toggle; the others step by `step` and wrap, except the bar opacity, which stops at its ends.
+    ///
+    /// - Parameters:
+    ///   - step: The direction to step: 1 for up and -1 for down.
+    ///   - interpreter: The command interpreter whose variables are read and set.
+    ///   - effects: The effects to add `menu3.wav` to.
     private mutating func adjustMetalVideo(
         by step: Int, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
@@ -151,6 +215,13 @@ extension MenuSystem {
 
     // MARK: Drawing
 
+    /// Appends the video page of the given kind.
+    ///
+    /// - Parameters:
+    ///   - steps: The list to append to.
+    ///   - realTime: The time that blinks the cursor, in seconds.
+    ///   - variables: The console variables the page shows.
+    ///   - kind: Which page to draw.
     func drawVideo(
         into steps: inout [MenuDrawing], realTime: Double, variables: ConsoleVariables, kind: VideoMenuKind
     ) {
@@ -161,7 +232,13 @@ extension MenuSystem {
         }
     }
 
-    // VID_MenuDraw.
+    /// Appends the software video page: the mode list, the test message or the help lines, and the cursor
+    /// (`VID_MenuDraw`).
+    ///
+    /// - Parameters:
+    ///   - steps: The list to append to.
+    ///   - realTime: The time that blinks the cursor, in seconds.
+    ///   - variables: The console variables that say the current and default modes and the HUD scale.
     private func drawSoftwareVideo(into steps: inout [MenuDrawing], realTime: Double, variables: ConsoleVariables) {
         steps.append(.centredPicture("gfx/vidmodes.lmp", y: 4))
         let current = Self.currentMode(variables)
@@ -206,6 +283,12 @@ extension MenuSystem {
         steps.append(.character(UInt8(12 + (Int(realTime * 4) & 1)), x: cursorColumn, y: cursorRow))
     }
 
+    /// Appends the Metal video page: six labelled settings, the bar opacity slider and the cursor.
+    ///
+    /// - Parameters:
+    ///   - steps: The list to append to.
+    ///   - realTime: The time that blinks the cursor, in seconds.
+    ///   - variables: The console variables the settings show.
     private func drawMetalVideo(into steps: inout [MenuDrawing], realTime: Double, variables: ConsoleVariables) {
         func number(_ name: String) -> Float { QuakeNumber.value(of: variables.value(named: name) ?? "0") }
         steps.append(.maskedPicture("gfx/qplaque.lmp", x: 16, y: 4))
@@ -234,10 +317,21 @@ extension MenuSystem {
     }
 }
 
-/// `vid_testingmode`: a mode shown for five seconds before the previous one returns.
+/// A mode shown for five seconds before the previous one returns (`vid_testingmode`).
+///
+/// ``MenuSystem`` makes one when the player presses `T` on the software video page and holds it in
+/// ``MenuSystem/videoTest``. ``MenuSystem/updateVideoTest(realTime:)`` ends it.
+///
+/// ```swift
+/// let test = VideoTest(previousMode: 3, testedMode: 5, endTime: nil)
+/// ```
 struct VideoTest: Sendable, Equatable {
+    /// The mode in use when the test started, which goes back when it ends.
     var previousMode: Int
+
+    /// The mode being tested.
     var testedMode: Int
+
     /// Set on the first frame after `T`, from that frame's real time.
     var endTime: Double?
 }

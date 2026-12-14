@@ -10,6 +10,7 @@ extension ServerVariable {
             rawValue, defaultValue: defaultValue, kind: kind, flags: isAnnounced ? .announce : [], help: help)
     }
 
+    /// How the console treats the variable's value: an on-or-off toggle for the flag variables, a number otherwise.
     private var kind: ConsoleVariable.Kind {
         switch self {
         case .noStep, .pausable, .cheats: .toggle
@@ -17,6 +18,7 @@ extension ServerVariable {
         }
     }
 
+    /// The one-line description the console shows for the variable.
     private var help: String {
         switch self {
         case .gravity: "Downward acceleration in units a second squared"

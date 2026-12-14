@@ -8,12 +8,42 @@ import QuakeVM
 
 extension ScriptedPlay {
     /// What a route run recorded: a row per signed-on frame and the buttons and exits touched.
+    ///
+    /// ``ScriptedPlay/route(_:assets:)`` returns one. Both parts are tab-separated text in the C capture's
+    /// format, so they can be compared with the reference engine's output.
+    ///
+    /// ```swift
+    /// let record = try ScriptedPlay.route(legs, assets: assets)
+    /// print(record.table, record.contacts)
+    /// ```
     public struct RouteRecord: Sendable, Equatable {
+        /// The player's rows: a header, then one row for each signed-on frame, starting with the tick and
+        /// the leg being walked.
         public var table = "tick\twaypoint\tx\ty\tz\thealth\tshells\titems\tmap\n"
+
+        /// The buttons and level exits the player touched, one line each: the entity number, a tab and the
+        /// class name.
         public var contacts = ""
     }
 
     /// Walks `legs` through `e1m1`, firing all the way, until the player reaches `e1m2`.
+    ///
+    /// The player holds forward and attack from the first signed-on frame. Each frame the player turns
+    /// toward the current leg's target and slows down near it; a leg is done when the player is within its
+    /// radius and below its height limit. After the last leg the target stays. A leg that takes more than
+    /// 600 frames is a stall.
+    ///
+    /// ```swift
+    /// let legs = try ScriptedPlay.Waypoint.parse(routeText)
+    /// let record = try ScriptedPlay.route(legs, assets: assets)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - legs: The route, in order. It mustn't be empty.
+    ///   - assets: The retail game's data.
+    /// - Returns: The rows and contacts recorded up to and including the first frame on `e1m2`.
+    /// - Throws: ``ScriptError`` for an empty route, a stalled leg, a session error, or more than 12,000
+    ///   frames without reaching `e1m2`.
     public static func route(_ legs: [Waypoint], assets: GameAssets) throws -> RouteRecord {
         guard var target = legs.first else { throw ScriptError("Invalid route") }
         var session = try retailSession(assets: assets)
@@ -57,6 +87,17 @@ extension ScriptedPlay {
     }
 
     /// Turns toward the target, sets the run speed for the distance left and jumps on stair legs.
+    ///
+    /// The speed is 8 times the distance, at most 320, and 0 inside 3 units of a leg whose radius is under
+    /// 10 or 12 units of any other. A leg with a height limit of 4096 jumps every 35th frame after the
+    /// 65th.
+    ///
+    /// - Parameters:
+    ///   - session: The session whose view angle, speed and jump button are set.
+    ///   - offset: The vector from the player to the target in the `xy` plane, in world units.
+    ///   - distance: The length of `offset`.
+    ///   - target: The leg being walked.
+    ///   - age: How many frames the leg has taken.
     private static func steer(
         _ session: inout GameSession, offset: SIMD2<Float>, distance: Float, target: Waypoint, age: Int
     ) {
@@ -68,7 +109,13 @@ extension ScriptedPlay {
         session.enqueue(jumps ? "+jump\n" : "-jump\n")
     }
 
-    /// Buttons and level exits touched for the first time since the last call.
+    /// Returns the buttons and level exits touched for the first time since the last call.
+    ///
+    /// - Parameters:
+    ///   - server: The running server, whose list of player touches grows over time.
+    ///   - count: How many touches earlier calls have seen. The call updates it to the current total.
+    /// - Returns: One `entity`, tab, `class name` line for each new touch of a `button`, `func_button` or
+    ///   `trigger_changelevel`.
     private static func newContacts(_ server: GameServer, after count: inout Int) -> String {
         let touches = server.playerTouches.dropFirst(count)
         count = server.playerTouches.count

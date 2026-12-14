@@ -4,10 +4,28 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The launcher: the data folder, the game (Quake or a mission pack), the renderer, and Play.
+///
+/// The form edits ``LaunchSettings``, which saves each change, and shows ``GameDataLibrary``'s state: whether
+/// a folder is chosen and usable, and which games it holds. Play stays disabled until the library has a usable
+/// folder and the chosen game is one of its games. Pressing it builds a ``LaunchChoice`` and passes it to
+/// `play`.
+///
+/// ```swift
+/// LaunchView(library: library, settings: settings) { choice in
+///     openWindow(id: "game", value: choice)
+/// }
+/// ```
 struct LaunchView: View {
+    /// The player's game data: the chosen folder, whether it can be used, and the games in it.
     let library: GameDataLibrary
+
+    /// The remembered choices the form edits.
     @Bindable var settings: LaunchSettings
+
+    /// Called with the player's choice when they press Play.
     let play: (LaunchChoice) -> Void
+
+    /// A Boolean value that indicates whether the folder picker is showing.
     @State private var isChoosingFolder = false
 
     var body: some View {
@@ -84,6 +102,7 @@ struct LaunchView: View {
         }
     }
 
+    /// What the library says about the chosen folder: not chosen, the folder's name, or why it can't be used.
     @ViewBuilder private var folderStatus: some View {
         switch library.status {
         case .notChosen:
@@ -98,6 +117,7 @@ struct LaunchView: View {
         }
     }
 
+    /// The line under the renderer picker that describes the selected renderer.
     private var rendererNote: String {
         switch settings.renderer {
         case .software: "The original 320×200 picture, scaled by whole numbers with square pixels."
@@ -105,6 +125,8 @@ struct LaunchView: View {
         }
     }
 
+    /// What Play would launch, or `nil` when the library has no usable folder or doesn't hold the selected
+    /// game.
     private var choice: LaunchChoice? {
         guard let folder = library.folder, library.games.contains(settings.game) else { return nil }
         return LaunchChoice(
@@ -112,6 +134,7 @@ struct LaunchView: View {
             startsFullScreen: settings.startsFullScreen)
     }
 
+    /// Passes the current ``choice`` to `play`, if there is one.
     private func start() {
         if let choice { play(choice) }
     }

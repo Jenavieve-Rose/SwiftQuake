@@ -7,18 +7,50 @@ import QuakeClient
 import QuakeFoundation
 
 /// A brush entity's model as the edge renderer sees it.
+///
+/// ``SoftwareRenderer/brushEntityModel(of:)`` makes one for each brush entity on the draw list, each frame.
+/// It gathers what drawing needs from the entity's map: which prepared brush holds its faces, which of
+/// that map's faces are the entity's, and its bounds for culling and for finding the world node to start
+/// from.
+///
+/// ```swift
+/// guard let model = brushEntityModel(of: pose) else { continue }
+/// let bounds = BSPBounds(
+///     minimum: pose.origin + model.bounds.minimum, maximum: pose.origin + model.bounds.maximum)
+/// ```
 struct BrushEntityModel {
+    /// The index of the model's prepared brush in the renderer's world, which holds its surface tables.
     let brush: Int
+
+    /// The map the model's faces, edges and vertices are read from.
     let map: BSPMap
+
+    /// The range of indices in the map's faces that belong to the model.
     let faces: Range<Int>
+
+    /// The model's bounds around its own origin, as WinQuake culls them, in world units.
     let bounds: BSPBounds
+
+    /// The distance from the model's origin to the furthest corner of ``bounds``, in world units.
     let radius: Float
-    /// The model's own node tree, for dynamic lights; nil for a separate .bsp file.
+
+    /// The root of the model's own node tree, which dynamic lights are marked down.
+    ///
+    /// It is `nil` for a model that has no tree of its own to mark: the world itself, and a model loaded
+    /// from a separate `.bsp` file.
     let lightRoot: BSPChild?
 }
 
 extension SoftwareRenderer {
-    /// The model of a draw-list entry, if it is a brush model.
+    /// Returns the brush model of a draw-list entry, if it has one.
+    ///
+    /// ```swift
+    /// guard let model = brushEntityModel(of: pose) else { continue }
+    /// ```
+    ///
+    /// - Parameter pose: The entity's pose; its `model` indexes the frame's model list.
+    /// - Returns: The model's faces and bounds, or `nil` when the entity has no model, or its model is an
+    ///   alias model or a sprite.
     func brushEntityModel(of pose: EntityPose) -> BrushEntityModel? {
         guard let prepared = world, models.indices.contains(pose.model), let model = models[pose.model],
             let brush = prepared.brushForModel[pose.model]
@@ -41,7 +73,11 @@ extension SoftwareRenderer {
         }
     }
 
-    /// R_DrawBEntitiesOnList: emits the faces of every brush entity on the draw list.
+    /// Emits the faces of every brush entity on the draw list.
+    ///
+    /// This is WinQuake's `R_DrawBEntitiesOnList`. Each entity that survives the frustum test has its frame
+    /// of reference moved to its own origin and angles, then is drawn whole into one leaf or cut along the
+    /// world's planes, depending on how many leaves its bounds touch. Entity 0, the world, is skipped.
     func drawBrushEntities() {
         guard settings.drawsEntities else { return }
         isInSubmodel = true
@@ -68,7 +104,17 @@ extension SoftwareRenderer {
         isInSubmodel = false
     }
 
-    /// R_BmodelCheckBBox: the frustum planes a brush entity straddles, or nil when it is wholly outside one.
+    /// Returns the frustum planes a brush entity straddles, or `nil` when it is wholly outside one.
+    ///
+    /// This is WinQuake's `R_BmodelCheckBBox`. A rotated entity is tested as a sphere of `radius` around its
+    /// origin; any other entity is tested as the box `bounds`.
+    ///
+    /// - Parameters:
+    ///   - pose: The entity's pose; its `origin` and whether its `angles` are zero choose the test.
+    ///   - radius: The bounding sphere's radius, in world units.
+    ///   - bounds: The entity's bounding box in world units, with its origin already added.
+    /// - Returns: The planes the entity crosses, one bit per frustum plane (bit `n` for plane `n`), or `nil`
+    ///   when it is entirely outside one of them.
     private func brushClipFlags(pose: EntityPose, radius: Float, bounds: BSPBounds) -> UInt8? {
         var flags: UInt8 = 0
         if pose.angles != .zero {
@@ -95,7 +141,17 @@ extension SoftwareRenderer {
         return flags
     }
 
-    /// R_SplitEntityOnNode2: the first visible node the box straddles, or the one leaf that holds it.
+    /// Returns the first visible node a box straddles, or the one leaf that holds it.
+    ///
+    /// This is WinQuake's `R_SplitEntityOnNode2`. It walks down from `child` into whichever side the box is
+    /// wholly on, and stops at the node whose plane the box crosses.
+    ///
+    /// - Parameters:
+    ///   - box: The entity's bounding box in world units.
+    ///   - map: The world map whose nodes are walked.
+    ///   - child: The node or leaf to start from; the world's first node for a whole search.
+    /// - Returns: A node or leaf, or `nil` when the walk meets a node or leaf that wasn't visible this frame,
+    ///   or a solid leaf.
     private func topNode(for box: BSPBounds, in map: BSPMap, from child: BSPChild) -> BSPChild? {
         switch child {
         case .leaf(let index):
@@ -110,10 +166,23 @@ extension SoftwareRenderer {
         }
     }
 
+    /// The bit ``boxSides(_:plane:)`` sets when part of the box is in front of the plane.
     static let inFront = 1
+
+    /// The bit ``boxSides(_:plane:)`` sets when part of the box is behind the plane.
     static let behind = 2
 
-    /// BOX_ON_PLANE_SIDE: 1 if the box is in front of the plane, 2 if behind, 3 if it crosses it.
+    /// Returns which sides of a plane a box is on.
+    ///
+    /// This is WinQuake's `BOX_ON_PLANE_SIDE`. A plane facing along an axis is tested against the box's
+    /// bounds on that axis; any other plane is tested with the two corners of the box that are furthest and
+    /// nearest along its normal.
+    ///
+    /// - Parameters:
+    ///   - box: The box, in the same space as the plane.
+    ///   - plane: The plane to test against.
+    /// - Returns: ``inFront`` (1) if the box is wholly in front, ``behind`` (2) if wholly behind, or both
+    ///   (3) if the plane crosses it.
     static func boxSides(_ box: BSPBounds, plane: BSPMap.Plane) -> Int {
         if let axis = plane.kind.axis {
             if plane.distance <= box.minimum[axis] { return inFront }
@@ -133,7 +202,16 @@ extension SoftwareRenderer {
         return sides
     }
 
-    /// Whether a brush face points at the camera, by more than the backface epsilon.
+    /// Returns `true` if a brush face points at the camera by more than ``backfaceEpsilon``; otherwise,
+    /// `false`.
+    ///
+    /// The distance is measured from the camera's position in the entity's frame (`view.modelOrigin`), and a
+    /// face whose plane faces backwards has its sign flipped.
+    ///
+    /// - Parameters:
+    ///   - surface: The face to test.
+    ///   - map: The map that holds the face's plane.
+    /// - Returns: Whether the face is turned towards the camera.
     func facesCamera(_ surface: BrushSurface, map: BSPMap) -> Bool {
         let plane = map.planes[surface.planeIndex]
         let distance = Double(CMath.dot(view.modelOrigin, plane.normal) - plane.distance)
@@ -141,7 +219,15 @@ extension SoftwareRenderer {
             ? distance < -Self.backfaceEpsilon : distance > Self.backfaceEpsilon
     }
 
-    /// R_DrawSubmodelPolygons: a brush entity inside one leaf; its faces take that leaf's key.
+    /// Draws every camera-facing face of a brush entity that sits inside one leaf.
+    ///
+    /// This is WinQuake's `R_DrawSubmodelPolygons`. Each face takes the leaf's key, which orders it against
+    /// the world's surfaces.
+    ///
+    /// - Parameters:
+    ///   - model: The brush entity's model, with the range of faces to draw.
+    ///   - leafKey: The sort key of the leaf that holds the entity.
+    ///   - clipFlags: The frustum planes the entity straddles, one bit per plane.
     private func drawSubmodelFaces(_ model: BrushEntityModel, leafKey: Int32, clipFlags: UInt8) {
         guard let tables = world?.brushes[model.brush].tables else { return }
         for face in model.faces where facesCamera(tables.surfaces[face], map: model.map) {

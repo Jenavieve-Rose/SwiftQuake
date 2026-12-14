@@ -7,6 +7,24 @@ import QuakeFoundation
 extension BSPMap {
     // MARK: Textures
 
+    /// Returns the textures of a level's texture lump, in directory order.
+    ///
+    /// The lump starts with a count and an offset for each texture; each offset names a 40-byte header
+    /// followed by four mip levels. An offset of -1 marks a texture the level doesn't hold, and gives
+    /// `nil` in the result. The classic profile follows WinQuake's `Mod_LoadTextures`; the extended
+    /// profile follows vkQuake's (see ``extendedTexture(_:wads:)``).
+    ///
+    /// ```swift
+    /// let textures = try BSPMap.decodeTextures(reader(for: .textures), profile: profile, wads: sidecars.wads)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - lump: The texture lump.
+    ///   - profile: The engine profile, which chooses WinQuake's or vkQuake's rules.
+    ///   - wads: The level's external WADs, used by the extended profile only.
+    /// - Returns: One entry for each directory slot; `nil` for a missing or empty texture. An empty lump
+    ///   gives an empty array.
+    /// - Throws: `MalformedDataError` when the directory or a texture header is invalid.
     static func decodeTextures(
         _ lump: BinaryReader, profile: EngineProfile, wads: [ExternalWAD] = []
     ) throws -> [Texture?] {
@@ -35,7 +53,12 @@ extension BSPMap {
         }
     }
 
-    /// WinQuake's sizes: each a multiple of 16, every mip level inside the record.
+    /// Returns a texture read by WinQuake's rules: each size a multiple of 16, every mip level inside the record.
+    ///
+    /// - Parameter record: A reader over the texture's header and the bytes up to where the next texture starts.
+    /// - Returns: The texture.
+    /// - Throws: `MalformedDataError` when a size isn't a positive multiple of 16 or a mip level doesn't
+    ///   fit in the record.
     private static func decodeTexture(_ record: BinaryReader) throws -> Texture? {
         var reader = record
         let name = try reader.readFixedLengthString(byteCount: 16)
@@ -63,7 +86,14 @@ extension BSPMap {
         return Texture(name: name, width: width, height: height, mipLevels: mipLevels)
     }
 
-    /// Every `2^level`-th texel of mip 0, for a smaller level the file does not hold whole.
+    /// Returns every `2^level`-th texel of mip 0, for a smaller level the file doesn't hold whole.
+    ///
+    /// - Parameters:
+    ///   - base: The texels of mip 0, row by row.
+    ///   - width: The width of mip 0, in texels.
+    ///   - level: The mip level to build, from 1 to 3.
+    ///   - size: The width and height of that level, in texels.
+    /// - Returns: The level's texels, row by row.
     static func pointSampled(_ base: [UInt8], width: Int, level: Int, size: (Int, Int)) -> [UInt8] {
         (0..<size.1).flatMap { row in (0..<size.0).map { column in base[(row << level) * width + (column << level)] } }
     }

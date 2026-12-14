@@ -10,8 +10,17 @@ extension QuakeProgram {
         ("tag_entity", .float), ("tag_index", .float), ("modelflags", .float), ("colormod", .vector),
     ]
 
-    /// The program as `profile` loads it: under the extended profile, with vkQuake's engine fields appended
-    /// after the progs' own.
+    /// Returns the program as `profile` loads it.
+    ///
+    /// Under the extended profile this is the program with vkQuake's engine fields appended after the progs'
+    /// own, so a map can set them without QuakeC changes. Under the classic profile the program is unchanged.
+    ///
+    /// ```swift
+    /// let extended = program.adapted(to: .extended)
+    /// ```
+    ///
+    /// - Parameter profile: The engine profile the program is loaded under.
+    /// - Returns: The program to run.
     public func adapted(to profile: EngineProfile) -> QuakeProgram {
         guard profile.follows(.engineFieldDefinitions) else { return self }
         var program = self
@@ -19,8 +28,10 @@ extension QuakeProgram {
         return program
     }
 
-    /// PR_MergeEngineFieldDefs: each missing field goes at the end of the entity, a vector with its three
-    /// `_x`, `_y` and `_z` floats, and the entity grows to hold them.
+    /// Adds the engine's fields that the program doesn't define, as `PR_MergeEngineFieldDefs` does.
+    ///
+    /// Each missing field goes at the end of the entity, a vector with its three `_x`, `_y` and `_z` floats,
+    /// and the entity grows to hold them.
     mutating func mergeEngineFields() {
         for (name, type) in Self.engineFields where fieldsByName[name] == nil {
             let offset = wordsPerEntity

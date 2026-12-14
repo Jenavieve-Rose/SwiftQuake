@@ -20,13 +20,13 @@ struct RetailServer {
     /// Reliable and unreliable messages the client end has received, oldest first.
     var received: [ChannelMessage] = []
 
-    init(level: String = "e1m1") throws {
+    init(level: String = "e1m1", profile: EngineProfile = .classic) throws {
         assets = try GameAssets(directory: try #require(RetailData.directory))
         let file = try assets.files.file("progs.dat")
         program = try QuakeProgram(data: file.contents, file: file.path)
         server = try GameServer(
             level: level, map: try assets.map(named: level), program: program, resources: assets,
-            consoleVariables: [:], random: QuakeRandomGenerator())
+            consoleVariables: [:], random: QuakeRandomGenerator(), profile: profile)
     }
 
     /// Runs one 1/60 second frame and collects what the client end received.

@@ -6,6 +6,36 @@ import QuakeAssets
 import QuakeFoundation
 
 extension GameClient {
+    /// Advances the effects and the palette for this frame and returns the finished snapshot.
+    ///
+    /// This is the render-time half of ``makeFrame(delta:pitchDrift:)``, which has already placed the entities
+    /// and the camera. It does what WinQuake does while it draws:
+    ///
+    /// - It finds the leaf the camera is in and that leaf's potentially visible set (`R_SetupFrame`).
+    /// - It takes the particles to draw, then moves them (`R_DrawParticles`).
+    /// - It takes the dynamic lights that shine, then, once the client is signed on, shrinks them
+    ///   (`CL_DecayLights`).
+    /// - It works out each light style's brightness (`R_AnimateLight`) and the tinted palette
+    ///   (`V_UpdatePalette`).
+    /// - It decides whether the view weapon is drawn: the player holds one, is alive and isn't invisible
+    ///   (`R_DrawViewModel`).
+    ///
+    /// Under the extended profile, once the client is signed on, it first draws the random numbers that
+    /// vkQuake's scripted particles draw every rendered frame (ledger L16; see ``ScriptedParticleClock``).
+    /// vkQuake renders the view, and so updates those particles, only once signed on (`V_RenderView`).
+    ///
+    /// The snapshot carries the mouse turn gathered since the last frame, and the client's count of it starts
+    /// again from zero.
+    ///
+    /// - Parameters:
+    ///   - world: The level being played.
+    ///   - visible: The moving entities and beam segments to draw, which become
+    ///     ``RenderFrame/visibleEntities``.
+    ///   - fraction: How far between the last two server messages the entities were placed, from 0 to 1.
+    ///   - delta: The length of the host frame in seconds, which fades the damage and bonus flashes.
+    /// - Returns: The frame's snapshot.
+    /// - Throws: `MalformedDataError` when the map can't give the potentially visible set of the camera's
+    ///   leaf.
     mutating func finishFrame(world: ClientWorld, visible: [EntityPose], fraction: Float, delta: Double) throws
         -> RenderFrame
     {
@@ -37,8 +67,14 @@ extension GameClient {
             cdTrack: state.cdTrack, loopTrack: state.loopTrack)
     }
 
-    /// Each style's brightness this frame: its pattern stepped at 10 letters a second, 'a' dark, 'm' normal, 'z'
-    /// double (`R_AnimateLight`). An unset style is normal.
+    /// Returns the brightness of each light style at the client's current time.
+    ///
+    /// A style's pattern is a string of letters, and the style steps through it at ten letters a second,
+    /// starting again when it reaches the end (`R_AnimateLight`). A letter is worth 22 for each place it is
+    /// after `a`: `a` is 0 and dark, `m` is 264 and about normal, and `z` is 550 and about double. A style
+    /// with no pattern is 256, which is normal.
+    ///
+    /// - Returns: One value for each of the 64 light styles, in style order.
     private func lightStyleValues() -> [Int] {
         let step = Int(state.time * 10)
         return state.lightStyles.map { pattern in
@@ -48,7 +84,18 @@ extension GameClient {
         }
     }
 
-    /// The 2D layer's state, also when there is no level to draw (the console and menus at start-up).
+    /// Returns what the status bar, scoreboard, console and centred text show now.
+    ///
+    /// Every ``RenderFrame`` carries this state in ``RenderFrame/hud``. A host also calls this method
+    /// itself when there is no level to draw, so that the console and the menus can be drawn at start-up.
+    /// ``HUDState/screen`` and ``HUDState/teamPlay`` are left at their defaults for the host to fill in.
+    ///
+    /// ```swift
+    /// var hud = game.client.hudState()
+    /// hud.screen = screenInput(consoleHeight: hud.consoleHeight)
+    /// ```
+    ///
+    /// - Returns: The 2D layer's state, with an empty level name when no level is loaded.
     public func hudState() -> HUDState {
         var hud = HUDState(
             time: state.time, stats: state.stats, items: state.items, itemPickupTimes: state.itemPickupTimes,

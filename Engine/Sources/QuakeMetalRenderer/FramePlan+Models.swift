@@ -8,7 +8,12 @@ import QuakeSoftwareRenderer
 import simd
 
 extension FrameBuilder {
-    /// R_DrawEntitiesOnList: alias models and sprites on the draw list.
+    /// Appends a draw for each alias model and sprite on the draw list, as WinQuake's `R_DrawEntitiesOnList` does.
+    ///
+    /// Entries whose model is missing or is a brush model are skipped; brush models are drawn by
+    /// ``addBrushes()``.
+    ///
+    /// - Throws: ``MetalRendererError`` when the arena can't grow or a texture can't be made.
     mutating func addEntities() throws(MetalRendererError) {
         let models = frame.world.models
         for pose in entityList {
@@ -21,7 +26,12 @@ extension FrameBuilder {
         }
     }
 
-    /// R_DrawViewModel: the weapon, unless hidden or the field of view is wider than 90 degrees.
+    /// Appends the view weapon's draw, following WinQuake's `R_DrawViewModel`.
+    ///
+    /// Nothing is added when the frame hides the weapon, there is none, its model isn't an alias model, or
+    /// the horizontal field of view is wider than 90 degrees.
+    ///
+    /// - Throws: ``MetalRendererError`` when the arena can't grow or a texture can't be made.
     mutating func addViewWeapon() throws(MetalRendererError) {
         guard frame.drawsViewWeapon, let weapon = frame.viewWeapon, frame.camera.fieldOfView.x <= 90 else { return }
         let models = frame.world.models
@@ -29,6 +39,16 @@ extension FrameBuilder {
         try addAlias(alias, pose: weapon, isWeapon: true)
     }
 
+    /// Appends the draw of one alias model or of the view weapon.
+    ///
+    /// The model is lit from the light level at its origin and the dynamic lights. Its pose and skin are
+    /// chosen for the frame's time; a frame or skin number that doesn't exist falls back to the first.
+    ///
+    /// - Parameters:
+    ///   - model: The alias model.
+    ///   - pose: The entity's origin, angles, frame, skin and colours.
+    ///   - isWeapon: Whether this is the view weapon, which is lit as a view model and keeps its skin's colours.
+    /// - Throws: ``MetalRendererError`` when the arena can't grow or the skin's texture can't be made.
     private mutating func addAlias(_ model: AliasModel, pose: EntityPose, isWeapon: Bool) throws(MetalRendererError) {
         let time = frame.hud.time
         let sampler = LightPointSampler(
@@ -60,8 +80,18 @@ extension FrameBuilder {
                 vertexCount: vertices.count, uniformOffset: try arena.append(uniforms)))
     }
 
-    /// The triangles in the model's units, wound for Metal's front faces, with back-facing triangles reading
-    /// the back half of the skin on seam vertices.
+    /// Returns the triangles in the model's units, wound for Metal's front faces, with back-facing triangles
+    /// reading the back half of the skin on seam vertices.
+    ///
+    /// Positions are the model's compressed vertex positions scaled and shifted by the model's own scale
+    /// and origin. This follows WinQuake's `R_AliasPreparePoints` seam fix: a vertex on the skin's seam
+    /// moves right by half the skin's width when its triangle faces away.
+    ///
+    /// - Parameters:
+    ///   - model: The alias model, for its triangles, texture coordinates, scale and origin.
+    ///   - pose: The frame's vertices to use.
+    ///   - shading: The light that each vertex's normal receives.
+    /// - Returns: Three vertices for each triangle, in the order Metal draws them.
     static func aliasVertices(_ model: AliasModel, pose: AliasModel.Pose, shading: AliasVertexShading)
         -> [ModelVertex]
     {
@@ -85,13 +115,25 @@ extension FrameBuilder {
         return vertices
     }
 
-    // The player's colours plus one, for an entity that names a scoreboard slot.
+    /// Returns the colours of the player an entity shows, plus one, or 0 for an entity that isn't a player.
+    ///
+    /// - Parameter pose: The entity, whose `colormap` names a scoreboard slot (counted from 1) or is 0.
+    /// - Returns: The shirt and trouser colours of that slot plus 1, or 0 when `pose` names no slot.
     private func playerColors(_ pose: EntityPose) -> UInt32 {
         let scores = frame.hud.scores
         guard pose.colormap > 0, pose.colormap <= scores.count else { return 0 }
         return UInt32(truncatingIfNeeded: scores[pose.colormap - 1].colors + 1)
     }
 
+    /// Appends the draw of one sprite, as a rectangle of two triangles.
+    ///
+    /// The sprite is placed with WinQuake's `R_SetupAndDrawSprite` axes. It isn't drawn when it faces
+    /// away from the camera.
+    ///
+    /// - Parameters:
+    ///   - sprite: The sprite model.
+    ///   - pose: The entity's origin, frame and orientation.
+    /// - Throws: ``MetalRendererError`` when the arena can't grow or the frame's texture can't be made.
     private mutating func addSprite(_ sprite: SpriteModel, pose: EntityPose) throws(MetalRendererError) {
         let time = frame.hud.time
         let frameNumber = sprite.frames.indices.contains(pose.frame) ? pose.frame : 0

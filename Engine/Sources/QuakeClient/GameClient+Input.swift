@@ -16,13 +16,15 @@ extension GameClient {
         outgoing.clear()
     }
 
-    /// `Cmd_ForwardToServer`: queues console text for the server to run.
+    /// Queues console text for the server to run (`Cmd_ForwardToServer`).
+    ///
+    /// - Parameter text: The command text, sent as a `clc_stringcmd`.
     public mutating func forwardToServer(_ text: String) {
         outgoing.write(ClientCommand.stringCommand.rawValue)
         outgoing.writeString(bytes: NetworkMessage.bytes(of: text) ?? Array(text.utf8))
     }
 
-    /// `CL_SignonReply`: what the client says at each sign-on stage.
+    /// Sends the server the client's reply to the current sign-on stage (`CL_SignonReply`).
     mutating func replyToSignOn() {
         guard source == .localServer || source == .remoteServer else { return }
         switch signOn {
@@ -38,9 +40,18 @@ extension GameClient {
 
     // MARK: Moves
 
-    /// `CL_BaseMove` and `CL_SendMove`: turns the view by the held buttons and builds this
-    /// frame's `clc_move`. Returns `nil` before sign-on and for the first two moves of a level,
-    /// which WinQuake does not send.
+    /// Turns the view by the held buttons and builds this frame's `clc_move` (`CL_BaseMove` and `CL_SendMove`).
+    ///
+    /// Nothing is returned before sign-on and for the first two moves of a level, which WinQuake doesn't
+    /// send. Taking the attack and jump presses from `controls` clears them.
+    ///
+    /// - Parameters:
+    ///   - controls: The held keys and buttons; the attack and jump presses are consumed.
+    ///   - settings: The speeds and mouse settings to move by.
+    ///   - impulse: The impulse number to send, or 0 for none.
+    ///   - frameTime: The host frame's duration, in seconds.
+    ///   - mouse: The mouse motion since the last move, across and down, in mouse counts.
+    /// - Returns: The bytes of the move message, or `nil` when none is sent.
     public mutating func makeMove(
         controls: inout some MoveControls, settings: MoveSettings, impulse: UInt8, frameTime: Double,
         mouse: SIMD2<Float> = .zero
@@ -78,7 +89,14 @@ extension GameClient {
         return state.moveMessageCount > 2 ? message.bytes : nil
     }
 
-    /// `CL_AdjustAngles`: turning and looking with the keyboard. Yaw is wrapped every frame.
+    /// Turns and looks with the keyboard (`CL_AdjustAngles`).
+    ///
+    /// Yaw is wrapped every frame. Pitch is limited to -70...80 and roll to -50...50.
+    ///
+    /// - Parameters:
+    ///   - controls: The held keys.
+    ///   - settings: The turn speeds.
+    ///   - frameTime: The host frame's duration, in seconds.
     private mutating func adjustAngles(controls: inout some MoveControls, settings: MoveSettings, frameTime: Double) {
         let speed = Float(controls.isHeld(.speed) ? frameTime * Double(settings.angleSpeedKey) : frameTime)
         var angles = state.viewAngles
@@ -102,8 +120,17 @@ extension GameClient {
         state.viewAngles = angles
     }
 
-    /// IN_MouseMove: across turns, or strafes; down looks while mouse look is held, or moves. It runs every
-    /// frame, moved or not, so held mouse look keeps the pitch from drifting back while the mouse is still.
+    /// Applies mouse motion (`IN_MouseMove`): across turns, or strafes; down looks while mouse look is held,
+    /// or moves.
+    ///
+    /// It runs every frame, moved or not, so held mouse look keeps the pitch from drifting back while the
+    /// mouse is still. The turn it makes is also added to `mouseTurn`.
+    ///
+    /// - Parameters:
+    ///   - motion: The mouse motion, across and down, before sensitivity.
+    ///   - move: The forward, side and up move, which the mouse adds to.
+    ///   - controls: The held keys.
+    ///   - settings: The mouse sensitivity and speeds.
     private mutating func applyMouse(
         _ motion: SIMD2<Float>, to move: inout SIMD3<Float>, controls: some MoveControls, settings: MoveSettings
     ) {
@@ -126,8 +153,17 @@ extension GameClient {
         }
     }
 
-    /// The pitch and yaw `mouse` would turn the view by if it were sent now, for drawing the view between host
-    /// frames. It changes nothing: the next move turns the view by the same amount.
+    /// Returns the pitch and yaw `mouse` would turn the view by if it were sent now.
+    ///
+    /// It is for drawing the view between host frames, and changes nothing: the next move turns the view by
+    /// the same amount. It returns zero when the view isn't the player's, when angles come from a recording
+    /// or when `mouse` is zero.
+    ///
+    /// - Parameters:
+    ///   - mouse: The mouse motion, across and down, in mouse counts.
+    ///   - controls: The held keys.
+    ///   - settings: The mouse sensitivity and speeds.
+    /// - Returns: The change in pitch in `x` and yaw in `y`, in degrees.
     public func turn(by mouse: SIMD2<Float>, controls: some MoveControls, settings: MoveSettings) -> SIMD2<Float> {
         guard showsPlayerView, !usesRecordedAngles, mouse != .zero else { return .zero }
         var preview = self
@@ -139,13 +175,18 @@ extension GameClient {
 
     // MARK: View angles
 
-    /// `cl.viewangles`: where the player looks. Hosts and test drivers may turn it.
+    /// `cl.viewangles`: where the player looks.
+    ///
+    /// Hosts and test drivers may turn it.
     public var viewAngles: SIMD3<Float> {
         get { state.viewAngles }
         set { state.viewAngles = newValue }
     }
 
-    /// `V_StartPitchDrift`, as the `centerview` command and releasing mouse look start it.
+    /// Starts the view pitch easing back to level (`V_StartPitchDrift`), as the `centerview` command and
+    /// releasing mouse look do.
+    ///
+    /// - Parameter settings: The settings that give the drift's starting speed.
     public mutating func startPitchDrift(settings: MoveSettings) {
         guard state.lastDriftStop != state.time else { return }  // Something else is keeping it from drifting.
         if state.isDriftStopped || state.pitchVelocity == 0 {
@@ -155,15 +196,21 @@ extension GameClient {
         }
     }
 
-    /// `V_StopPitchDrift`.
+    /// Stops the view pitch drifting (`V_StopPitchDrift`).
     mutating func stopPitchDrift() {
         state.lastDriftStop = state.time
         state.isDriftStopped = true
         state.pitchVelocity = 0
     }
 
-    /// `V_DriftPitch`: on the ground, the view pitch eases toward the server's ideal pitch;
-    /// after a mouse look it waits until the player has run forward for `v_centermove` seconds.
+    /// Eases the view pitch toward the server's ideal pitch (`V_DriftPitch`).
+    ///
+    /// It drifts only on the ground. After a mouse look it waits until the player has run forward for
+    /// `v_centermove` seconds.
+    ///
+    /// - Parameters:
+    ///   - settings: The drift speeds and the forward speed that counts as running.
+    ///   - frameTime: The host frame's duration, in seconds.
     public mutating func driftPitch(settings: MoveSettings, frameTime: Double) {
         guard state.isOnGround, !usesRecordedAngles else {
             state.driftMove = 0
@@ -203,46 +250,61 @@ extension GameClient {
 
     // MARK: Local play
 
-    /// The client half of `CL_ReadFromServer`'s clock: `cl.time` advances by the frame.
+    /// Advances the client's clock by one frame, as `CL_ReadFromServer` does for `cl.time`.
+    ///
+    /// This also forgets the sounds recorded for the last frame.
+    ///
+    /// - Parameter delta: The frame's duration, in seconds.
     public mutating func advanceTime(by delta: Double) {
         state.oldTime = state.time
         state.time += delta
         state.sounds.removeAll(keepingCapacity: true)
     }
 
-    /// Console text the server stuffed into the client, for the host's command buffer.
+    /// Returns the console text the server stuffed into the client, for the host's command buffer.
+    ///
+    /// - Returns: The text, one line each ending in a newline; empty when there is none.
     public mutating func takeStuffedText() -> String {
         var text = ""
         while let line = commands.removeNextLine() { text += line + "\n" }
         return text
     }
 
-    /// `Host_ClearMemory` and `Host_Reconnect_f`: a new level is starting, so the client
-    /// forgets the old one and signs on again.
+    /// Forgets the old level so the client signs on again (`Host_ClearMemory` and `Host_Reconnect_f`).
     public mutating func reset() {
         state = ClientState()
         signOn = 0
     }
 
-    /// `Host_Reconnect_f`.
+    /// Starts sign-on again without forgetting the level (`Host_Reconnect_f`).
     public mutating func reconnect() {
         signOn = 0
     }
 
-    /// `CL_Disconnect` and `CL_EstablishConnection`: a new connection, to a server in this
-    /// process or over the network, with nothing left over from the last one.
+    /// Starts a new connection with nothing left over from the last one (`CL_Disconnect` and
+    /// `CL_EstablishConnection`).
+    ///
+    /// The level's profile is kept only for a local server, which has already chosen one.
+    ///
+    /// ```swift
+    /// client.connect(to: .remoteServer)
+    /// ```
+    ///
+    /// - Parameter server: Whether the server runs in this process or over the network.
     public mutating func connect(to server: MessageSource = .localServer) {
         reset()
         outgoing.clear()
         isDisconnected = false
         source = server
+        if server != .localServer { levelProfile = nil }
         // `CL_EstablishConnection` starts the new connection with a reliable `clc_nop`.
         if server == .remoteServer { outgoing.write(ClientCommand.nop.rawValue) }
     }
 }
 
 extension GameClient {
-    /// Whether the screen shows the player's view this frame, so the view pitch drifts
-    /// (`V_RenderView` runs `V_CalcRefdef` only when signed on, not paused and not at intermission).
+    /// A Boolean value that indicates whether the screen shows the player's view this frame, so the view
+    /// pitch drifts (`V_RenderView` runs `V_CalcRefdef` only when signed on, not paused and not at
+    /// intermission).
     public var showsPlayerView: Bool { isSignedOn && state.intermission == nil && !state.isPaused }
 }

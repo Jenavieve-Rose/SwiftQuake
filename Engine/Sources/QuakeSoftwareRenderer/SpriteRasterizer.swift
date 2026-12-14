@@ -7,22 +7,64 @@ import QuakeAssets
 import QuakeFoundation
 
 /// How texture coordinates and inverse depth vary across the screen for one sprite.
+///
+/// A sprite is a flat poster, so its texture coordinates divided by depth (`s/z`, `t/z`) and its inverse
+/// depth (`1/z`) each change linearly across the screen: a value at screen position `(u, v)` is
+/// `origin + u * stepU + v * stepV`. The span loop evaluates those three planes, divides to get the true
+/// texture position, and steps between divisions. The values follow WinQuake's `d_sdivzstepu`,
+/// `d_sdivzorigin`, `d_zistepu`, `d_ziorigin`, `sadjust` and their relatives (`d_sprite.c`).
+///
+/// ```swift
+/// let gradients = SpriteGradients(
+///     description: description, view: view, projection: projection, image: frame.image)
+/// ```
 struct SpriteGradients: Sendable {
+    /// How much `s/z` changes per screen pixel across.
     var sOverZStepU: Float
+
+    /// How much `t/z` changes per screen pixel across.
     var tOverZStepU: Float
+
+    /// How much `s/z` changes per screen pixel down.
     var sOverZStepV: Float
+
+    /// How much `t/z` changes per screen pixel down.
     var tOverZStepV: Float
+
+    /// How much `1/z` changes per screen pixel across.
     var inverseDepthStepU: Float
+
+    /// How much `1/z` changes per screen pixel down.
     var inverseDepthStepV: Float
+
+    /// The value of `s/z` at screen position (0, 0).
     var sOverZOrigin: Float
+
+    /// The value of `t/z` at screen position (0, 0).
     var tOverZOrigin: Float
+
+    /// The value of `1/z` at screen position (0, 0).
     var inverseDepthOrigin: Float
+
+    /// The 16.16 fixed-point amount added to `s` to move the sprite's centre to the middle of the image.
     var sAdjust: Int32
+
+    /// The 16.16 fixed-point amount added to `t` to move the sprite's centre to the middle of the image.
     var tAdjust: Int32
+
+    /// The largest `s` the image allows, in 16.16 fixed point: its width less the smallest fraction.
     var sExtent: Int32
+
+    /// The largest `t` the image allows, in 16.16 fixed point: its height less the smallest fraction.
     var tExtent: Int32
 
-    /// D_SpriteCalculateGradients.
+    /// Creates the gradients for one sprite as seen from the camera, following `D_SpriteCalculateGradients`.
+    ///
+    /// - Parameters:
+    ///   - description: The sprite's axes and the origin of its model.
+    ///   - view: The camera's orientation, which takes the sprite's axes into view space.
+    ///   - projection: The view's projection: its centre and the inverse of its scale.
+    ///   - image: The sprite frame, whose size sets the centring and the extents.
     init(description: SpriteDescription, view: ViewOrientation, projection: ViewProjection, image: IndexedImage) {
         let normal = view.transform(description.forward)
         let sAxis = view.transform(description.right)
@@ -50,19 +92,57 @@ struct SpriteGradients: Sendable {
 }
 
 /// One screen row of a sprite (`sspan_t`).
+///
+/// The left edge scan fills in `u` and `v`; the right edge scan then sets `count`.
 struct SpriteSpan: Sendable {
+    /// The column of the span's first pixel.
     var u: Int32 = 0
+
+    /// The row the span lies on.
     var v: Int32 = 0
+
+    /// The number of pixels in the span, or ``SpriteRasterizer/listEnd`` on the entry that ends the list.
     var count: Int32 = 0
 }
 
-/// The span list D_DrawSprite fills, kept between sprites as the C stack array effectively is.
+/// The span list that `D_DrawSprite` fills, kept between sprites as the C stack array effectively is.
+///
+/// A sprite is a convex polygon of at most 20 projected corners. The rasterizer finds its top and bottom
+/// corners, walks each side to get one span for every row it covers, then draws the spans through a
+/// ``SpriteDrawTarget``. The renderer keeps one rasterizer so that the span array is allocated once.
+///
+/// ```swift
+/// var rasterizer = SpriteRasterizer()
+/// rasterizer.draw(
+///     image: image, points: points, count: count, gradients: gradients, projection: projection,
+///     into: &framebuffer)
+/// ```
 struct SpriteRasterizer {
-    /// `DS_SPAN_LIST_END`.
+    /// The count that marks the end of the span list (`DS_SPAN_LIST_END` in `d_local.h`).
     static let listEnd: Int32 = -128
+
+    /// The spans of the sprite being drawn, one for each row, ended by an entry whose count is ``listEnd``.
     var spans = [SpriteSpan](repeating: SpriteSpan(), count: ScreenGeometry.maximumHeight + 2)
 
-    /// D_DrawSprite: find the top and bottom corners, scan both edges into spans, then draw them.
+    /// Draws a sprite: finds the top and bottom corners, scans both edges into spans, then draws them.
+    ///
+    /// Follows WinQuake's `D_DrawSprite` (`d_sprite.c`). Nothing is drawn when the top and bottom corners
+    /// round up to the same row.
+    ///
+    /// ```swift
+    /// spriteRasterizer.draw(
+    ///     image: image, points: clip.points, count: clip.count, gradients: gradients,
+    ///     projection: projection, into: &target)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - image: The sprite frame to sample.
+    ///   - points: The projected corners of the clipped sprite, in screen pixels. The scans read one past
+    ///     `count - 1`, so the caller repeats the first corner after the last, as WinQuake does.
+    ///   - count: The number of corners in `points`.
+    ///   - gradients: How the sprite's texture coordinates and depth vary across the screen.
+    ///   - projection: The view's projection, whose limits clamp the right edge to the view.
+    ///   - framebuffer: Where the spans are drawn.
     mutating func draw<Target: SpriteDrawTarget>(
         image: IndexedImage, points: [21 of SpriteScreenPoint], count: Int, gradients: SpriteGradients,
         projection: ViewProjection, into framebuffer: inout Target
@@ -87,7 +167,16 @@ struct SpriteRasterizer {
         drawSpans(image: image, gradients: gradients, into: &framebuffer)
     }
 
-    // D_SpriteScanLeftEdge: walks backwards from the top corner, recording where each row starts.
+    /// Records where each row of the sprite starts, walking backwards from the top corner.
+    ///
+    /// Follows WinQuake's `D_SpriteScanLeftEdge` (`d_sprite.c`). It sets `u` and `v` of each span in
+    /// ``spans``; ``scanRightEdge(_:count:top:bottom:projection:)`` sets the lengths afterwards.
+    ///
+    /// - Parameters:
+    ///   - points: The projected corners, with the first repeated at index `count`.
+    ///   - count: The number of distinct corners.
+    ///   - top: The index of the corner with the smallest row.
+    ///   - bottom: The index of the corner with the largest row.
     private mutating func scanLeftEdge(_ points: [21 of SpriteScreenPoint], count: Int, top: Int, bottom: Int) {
         var written = 0
         var index = top == 0 ? count : top
@@ -115,7 +204,18 @@ struct SpriteRasterizer {
         } while index != last
     }
 
-    // D_SpriteScanRightEdge: walks forwards from the top corner, clamped to the view, setting each row's length.
+    /// Sets each row's length, walking forwards from the top corner with the edge clamped to the view.
+    ///
+    /// Follows WinQuake's `D_SpriteScanRightEdge` (`d_sprite.c`). It subtracts each row's start (found by
+    /// ``scanLeftEdge(_:count:top:bottom:)``) from where the right edge falls, then ends the list by giving
+    /// the entry after the last row a count of ``listEnd``.
+    ///
+    /// - Parameters:
+    ///   - points: The projected corners, with the first repeated at index `count`.
+    ///   - count: The number of distinct corners.
+    ///   - top: The index of the corner with the smallest row.
+    ///   - bottom: The index of the corner with the largest row.
+    ///   - projection: The view's projection, whose limits clamp the edge.
     private mutating func scanRightEdge(
         _ points: [21 of SpriteScreenPoint], count: Int, top: Int, bottom: Int, projection: ViewProjection
     ) {

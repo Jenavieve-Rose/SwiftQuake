@@ -6,8 +6,16 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
-    /// `SV_SetIdealPitch`: on slopes, looks up or down the slope ahead. Six traces down in front
-    /// of the player must all hit ground in one even step for the pitch to change.
+    /// Sets a player's ideal pitch so that the view looks up or down a slope ahead.
+    ///
+    /// This is WinQuake's `SV_SetIdealPitch` (`sv_user.c`). It does nothing unless the player is on the
+    /// ground. Six traces down in front of the player must all hit ground, and the heights they find must
+    /// change in one even direction for the pitch to change. A flat floor sets the ideal pitch to 0.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - machine: The virtual machine that holds the entity and receives the ideal pitch.
+    /// - Throws: `VirtualMachineError.Fault` when a trace fails.
     mutating func setIdealPitch(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard machine.entities.flags(entity, fields).contains(.onGround) else { return }
         let origin = machine.entities[entity, fields.origin]
@@ -45,7 +53,14 @@ extension ServerRuntime {
         machine.entities[entity, fields.idealPitch] = Float(-direction) * settings[.idealPitchScale]
     }
 
-    /// Which optional parts of `svc_clientdata` this player needs.
+    /// Returns which optional parts of `svc_clientdata` a player needs.
+    ///
+    /// Items and weapon are always sent; the others are set only when their field differs from the default.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - entities: The entity store to read the player's fields from.
+    /// - Returns: The flags that go in the message's first word.
     private func clientDataFlags(of entity: EntityID, in entities: EntityStore) -> ClientDataFlags {
         var bits: ClientDataFlags = [.items, .weapon]
         if entities[entity, fields.viewOffset].z != QuakeProtocol.defaultViewHeight { bits.insert(.viewHeight) }
@@ -63,8 +78,25 @@ extension ServerRuntime {
         return bits
     }
 
-    /// `SV_WriteClientdataToMessage`: damage, a forced view angle and the player's status:
-    /// view height, items, punch, velocity, armor, weapon, health and ammunition.
+    /// Writes a player's status into a message for its client.
+    ///
+    /// This is WinQuake's `SV_WriteClientdataToMessage` (`sv_main.c`). It writes any damage the player took
+    /// (and clears it), a forced view angle (and clears the request), then a `svc_clientdata` with the
+    /// view height, items, punch, velocity, armour, weapon, health and ammunition.
+    ///
+    /// A weapon model past the client's model limit is sent as 0, no model, as vkQuake does, because the
+    /// client can't name it. The classic limits have no model limit, so WinQuake's behaviour is unchanged.
+    ///
+    /// ```swift
+    /// try writeClientData(entity, to: &message, limits: clients[index].limits, machine: &machine)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - message: The message to append to.
+    ///   - limits: What the client can take; only the model limit is used.
+    ///   - machine: The virtual machine that holds the entity and its string table.
+    /// - Throws: `VirtualMachineError.Fault` when the ideal pitch trace or the weapon model name fails.
     mutating func writeClientData(
         _ entity: EntityID, to message: inout NetworkMessageWriter, limits: ClientLimits = .classic,
         machine: inout VirtualMachine
@@ -114,8 +146,15 @@ extension ServerRuntime {
         }
     }
 
-    /// The items word: the item bits, with the episode runes from `serverflags` in the top
-    /// four bits, or the mission packs' `items2` from bit 23.
+    /// Returns the items word for a player.
+    ///
+    /// It holds the item bits, with the episode runes from `serverflags` in the top four bits, or the
+    /// mission packs' `items2` from bit 23.
+    ///
+    /// - Parameters:
+    ///   - entity: The player's entity.
+    ///   - machine: The virtual machine that holds the entity and the globals.
+    /// - Returns: The word to send as the player's items.
     private func items(of entity: EntityID, machine: VirtualMachine) -> Int32 {
         let items = machine.entities[entity, fields.items].truncatedToInt32
         if let items2 = fields.items2 {
@@ -124,7 +163,15 @@ extension ServerRuntime {
         return items | machine.globals[globals.serverFlags].truncatedToInt32 << 28
     }
 
-    /// `svc_damage`: how much armor and health a hit took, and where it came from.
+    /// Writes an `svc_damage` message: how much armour and health a hit took, and where it came from.
+    ///
+    /// The damage fields are reset to 0 afterwards. The source position is the middle of the inflicting
+    /// entity's bounding box.
+    ///
+    /// - Parameters:
+    ///   - entity: The player that was hit.
+    ///   - message: The message to append to.
+    ///   - entities: The entity store, which has the player's damage fields cleared.
     private func writeDamage(_ entity: EntityID, to message: inout NetworkMessageWriter, entities: inout EntityStore) {
         let inflictor = entities[entity, fields.damageInflictor]
         message.write(ServerCommand.damage.rawValue)

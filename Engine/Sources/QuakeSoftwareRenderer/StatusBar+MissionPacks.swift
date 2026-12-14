@@ -7,13 +7,29 @@ import QuakeClient
 import QuakeFoundation
 
 /// *Hipnotic*'s and *Rogue*'s inventory bits.
+///
+/// The mission packs reuse and move bits of the item flags that the original game gives to other things, so
+/// the status bar reads them through these constants when ``StatusBar/hud`` names a pack. The bit
+/// positions follow the `HIT_` and `RIT_` defines of `quakedef.h`.
+///
+/// ```swift
+/// let ownsProximityGun = hud.items.rawValue & PackBit.proximityGun != 0
+/// ```
 enum PackBit {
-    /// `hipweapons`: the laser cannon, Mjolnir, the grenade launcher and the proximity gun.
+    /// The bit positions of *Hipnotic*'s weapons, in picture order (`hipweapons`): the laser cannon,
+    /// Mjolnir, the grenade launcher and the proximity gun.
     static let hipnoticWeapons = [23, 7, 4, 16]
+
+    /// The proximity gun's bit, `1 << 16`.
     static let proximityGun: UInt32 = 1 << 16
+
+    /// The grenade launcher's bit (`IT_GRENADE_LAUNCHER`, which is 16).
     static let grenadeLauncher: UInt32 = 16
+
     /// `RIT_LAVA_NAILGUN`: the first of *Rogue*'s five powered-up weapons.
     static let lavaNailgun = 4096
+
+    /// *Rogue*'s green, yellow and red armour bits, in that order, which it moved up from the original ones.
     static let rogueArmor: [3 of UInt32] = [1 << 23, 1 << 24, 1 << 25]
 }
 
@@ -23,13 +39,27 @@ extension StatusBar {
     /// `rsb_weapons`: the powered-up weapon in hand replaces the plain one's picture.
     private static let roguePoweredWeapons = ["r_lava", "r_superlava", "r_gren", "r_multirock", "r_plasma"]
 
-    /// The pack items drawn at x 288 on the inventory: their first item bit and pictures. *Hipnotic* tests bits 24
-    /// and 25, one below its `HIT_WETSUIT` and `HIT_EMPATHY_SHIELDS`, as WinQuake does.
+    /// The pack items drawn at x 288 on the inventory: their first item bit and pictures.
+    ///
+    /// *Hipnotic* tests bits 24 and 25, one below its `HIT_WETSUIT` and `HIT_EMPATHY_SHIELDS`, as WinQuake
+    /// does.
     static let packItems: [MissionPack?: (Int, [String])] = [
         .hipnotic: (24, ["sb_wsuit", "sb_eshld"]), .rogue: (29, ["r_shield1", "r_agrav1"]),
     ]
 
-    /// `sb_weapons` and `hsb_weapons` rows: 0 owned, 1 in hand, 2 to 6 the pickup flash.
+    /// Returns the picture-name prefix for a weapon's row: owned, in hand or a pickup flash frame.
+    ///
+    /// The row follows the `sb_weapons` and `hsb_weapons` pictures: 0 owned, 1 in hand, 2 to 6 the pickup
+    /// flash.
+    ///
+    /// ```swift
+    /// StatusBar.weaponPrefix(0)  // "inv_"
+    /// StatusBar.weaponPrefix(1)  // "inv2_"
+    /// StatusBar.weaponPrefix(3)  // "inva2_"
+    /// ```
+    ///
+    /// - Parameter flash: The row, from 0 to 6.
+    /// - Returns: `"inv_"` for 0, `"inv2_"` for 1, otherwise `"inva"` and `flash - 1` followed by an underscore.
     static func weaponPrefix(_ flash: Int) -> String {
         flash == 0 ? "inv_" : flash == 1 ? "inv2_" : "inva\(flash - 1)_"
     }
@@ -47,8 +77,10 @@ extension StatusBar {
         return [(2, "sb_armor3"), (1, "sb_armor2"), (0, "sb_armor1")].first { items & bits[$0.0] != 0 }?.1
     }
 
-    /// The ammunition picture beside the count. *Rogue* moved the bits and added three kinds; WinQuake's
-    /// `rsb_ammo` shows the plasma cells with `r_ammomulti` and the multi-rockets with `r_ammoplasma`.
+    /// The ammunition picture beside the count.
+    ///
+    /// *Rogue* moved the bits and added three kinds; WinQuake's `rsb_ammo` shows the plasma cells with
+    /// `r_ammomulti` and the multi-rockets with `r_ammoplasma`.
     var ammoPicture: String? {
         let items = hud.items.rawValue
         let pictures: [(UInt32, String)] =
@@ -64,7 +96,11 @@ extension StatusBar {
         return pictures.first { items & $0.0 != 0 }?.1
     }
 
-    /// A weapon's picture row: flashing for a second after pickup, then lit while in hand.
+    /// Returns a weapon's picture row: flashing for a second after pickup, then lit while in hand.
+    ///
+    /// - Parameter bit: The weapon's bit position in the item flags.
+    /// - Returns: A row for ``weaponPrefix(_:)``: 2 to 6 while the pickup flash lasts, then 1 if the weapon is
+    ///   in hand or 0 if it isn't.
     func weaponFlash(bit: Int) -> Int {
         let pickup = hud.itemPickupTimes.indices.contains(bit) ? hud.itemPickupTimes[bit] : 0
         let flash = Int(Int32(saturating: (hud.time - pickup) * 10))
@@ -72,8 +108,12 @@ extension StatusBar {
         return hud.stats[.activeWeapon] == Int(Int32(bitPattern: 1 << UInt32(bit))) ? 1 : 0
     }
 
-    /// MED: *Hipnotic*'s weapons. The grenade launcher's slot shows the proximity gun as well when both are owned,
-    /// and whichever is flashing wins it.
+    /// Draws *Hipnotic*'s weapons (MED).
+    ///
+    /// The grenade launcher's slot shows the proximity gun as well when both are owned, and whichever is
+    /// flashing wins it.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawHipnoticWeapons(into screen: inout IndexedFramebuffer) {
         let items = hud.items.rawValue
         var grenadeFlashing = false
@@ -101,7 +141,9 @@ extension StatusBar {
         }
     }
 
-    /// PGM: the powered-up weapon in hand covers its plain counterpart.
+    /// Draws *Rogue*'s powered-up weapon in hand over its plain counterpart (PGM).
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawRoguePoweredWeapon(into screen: inout IndexedFramebuffer) {
         let active = hud.stats[.activeWeapon]
         guard active >= PackBit.lavaNailgun else { return }
@@ -110,12 +152,19 @@ extension StatusBar {
         }
     }
 
-    /// PGM: in *Rogue*'s team games (`teamplay` 4 to 6, more than one player) the face gives way to the team
-    /// colours and the player's frags.
+    /// A Boolean value that indicates whether the team colours and the player's frags take the place of the
+    /// face.
+    ///
+    /// *Rogue* does this in team games: `teamplay` 4 to 6 and more than one player.
     var showsTeamBorder: Bool {
         hud.missionPack == .rogue && hud.scores.count != 1 && hud.teamPlay > 3 && hud.teamPlay < 7
     }
 
+    /// Draws the team border in place of the face: the player's shirt and trouser colours and frags.
+    ///
+    /// Nothing is drawn if the view's player has no score row.
+    ///
+    /// - Parameter screen: The canvas to draw on.
     func drawTeamBorder(into screen: inout IndexedFramebuffer) {
         guard hud.scores.indices.contains(hud.viewEntity - 1) else { return }
         let score = hud.scores[hud.viewEntity - 1]

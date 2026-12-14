@@ -5,13 +5,34 @@ import Metal
 import QuakeClient
 import QuakeSoftwareRenderer
 
-/// A flat four-cornered panel of the calibration room. Its front is the side from which the corners turn
-/// counter-clockwise; seen from behind it is culled.
+/// A flat four-cornered panel of the calibration room.
+///
+/// Its front is the side from which the corners turn counter-clockwise; seen from behind it is culled.
+///
+/// A test passes a list of panels to ``MetalRenderer/renderCalibration(_:camera:palette:to:)``. Each panel is
+/// drawn as two triangles (corners 0, 1, 2 and 0, 2, 3), so the corners should lie in one plane.
+///
+/// ```swift
+/// let panel = CalibrationPanel(
+///     corners: [[0, 0, 0], [64, 0, 0], [64, 64, 0], [0, 64, 0]], index: 15,
+///     object: ObjectID(.calibrationPanel, 0))
+/// ```
 public struct CalibrationPanel: Sendable {
+    /// The panel's four corners in world space, in order around its edge.
     public let corners: [4 of SIMD3<Float>]
+
+    /// The palette index the panel is drawn in.
     public let index: UInt8
+
+    /// The ID the panel writes to the object target, to check which panel covers each pixel.
     public let object: ObjectID
 
+    /// Creates a panel.
+    ///
+    /// - Parameters:
+    ///   - corners: The corners in world space, counter-clockwise as seen from the panel's front.
+    ///   - index: The palette index the panel is drawn in.
+    ///   - object: The object ID the panel writes.
     public init(corners: [4 of SIMD3<Float>], index: UInt8, object: ObjectID) {
         self.corners = corners
         self.index = index
@@ -22,6 +43,23 @@ public struct CalibrationPanel: Sendable {
 extension MetalRenderer {
     /// Draws the panels from `camera` with no level, no 2D layer and no warp, then shows them through
     /// `palette`.
+    ///
+    /// The frame goes through the same scene, compose and present passes as a game frame, so tests can check
+    /// `ClipSpace` and the screen passes against WinQuake's projection without loading a level. The 2D layer
+    /// is a fully transparent overlay.
+    ///
+    /// ```swift
+    /// try renderer.renderCalibration(panels, camera: camera, palette: palette, to: target) == .rendered
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - panels: The panels to draw.
+    ///   - camera: The viewpoint to draw them from.
+    ///   - palette: The game's palette, to show the palette indices through.
+    ///   - target: Where the picture is shown.
+    /// - Returns: ``FrameOutcome/skippedBusy`` when every frame slot is in flight, and otherwise what the
+    ///   present pass reports.
+    /// - Throws: `MetalRendererError.unavailable` when the frame, the scene targets or a buffer can't be made.
     @discardableResult
     public func renderCalibration(
         _ panels: [CalibrationPanel], camera: Camera, palette: [UInt8], to target: any PresentationTarget
@@ -48,7 +86,17 @@ extension MetalRenderer {
             commandBuffer: commandBuffer)
     }
 
-    // The panels' triangles, then the scene uniforms (only the camera matters); returns their offsets.
+    /// Writes the panels' triangles and the scene uniforms into the frame's upload arena.
+    ///
+    /// Only the camera matters in the scene uniforms; every other field is zero. With no panels, one
+    /// zero vertex is written so the buffer isn't empty.
+    ///
+    /// - Parameters:
+    ///   - panels: The panels to turn into triangles, six vertices each.
+    ///   - view: The frame's view, which gives the camera and projection.
+    ///   - arena: The frame's upload arena.
+    /// - Returns: The arena offsets of the vertices and of the scene uniforms.
+    /// - Throws: `MetalRendererError.unavailable` when the arena is full.
     private func calibrationScene(_ panels: [CalibrationPanel], view: FrameView, arena: UploadArena)
         throws(MetalRendererError) -> (vertices: Int, scene: Int)
     {
@@ -69,6 +117,15 @@ extension MetalRenderer {
         )
     }
 
+    /// Encodes the scene pass that draws the panels' triangles.
+    ///
+    /// - Parameters:
+    ///   - offsets: The arena offsets that ``calibrationScene(_:view:arena:)`` returned.
+    ///   - vertexCount: The number of vertices to draw.
+    ///   - view: The frame's view, which gives the viewport.
+    ///   - arena: The frame's upload arena, which the shaders read.
+    ///   - targets: The scene targets the pass draws into.
+    ///   - commandBuffer: The open command buffer of the frame.
     private func encodeCalibration(
         _ offsets: (vertices: Int, scene: Int), vertexCount: Int, view: FrameView, arena: UploadArena,
         targets: SceneTargets, commandBuffer: any MTL4CommandBuffer
@@ -89,6 +146,10 @@ extension MetalRenderer {
         encoder.endEncoding()
     }
 
+    /// Returns the screen uniforms for the calibration frame, which has no warp.
+    ///
+    /// - Parameter view: The frame's view, which gives the viewport and render scale.
+    /// - Returns: The view rectangle in pixels, the canvas size and a zero warp.
     private func calibrationScreen(_ view: FrameView) -> ScreenUniforms {
         let viewport = Self.viewport(of: view)
         let scale = view.renderScale

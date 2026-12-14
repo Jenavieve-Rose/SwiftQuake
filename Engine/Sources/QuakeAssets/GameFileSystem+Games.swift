@@ -4,8 +4,18 @@
 import Foundation
 
 extension GameFileSystem {
-    /// The game folders beside `id1`, `id1` first and the rest in name order. A folder is a game when it holds
-    /// a `pak0.pak`, a `progs.dat` or a `csprogs.dat`, or a `maps` folder, so loose-file mods are listed too.
+    /// Returns the game folders beside `id1`, `id1` first and the rest in name order.
+    ///
+    /// A folder is a game when it holds a `pak0.pak`, a `progs.dat` or a `csprogs.dat`, or a `maps` folder, so
+    /// loose-file mods are listed too. Folders with forbidden names (see ``isForbiddenGameName(_:)``) and
+    /// `.app` bundles are skipped, and names are lowercased. This follows vkQuake's `Modlist_Add`.
+    ///
+    /// ```swift
+    /// let names = GameFileSystem.games(in: selectedFolder)  // ["id1", "hipnotic", "rogue"]
+    /// ```
+    ///
+    /// - Parameter selected: The folder the player chose: `id1`, or a game folder beside it.
+    /// - Returns: The game folder names, or an empty array when the folder can't be resolved or listed.
     public static func games(in selected: URL) -> [String] {
         guard let base = try? gameDirectory(for: selected),
             let siblings = try? contents(of: base.deletingLastPathComponent())
@@ -25,13 +35,29 @@ extension GameFileSystem {
         return ["id1"] + others.map { $0.lastPathComponent.lowercased() }.sorted()
     }
 
-    /// The stacked folders a `-game` value names: `;` separates them, oldest first.
+    /// Returns the stacked folders a `-game` value names: `;` separates them, oldest first.
+    ///
+    /// ```swift
+    /// GameFileSystem.gameNames(from: "hipnotic;mymod")  // ["hipnotic", "mymod"]
+    /// ```
+    ///
+    /// - Parameter value: The text after `-game`.
+    /// - Returns: The non-empty folder names in the order given.
     public static func gameNames(from value: String) -> [String] {
         value.split(separator: ";").map(String.init).filter { !$0.isEmpty }
     }
 
-    /// The folders the `game` command's arguments name, oldest first, or `nil` when one is not a single folder
-    /// name. Arguments starting with `-` are stacked beneath the others, and an empty argument is `id1`.
+    /// Returns the folders the `game` command's arguments name, oldest first.
+    ///
+    /// Arguments starting with `-` are stacked beneath the others, and an empty argument is `id1`. `id1`
+    /// itself is never in the result, because it is always the base.
+    ///
+    /// ```swift
+    /// GameFileSystem.gameNames(fromCommandArguments: ["mymod", "-hipnotic"])  // ["hipnotic", "mymod"]
+    /// ```
+    ///
+    /// - Parameter arguments: The arguments of the `game` command.
+    /// - Returns: The folder names, or `nil` when one isn't a single folder name.
     public static func gameNames(fromCommandArguments arguments: [String]) -> [String]? {
         var names: [String] = []
         for isPrefixedPass in [true, false] {
@@ -44,7 +70,13 @@ extension GameFileSystem {
         return names
     }
 
-    /// `COM_ModForbiddenChars`: a game must be one folder name, never a path.
+    /// Returns `true` if `name` can't be a game folder, as `COM_ModForbiddenChars` decides; otherwise, `false`.
+    ///
+    /// A game must be one folder name, never a path: empty names, `.`, `..`, separators, `:`, quotes, `;`
+    /// and NUL bytes are forbidden.
+    ///
+    /// - Parameter name: The folder name to check.
+    /// - Returns: Whether the name is forbidden.
     static func isForbiddenGameName(_ name: String) -> Bool {
         name.isEmpty || name == "." || ["..", "/", "\\", ":", "\"", ";"].contains { name.contains($0) }
             || name.utf8.contains(0)

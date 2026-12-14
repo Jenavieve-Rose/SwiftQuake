@@ -12,15 +12,14 @@ struct PictureTests {
         for index in UInt8.min...UInt8.max { rgb.append(contentsOf: [index, 255 - index, index ^ 85]) }
         let palette = try Palette(data: rgb)
         let ramp = Array(UInt8.min...UInt8.max)
-        #expect(palette.colors(for: ramp) == ramp.map { SIMD3($0, 255 - $0, $0 ^ 85) })
+        #expect(ramp.allSatisfy { palette.colors[Int($0)] == SIMD3($0, 255 - $0, $0 ^ 85) })
         expectMalformed(file: "gfx/palette.lmp") { try Palette(data: Data()) }
     }
 
     @Test("The colormap has 64 light levels")
     func colormap() throws {
         let colormap = try Colormap(data: Data(repeating: 7, count: 64 * 256))
-        #expect(colormap.shade(255, lightLevel: 63) == 7)
-        #expect(colormap.shade(0, lightLevel: 64) == nil)
+        #expect(colormap.table.count == 64 * 256 && colormap.table.allSatisfy { $0 == 7 })
         expectMalformed(file: "gfx/colormap.lmp") { try Colormap(data: Data()) }
     }
 

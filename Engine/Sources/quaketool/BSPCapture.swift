@@ -10,11 +10,32 @@ import Foundation
 import QuakeAssets
 import QuakeFoundation
 
+/// The `bsp` capture of one map: a table of every lump's record count and a hash of its records.
+///
+/// ``capture(path:files:)`` loads a map and builds a value of this type to record it. The record methods feed
+/// each lump's fields, in a canonical byte order that vkQuake's capture program reproduces, into an FNV-1a
+/// hash, and ``lines`` collects one `name`, `count`, `hash` line for each lump.
+///
+/// ```swift
+/// let table = BSPCapture.capture(path: "maps/start.bsp", files: files)
+/// ```
 struct BSPCapture {
+    /// The FNV-1a hash of the lump being recorded; it starts at the 64-bit offset basis.
     private var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+
+    /// The finished lines for the lumps recorded so far, each ending in a newline.
     private var lines: [String] = []
 
-    /// The capture of one map, or one line saying why it did not load.
+    /// Returns the capture of one map, or one line saying why it didn't load.
+    ///
+    /// The map is loaded under the extended profile as a brush model, as vkQuake's capture does. The load time
+    /// and any sidecar notes go to standard error.
+    ///
+    /// - Parameters:
+    ///   - path: The map's path under the game folders, such as `maps/start.bsp`.
+    ///   - files: The game's search path.
+    /// - Returns: A `map` header line followed by one line for each lump, or a single `failed` line with the
+    ///   error.
     static func capture(path: String, files: GameFileSystem) -> String {
         do {
             let start = ContinuousClock.now
@@ -35,29 +56,57 @@ struct BSPCapture {
         }
     }
 
+    /// Records one lump: resets the hash, lets `body` feed it, then appends the lump's line.
+    ///
+    /// - Parameters:
+    ///   - name: The lump's name as vkQuake's capture writes it.
+    ///   - count: The number of records in the lump.
+    ///   - body: Called once with this capture, to hash each record's fields.
     private mutating func lump(_ name: String, _ count: Int, _ body: (inout BSPCapture) -> Void) {
         hash = 0xcbf2_9ce4_8422_2325
         body(&self)
         lines.append("\(name)\t\(count)\t\(String(hash, radix: 16))\n")
     }
 
+    /// Adds a byte to the hash.
+    ///
+    /// - Parameter value: The byte.
     private mutating func byte(_ value: UInt8) { hash = (hash ^ UInt64(value)) &* 1_099_511_628_211 }
+
+    /// Adds a 32-bit integer to the hash, low byte first.
+    ///
+    /// - Parameter value: The integer; only its low 32 bits are used.
     private mutating func int(_ value: Int) {
         let bits = UInt32(truncatingIfNeeded: value)
         for shift in stride(from: 0, to: 32, by: 8) { byte(UInt8(truncatingIfNeeded: bits >> UInt32(shift))) }
     }
+    /// Adds a float to the hash as its 32 bits.
+    ///
+    /// - Parameter value: The float.
     private mutating func float(_ value: Float) { int(Int(value.bitPattern)) }
+    /// Adds a vector to the hash as three floats.
+    ///
+    /// - Parameter value: The vector.
     private mutating func vector(_ value: SIMD3<Float>) { for axis in 0..<3 { float(value[axis]) } }
+    /// Adds a bounding box to the hash: its minimum, then its maximum.
+    ///
+    /// - Parameter value: The bounding box.
     private mutating func bounds(_ value: BSPBounds) {
         vector(value.minimum)
         vector(value.maximum)
     }
+    /// Adds a node's child to the hash: the node number, or -1 minus the leaf number.
+    ///
+    /// - Parameter child: The child of a drawing node.
     private mutating func child(_ child: BSPChild) {
         switch child {
         case .node(let index): int(index)
         case .leaf(let index): int(-1 - index)
         }
     }
+    /// Adds a clip node's child to the hash: the node number, or the leaf's contents value.
+    ///
+    /// - Parameter child: The child of a clip node.
     private mutating func child(_ child: ClipChild) {
         switch child {
         case .node(let index): int(index)
@@ -65,6 +114,12 @@ struct BSPCapture {
         }
     }
 
+    /// Records every lump of a map, in the order vkQuake's capture writes them.
+    ///
+    /// The lighting lump is recorded as RGB samples: a `.lit` sidecar's when one was accepted, otherwise the
+    /// mono lump with each sample repeated three times.
+    ///
+    /// - Parameter map: The loaded map.
     private mutating func record(_ map: BSPMap) {
         lump("planes", map.planes.count) { capture in
             for plane in map.planes {
@@ -92,6 +147,9 @@ struct BSPCapture {
         lump("lighting", rgb.count) { capture in for value in rgb { capture.byte(value) } }
     }
 
+    /// Records the `textures`, `texels` and `texinfo` lumps.
+    ///
+    /// - Parameter map: The loaded map.
     private mutating func recordTextures(_ map: BSPMap) {
         lump("textures", map.textures.count) { capture in
             for texture in map.textures {
@@ -128,6 +186,9 @@ struct BSPCapture {
         }
     }
 
+    /// Records the `faces` and `extents` lumps.
+    ///
+    /// - Parameter map: The loaded map.
     private mutating func recordFaces(_ map: BSPMap) {
         lump("faces", map.faces.count) { capture in
             for face in map.faces {
@@ -151,6 +212,9 @@ struct BSPCapture {
         }
     }
 
+    /// Records the `nodes`, `leaves`, `clipnodes` and `models` lumps.
+    ///
+    /// - Parameter map: The loaded map.
     private mutating func recordTrees(_ map: BSPMap) {
         lump("nodes", map.nodes.count) { capture in
             for node in map.nodes {

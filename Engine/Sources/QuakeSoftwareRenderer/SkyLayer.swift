@@ -5,31 +5,70 @@ import QuakeAssets
 import QuakeFoundation
 
 /// Two cloud layers combined into one 128 by 128 tile (`newsky`), and the screen spans that show it.
+///
+/// A level's sky texture is 256 by 128: the right half is the upper layer of clouds and the left half the
+/// lower layer, whose palette index 0 is see-through. ``load(_:)`` splits the texture when a level loads.
+/// Each frame ``setFrame(clientTime:)`` sets the sky time, and ``make()`` scrolls the lower layer over the
+/// upper one into ``tile`` the first time a sky span needs it. ``drawSpans(spans:first:view:projection:into:)``
+/// then fills the sky's screen spans from the tile, finding each pixel by projecting it onto a flattened
+/// dome (``textureCoordinates(u:v:view:projection:)``). The Metal renderer keeps its own layer and reads
+/// ``composedTile()`` and ``time`` to do the same on the GPU.
+///
+/// ```swift
+/// var sky = SkyLayer()
+/// for texture in brush.tables.textures where texture.isSky { sky.load(texture) }
+/// sky.setFrame(clientTime: time)
+/// if !sky.isMade { sky.make() }
+/// ```
 package struct SkyLayer: Sendable {
+    /// Creates a layer with an empty tile, which shows no sky until ``load(_:)`` is called.
     package init() {}
 
+    /// The width and height of the combined tile, in texels.
     package static let size = 128
+
+    /// The mask that wraps a texel coordinate into the tile.
     package static let mask = size - 1
+
     /// Rows of the lower layer are 131 bytes so four-byte reads near the end stay inside it.
     package static let lowerRowLength = 131
+
     /// The layer scrolls 8 texels a second (`iskyspeed`).
     package static let speed: Float = 8
+
     /// Pixels between perspective corrections (`SKY_SPAN_MAX`).
     package static let spanStep: Int32 = 32
+
+    /// The base-2 logarithm of ``spanStep``, to divide a coordinate difference by it with a shift.
     package static let spanShift: Int32 = 5
+
     /// The sky times repeat every 512 seconds: 128 texels × 8 / gcd(8, 2) × 2 / gcd(8, 2).
     package static let period: Float = 512
 
-    /// Columns 128 to 255 of each row: the upper layer, fixed; columns 0 to 127 are made each frame.
+    /// The upper layer and the combined result, as 256 texels a row for 128 rows.
+    ///
+    /// Columns 128 to 255 of each row are the upper layer, fixed; columns 0 to 127 are made each frame.
     package var tile = [UInt8](repeating: 0, count: size * size * 2)
+
+    /// The lower layer, 128 rows of ``lowerRowLength`` bytes, the first 128 columns repeated at the end.
     package var lower = [UInt8](repeating: 0, count: size * lowerRowLength)
+
+    /// A mask for ``lower``: 0 where the layer has a colour and 0xFF where its index is 0 and the upper
+    /// layer shows through.
     package var lowerMask = [UInt8](repeating: 0, count: size * lowerRowLength)
+
     /// Sky time this frame, in seconds within the period (`skytime`).
     package var time: Float = 0
-    /// Whether this frame's tile is built (`r_skymade`).
+
+    /// A Boolean value that indicates whether this frame's tile is built (`r_skymade`).
     package var isMade = false
 
-    /// R_InitSky: splits a 256 by 128 sky texture into its two layers; index 0 in the lower one is clear.
+    /// Splits a 256 by 128 sky texture into its two layers, as R_InitSky does.
+    ///
+    /// Palette index 0 in the lower layer is clear. A texture with fewer than 256 by 128 texels in its
+    /// first mip level leaves the layer unchanged.
+    ///
+    /// - Parameter texture: The level's sky texture.
     package mutating func load(_ texture: BrushTexture) {
         let source = texture.mipLevels.first ?? []
         let rowLength = Self.size * 2
@@ -46,14 +85,19 @@ package struct SkyLayer: Sendable {
         }
     }
 
-    /// R_SetSkyFrame: the sky time for a client time.
+    /// Sets the sky time for a client time, as R_SetSkyFrame does, and marks the tile as not yet made.
+    ///
+    /// - Parameter clientTime: The client's time, in seconds. The sky time is this value wrapped to
+    ///   ``period``.
     package mutating func setFrame(clientTime: Double) {
         let wraps = Float(Int32(saturating: clientTime / Double(Self.period))) * Self.period
         time = Float(clientTime - Double(wraps))
         isMade = false
     }
 
-    /// R_MakeSky: the lower layer, scrolled, laid over the upper one.
+    /// Lays the lower layer, scrolled by the sky time, over the upper one, as R_MakeSky does.
+    ///
+    /// The result goes in columns 0 to 127 of ``tile``, and ``isMade`` becomes `true`.
     package mutating func make() {
         isMade = true
         let shift = Int(Int32(saturating: time * Self.speed))
@@ -68,7 +112,9 @@ package struct SkyLayer: Sendable {
         }
     }
 
-    /// R_MakeSky's tile alone, 128 bytes a row, without changing the layer.
+    /// Returns the tile R_MakeSky would build for the current sky time, without changing the layer.
+    ///
+    /// - Returns: The combined tile, 128 rows of 128 palette indices, row by row.
     package func composedTile() -> [UInt8] {
         let shift = Int(Int32(saturating: time * Self.speed))
         let rowLength = Self.size * 2
@@ -92,7 +138,18 @@ package struct SkyLayer: Sendable {
         }
     }
 
-    /// D_Sky_uv_To_st: the tile coordinates in 16.16 under a screen pixel.
+    /// Returns the tile coordinates under a screen pixel, as D_Sky_uv_To_st does.
+    ///
+    /// The pixel's view ray is flattened (its vertical part is multiplied by 3), normalised, and scaled
+    /// onto the tile, then offset by the scroll. Both results are in 16.16 fixed point, so the integer
+    /// texel is `value >> 16`, wrapped by ``mask``.
+    ///
+    /// - Parameters:
+    ///   - u: The pixel's column, in screen pixels.
+    ///   - v: The pixel's row, in screen pixels.
+    ///   - view: The camera's forward, right and up directions.
+    ///   - projection: The view's rectangle and the screen's size.
+    /// - Returns: The tile's horizontal and vertical coordinates, in that order.
     package func textureCoordinates(u: Int32, v: Int32, view: ViewOrientation, projection: ViewProjection) -> (
         Int32, Int32
     ) {
@@ -116,7 +173,16 @@ package struct SkyLayer: Sendable {
         )
     }
 
-    /// D_DrawSkyScans8.
+    /// Draws the sky's spans into a band of the screen, as D_DrawSkyScans8 does.
+    ///
+    /// The tile must have been made for this frame (see ``make()``).
+    ///
+    /// - Parameters:
+    ///   - spans: The frame's spans, from which the chain starting at `first` is drawn.
+    ///   - first: The index of the first span of the sky's chain, or `nil` when there are none.
+    ///   - view: The camera's forward, right and up directions.
+    ///   - projection: The view's rectangle and the screen's size.
+    ///   - band: The horizontal band of the screen to draw into.
     func drawSpans(
         spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, into band: ScreenBand
     ) {
@@ -125,7 +191,16 @@ package struct SkyLayer: Sendable {
         }
     }
 
-    // One span in runs of 32 pixels, each run's end found by a perspective divide.
+    /// Draws one span in runs of ``spanStep`` pixels, each run's end found by a perspective divide.
+    ///
+    /// The tile coordinates are exact at the ends of each run and stepped linearly between them.
+    ///
+    /// - Parameters:
+    ///   - span: The span to draw: its start column, row and pixel count.
+    ///   - start: The index in `pixels` of the span's first pixel.
+    ///   - view: The camera's forward, right and up directions.
+    ///   - projection: The view's rectangle and the screen's size.
+    ///   - pixels: The band's pixels, as palette indices.
     private func drawSpan(
         _ span: Span, start: Int, view: ViewOrientation, projection: ViewProjection,
         pixels: UnsafeMutableBufferPointer<UInt8>

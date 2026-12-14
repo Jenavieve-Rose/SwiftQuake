@@ -2,8 +2,18 @@
 // Follows vkQuake 1.37's cvar.c (Cvar_List_f, johnfitz).
 
 extension ConsoleVariables {
-    /// `cvarlist [prefix]`: every registered variable in name order, as johnfitz's alphabetical `cvar_vars` lists
-    /// them. A `*` marks an archived variable and an `s` one whose changes are announced; then the count.
+    /// Returns the text of the `cvarlist` command: every registered variable in name order, then the count.
+    ///
+    /// The order is bytewise, as johnfitz's alphabetical `cvar_vars` lists them. Each line starts with `*` for
+    /// an archived variable and `s` for one whose changes are announced, then the name and the value in
+    /// quotes. The last line counts the variables shown.
+    ///
+    /// ```swift
+    /// let text = variables.listing(beginningWith: "cl_")
+    /// ```
+    ///
+    /// - Parameter prefix: Only variables whose names start with this are listed, or `nil` for all of them.
+    /// - Returns: The listing, ending with a newline.
     public func listing(beginningWith prefix: String? = nil) -> String {
         let names = namesNewestFirst.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
         var text = ""

@@ -3,7 +3,20 @@
 // (D_PolysetDrawFinalVerts, D_DrawSubdiv, D_PolysetRecursiveTriangle).
 
 extension AliasRasterizer {
-    /// D_PolysetDrawFinalVerts: every vertex as one pixel; the right and bottom edges are left out.
+    /// Draws every vertex of a model as one pixel, leaving out those on or past the view's right and bottom.
+    ///
+    /// This follows WinQuake's `D_PolysetDrawFinalVerts` (`d_polyse.c`). Each pixel is shaded
+    /// through the colormap row of its vertex's light and depth tested by the target.
+    ///
+    /// ```swift
+    /// rasterizer.drawPoints(vertices, setup: setup, view: view, into: &framebuffer)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - vertices: The model's vertices, already placed on the screen.
+    ///   - setup: The skin and shading values of the model the vertices belong to.
+    ///   - view: The rectangle of the 3D view, in screen pixels.
+    ///   - framebuffer: The target that receives each point.
     func drawPoints<Target: AliasDrawTarget>(
         _ vertices: ArraySlice<FinalVertex>, setup: AliasDrawSetup, view: PixelRect, into framebuffer: inout Target
     ) {
@@ -12,7 +25,26 @@ extension AliasRasterizer {
         }
     }
 
-    /// D_DrawSubdiv for one triangle: cull by winding, fix the seam, then subdivide down to pixels.
+    /// Draws one triangle by splitting it until each piece is a pixel, unless it faces away from the camera.
+    ///
+    /// This follows WinQuake's `D_DrawSubdiv` (`d_polyse.c`). A triangle whose corners wind the wrong way
+    /// is culled, the skin's seam is fixed for back-facing triangles, and the triangle is then subdivided
+    /// by `D_PolysetRecursiveTriangle`'s rule. Every point it plots takes its colormap row from the first
+    /// corner's light, so the triangle is shaded flat.
+    ///
+    /// ```swift
+    /// rasterizer.drawSubdivided(
+    ///     corners[0], corners[1], corners[2], facesFront: true, setup: setup, into: &framebuffer)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - first: The triangle's first corner.
+    ///   - second: The triangle's second corner.
+    ///   - third: The triangle's third corner.
+    ///   - facesFront: Whether the triangle faces the front of the model. A back-facing triangle moves each
+    ///     seam corner's `s` by ``AliasDrawSetup/seamAdjust``.
+    ///   - setup: The skin and shading values of the model the triangle belongs to.
+    ///   - framebuffer: The target that receives each point.
     func drawSubdivided<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
         into framebuffer: inout Target
@@ -31,8 +63,19 @@ extension AliasRasterizer {
             into: &framebuffer)
     }
 
-    // D_PolysetRecursiveTriangle: split the first long edge found and draw its midpoint, until every edge
-    // spans at most one pixel. Midpoints on trailing edges are left for the neighbouring triangle.
+    /// Splits the triangle's first long edge, plots the midpoint and recurses, until every edge is short.
+    ///
+    /// This follows WinQuake's `D_PolysetRecursiveTriangle` (`d_polyse.c`). The two halves of the split are
+    /// subdivided in turn. The midpoint is left unplotted when its edge is a trailing one (it runs down, or
+    /// along a row towards the left), so the triangle that shares the edge plots it instead.
+    ///
+    /// - Parameters:
+    ///   - first: The triangle's first corner.
+    ///   - second: The triangle's second corner.
+    ///   - third: The triangle's third corner.
+    ///   - colormapRow: The offset of the colormap row that shades every point: the row times 256.
+    ///   - setup: The skin and shading values of the model the triangle belongs to.
+    ///   - framebuffer: The target that receives each point.
     private static func subdivide<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, colormapRow: Int, setup: AliasDrawSetup,
         into framebuffer: inout Target
@@ -59,6 +102,12 @@ extension AliasRasterizer {
         subdivide(opposite, middle, end, colormapRow: colormapRow, setup: setup, into: &framebuffer)
     }
 
+    /// Returns `true` if an edge spans more than one pixel across or down; otherwise, `false`.
+    ///
+    /// - Parameters:
+    ///   - from: The edge's first end.
+    ///   - to: The edge's second end.
+    /// - Returns: Whether the edge is too long to stop splitting.
     @inline(__always)
     private static func isLong(_ from: FinalVertex, _ to: FinalVertex) -> Bool {
         let x = to.x &- from.x
@@ -66,7 +115,15 @@ extension AliasRasterizer {
         return x < -1 || x > 1 || y < -1 || y > 1
     }
 
-    // One depth-tested pixel, shaded through the colormap row chosen for the triangle or vertex.
+    /// Draws one vertex as a depth-tested pixel, shaded through a colormap row, if it lies on the screen.
+    ///
+    /// A vertex with a negative column or row, or an offset past the target's last pixel, is skipped.
+    ///
+    /// - Parameters:
+    ///   - vertex: The point to plot, with its skin position in 16.16 fixed point and its depth.
+    ///   - colormapRow: The offset of the colormap row that shades the texel: the row times 256.
+    ///   - setup: The skin and shading values of the model the point belongs to.
+    ///   - framebuffer: The target that receives the point.
     @inline(__always)
     private static func plot<Target: AliasDrawTarget>(
         _ vertex: FinalVertex, colormapRow: Int, setup: AliasDrawSetup, into framebuffer: inout Target

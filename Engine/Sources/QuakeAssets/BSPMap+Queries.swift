@@ -4,14 +4,36 @@
 import QuakeFoundation
 
 /// The leaves potentially visible from one leaf: a bit per leaf, starting at leaf 1.
+///
+/// ``BSPMap/potentiallyVisibleSet(fromLeaf:)`` makes one by decompressing a leaf's row of the map's
+/// visibility lump. Bit 0 of byte 0 stands for leaf 1, because leaf 0 is the solid leaf outside the
+/// world and has no bit. The renderer uses a set to skip faces in leaves the camera can't see, as
+/// WinQuake's `R_MarkLeaves` does with the output of `Mod_DecompressVis`.
+///
+/// ```swift
+/// let visible = try map.potentiallyVisibleSet(fromLeaf: map.leafIndex(containing: eye))
+/// let canSee = visible.contains(leaf: 12)
+/// ```
 public struct PotentiallyVisibleSet: Sendable, Equatable {
+    /// The decompressed row: bit `n % 8` of byte `n / 8` is set when leaf `n + 1` is visible.
     public let bits: [UInt8]
 
-    /// Every leaf visible, used for the solid leaf 0 and for maps compiled without visibility.
+    /// Returns a set in which every leaf is visible.
+    ///
+    /// Used for the solid leaf 0 and for maps compiled without visibility.
+    ///
+    /// - Parameter leafCount: The number of leaves that have a bit, which is the world's visible leaf count.
+    /// - Returns: A set of `(leafCount + 7) / 8` bytes with every bit set.
     static func all(leafCount: Int) -> PotentiallyVisibleSet {
         PotentiallyVisibleSet(bits: Array(repeating: 0xff, count: (leafCount + 7) / 8))
     }
 
+    /// Returns `true` if the leaf at `index` is in the set; otherwise, `false`.
+    ///
+    /// Leaf 0, negative indices and indices beyond the row are never in the set.
+    ///
+    /// - Parameter index: The leaf's index in ``BSPMap/leaves``.
+    /// - Returns: Whether the leaf's bit is set.
     public func contains(leaf index: Int) -> Bool {
         let bit = index - 1
         guard bit >= 0, bit / 8 < bits.count else { return false }
@@ -20,22 +42,34 @@ public struct PotentiallyVisibleSet: Sendable, Equatable {
 }
 
 extension BSPMap {
-    /// The vertices of a face in winding order.
+    /// Returns the indices of a face's vertices in winding order.
+    ///
+    /// Each signed surface edge of the face contributes its first vertex, or its second when the edge
+    /// is walked backwards (a negative value).
+    ///
+    /// ```swift
+    /// let corners = map.vertexIndices(ofFace: 0).map { map.vertices[$0] }
+    /// ```
+    ///
+    /// - Parameter index: The face's index in ``BSPMap/faces``.
+    /// - Returns: Indices into ``BSPMap/vertices``, one for each of the face's surface edges.
     public func vertexIndices(ofFace index: Int) -> [Int] {
         surfaceEdges[faces[index].surfaceEdgeRange].map { signedEdge in
             signedEdge >= 0 ? edges[signedEdge].x : edges[-signedEdge].y
         }
     }
 
-    public func bounds(ofFace index: Int) -> BSPBounds {
-        let points = vertexIndices(ofFace: index).map { vertices[$0] }
-        let start = BSPBounds(minimum: points[0], maximum: points[0])
-        return points.dropFirst().reduce(start) { bounds, point in
-            BSPBounds(minimum: pointwiseMin(bounds.minimum, point), maximum: pointwiseMax(bounds.maximum, point))
-        }
-    }
-
-    /// The world leaf containing a point. A point exactly on a plane goes to the back.
+    /// Returns the index of the world leaf that contains `point`.
+    ///
+    /// The search walks the world's rendering tree from its root, as WinQuake's `Mod_PointInLeaf` does.
+    /// A point exactly on a plane goes to the back.
+    ///
+    /// ```swift
+    /// let leaf = map.leafIndex(containing: camera.origin)
+    /// ```
+    ///
+    /// - Parameter point: A position in world units.
+    /// - Returns: An index into ``BSPMap/leaves``.
     public func leafIndex(containing point: SIMD3<Float>) -> Int {
         var child = world.pointHullRoot
         while true {
@@ -49,7 +83,24 @@ extension BSPMap {
         }
     }
 
-    /// What fills a point in one of a model's hulls. A point exactly on a plane goes to the front.
+    /// Returns what fills `point` in one of a model's hulls.
+    ///
+    /// For the point hull the search walks the rendering tree to a leaf and returns that leaf's contents.
+    /// For the player and large hulls it walks the model's clip nodes until it reaches a contents value.
+    /// A point exactly on a plane goes to the front. This follows WinQuake's `SV_HullPointContents`
+    /// (`world.c`).
+    ///
+    /// ```swift
+    /// let contents = try map.contents(at: origin, hull: .player)
+    /// if contents == .water { /* underwater */ }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - point: A position in the model's own space, in world units.
+    ///   - modelIndex: The model's index in ``BSPMap/submodels``; 0 is the world.
+    ///   - hull: Which of the model's three hulls to search.
+    /// - Returns: The contents of the region that holds `point`.
+    /// - Throws: `MalformedDataError` when `modelIndex` isn't a model of the map.
     public func contents(at point: SIMD3<Float>, model modelIndex: Int = 0, hull: CollisionHull = .point) throws
         -> BSPContents
     {
@@ -83,7 +134,20 @@ extension BSPMap {
         }
     }
 
-    /// Decompresses the potentially visible set of a leaf: literal bytes, with zero bytes followed by a run length.
+    /// Returns the potentially visible set of a leaf, decompressed from the visibility lump.
+    ///
+    /// The lump stores literal bytes, where a zero byte is followed by the number of zero bytes it
+    /// stands for, as WinQuake's `Mod_DecompressVis` reads it. Leaf 0, and any leaf without a
+    /// visibility offset, sees every leaf.
+    ///
+    /// ```swift
+    /// let visible = try map.potentiallyVisibleSet(fromLeaf: leaf)
+    /// ```
+    ///
+    /// - Parameter index: The leaf's index in ``BSPMap/leaves``.
+    /// - Returns: One bit for each of the world's visible leaves, starting at leaf 1.
+    /// - Throws: `MalformedDataError` when `index` isn't a leaf of the map, the row runs past the end of
+    ///   the lump, or a zero run is empty or longer than the row.
     public func potentiallyVisibleSet(fromLeaf index: Int) throws -> PotentiallyVisibleSet {
         guard leaves.indices.contains(index) else {
             throw MalformedDataError(file: file, section: "leaves", offset: 0, reason: "invalid leaf \(index)")
@@ -113,59 +177,5 @@ extension BSPMap {
             row += repeatElement(0, count: runLength)
         }
         return PotentiallyVisibleSet(bits: row)
-    }
-
-    /// The light level below a point, used to shade models. Returns 255 for maps without lighting.
-    ///
-    /// - Parameter styleValues: the current brightness of each light style, where 256 is normal.
-    public func lightLevel(at point: SIMD3<Float>, styleValues: [Int]) -> Int {
-        guard !lighting.isEmpty else { return 255 }
-        let end = point - SIMD3(0, 0, 2048)
-        return lightSample(in: world.pointHullRoot, from: point, to: end, styleValues: styleValues) ?? 0
-    }
-
-    private func lightSample(
-        in child: BSPChild, from start: SIMD3<Float>, to end: SIMD3<Float>, styleValues: [Int]
-    ) -> Int? {
-        guard case .node(let nodeIndex) = child else { return nil }
-        let node = nodes[nodeIndex]
-        let plane = planes[node.planeIndex]
-        let startDistance = dot(start, plane.normal) - plane.distance
-        let endDistance = dot(end, plane.normal) - plane.distance
-        let startIsBehind = startDistance < 0
-        let near = node.child(onBackSide: startIsBehind)
-        if startIsBehind == (endDistance < 0) {
-            return lightSample(in: near, from: start, to: end, styleValues: styleValues)
-        }
-
-        let crossing = start + (end - start) * (startDistance / (startDistance - endDistance))
-        if let sample = lightSample(in: near, from: start, to: crossing, styleValues: styleValues) { return sample }
-        for faceIndex in node.faceRange {
-            if let sample = lightSample(onFace: faceIndex, at: crossing, styleValues: styleValues) { return sample }
-        }
-        return lightSample(
-            in: node.child(onBackSide: !startIsBehind), from: crossing, to: end, styleValues: styleValues)
-    }
-
-    private func lightSample(onFace faceIndex: Int, at point: SIMD3<Float>, styleValues: [Int]) -> Int? {
-        let face = faces[faceIndex]
-        let info = textureInfo[face.textureInfoIndex]
-        guard !info.flags.contains(.special) else { return nil }
-        let extents = surfaceExtents[faceIndex]
-        let texel = SIMD2<Int>(info.textureCoordinates(of: point)) &- extents.textureMinimum
-        guard all(texel .>= 0), all(texel .<= extents.size) else { return nil }
-        guard let lightmapOffset = face.lightmapOffset else { return 0 }
-
-        let samples = extents.sampleCount
-        let samplesPerStyle = samples.x * samples.y
-        let sampleIndex = lightmapOffset + (texel.y >> 4) * samples.x + (texel.x >> 4)
-        var total = 0
-        for styleNumber in 0..<face.lightStyleCount {
-            let style = face.lightStyles[styleNumber]
-            let offset = sampleIndex + styleNumber * samplesPerStyle
-            guard lighting.indices.contains(offset), styleValues.indices.contains(Int(style)) else { continue }
-            total += Int(lighting[offset]) * styleValues[Int(style)]
-        }
-        return total >> 8
     }
 }

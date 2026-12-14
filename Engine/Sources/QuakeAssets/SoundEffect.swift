@@ -7,16 +7,35 @@ import QuakeFoundation
 ///
 /// A `cue ` chunk marks where a looping sound restarts. A following `LIST`/`mark` chunk
 /// gives the loop length, which shortens the sound to the end of the loop.
+///
+/// The sound mixer plays ``samples`` at ``sampleRate``. Both 8-bit and 16-bit files are accepted.
+///
+/// ```swift
+/// let sound = try SoundEffect(data: try files.file("sound/misc/talk.wav").contents, file: "sound/misc/talk.wav")
+/// print(sound.duration, sound.loopStart as Any)
+/// ```
 public struct SoundEffect: Sendable, Equatable {
+    /// The number of samples per second.
     public let sampleRate: Int
-    /// The bit depth stored in the file. Samples are always returned as 16-bit.
+
+    /// The bit depth stored in the file.
+    ///
+    /// Samples are always returned as 16-bit.
     public let storedBitsPerSample: Int
+
+    /// The mono samples, as signed 16-bit values. 8-bit sounds are scaled up by 256.
     public let samples: [Int16]
+
     /// The sample a looping sound jumps back to, or `nil` for a one-shot sound.
     public let loopStart: Int?
 
-    public var duration: Double { Double(samples.count) / Double(sampleRate) }
-
+    /// Creates a sound from the bytes of a `.wav` file.
+    ///
+    /// - Parameters:
+    ///   - data: The file's contents.
+    ///   - file: The file name to report in errors.
+    /// - Throws: `MalformedDataError` when the file isn't RIFF/WAVE, lacks a `fmt ` or `data` chunk, isn't
+    ///   mono 8-bit or 16-bit PCM, or has loop bounds that don't fit the data.
     public init(data: Data, file: String) throws {
         var riff = BinaryReader(data, file: file, section: "RIFF")
         try riff.expectSignature("RIFF")
@@ -59,13 +78,28 @@ public struct SoundEffect: Sendable, Equatable {
         }
     }
 
-    /// The chunks of a WAVE body that Quake reads. Other chunks are skipped.
+    /// The chunks of a WAVE body that Quake reads.
+    ///
+    /// Other chunks are skipped.
+    ///
+    /// The scan keeps the first `fmt ` and `data` chunks, and the loop points from `cue ` and `LIST`.
     private struct Chunks {
+        /// A reader over the `fmt ` chunk, if one was found.
         var format: BinaryReader?
+
+        /// A reader over the `data` chunk, if one was found.
         var audio: BinaryReader?
+
+        /// The loop's first sample from the `cue ` chunk, if present.
         var loopStart: Int?
+
+        /// The loop's length in samples from a `LIST`/`mark` chunk, if present.
         var loopLength: Int?
 
+        /// Scans every chunk of a WAVE body.
+        ///
+        /// - Parameter body: A reader positioned after the `WAVE` signature.
+        /// - Throws: `MalformedDataError` when a chunk extends past the data.
         init(reading body: inout BinaryReader) throws {
             while !body.isAtEnd {
                 let name = try body.readFixedLengthString(byteCount: 4)
@@ -85,6 +119,12 @@ public struct SoundEffect: Sendable, Equatable {
             }
         }
 
+        /// Keeps a chunk if it is one of the kinds Quake uses.
+        ///
+        /// - Parameters:
+        ///   - name: The chunk's four-character name.
+        ///   - chunk: A reader over the chunk's contents.
+        /// - Throws: `MalformedDataError` when a loop chunk is too short.
         private mutating func record(name: String, chunk: inout BinaryReader) throws {
             switch name {
             case "fmt " where format == nil:

@@ -6,6 +6,16 @@ import QuakeFoundation
 import QuakeVM
 
 extension ServerRuntime {
+    /// Runs one builtin function that a progs program called.
+    ///
+    /// Builtins that move or link an entity, trace, aim or change the level are handled here; the rest go
+    /// to the message builtins and then to `LevelBuiltins`. Dispatch follows WinQuake's `pr_builtin`
+    /// table in `pr_cmds.c`.
+    ///
+    /// - Parameters:
+    ///   - builtin: The builtin that was called.
+    ///   - machine: The virtual machine whose globals hold the call's arguments and take its return value.
+    /// - Throws: `VirtualMachineError.Fault` when an argument is invalid or the builtin fails.
     mutating func call(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         levelBuiltins.recordCall(builtin)
         switch builtin {
@@ -13,6 +23,9 @@ extension ServerRuntime {
             let entity = try machine.entities.validated(machine.globals.argument(0))
             try levelBuiltins.perform(builtin, machine: &machine)
             try link(entity, touchingTriggers: false, machine: &machine)
+        case .precacheModel, .precacheModel2:
+            try levelBuiltins.perform(builtin, machine: &machine)
+            world.addBrushModels(levelBuiltins.brushModels)
         case .remove:
             world.unlink(try machine.entities.validated(machine.globals.argument(0)))
             try machine.performOwnBuiltin(builtin)
@@ -38,12 +51,25 @@ extension ServerRuntime {
         }
     }
 
+    /// Passes a store the program made to `LevelBuiltins`.
+    ///
     /// Pointer stores go to the reference trace while a level spawns with recording on.
+    ///
+    /// - Parameters:
+    ///   - opcode: The store instruction that ran.
+    ///   - entity: The entity whose field was written.
+    ///   - fieldOffset: The offset of the field in the entity, in words.
+    ///   - machine: The virtual machine that ran the store.
     mutating func didStore(_ opcode: Opcode, entity: EntityID, fieldOffset: Int, machine: VirtualMachine) {
         levelBuiltins.didStore(opcode, entity: entity, fieldOffset: fieldOffset, machine: machine)
     }
 
-    /// Builtins that write to clients or the host, then everything `LevelBuiltins` runs.
+    /// Runs the builtins that write to clients or the host, then everything `LevelBuiltins` runs.
+    ///
+    /// - Parameters:
+    ///   - builtin: The builtin that was called.
+    ///   - machine: The virtual machine whose globals hold the call's arguments and take its return value.
+    /// - Throws: `VirtualMachineError.Fault` when an argument is invalid or the builtin fails.
     private mutating func callMessageBuiltin(
         _ builtin: Builtin, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
@@ -69,7 +95,13 @@ extension ServerRuntime {
         }
     }
 
-    /// PF_lightstyle: record the style, and once the level runs, send it to every client.
+    /// Records a light style and, once the level runs, sends it to every client.
+    ///
+    /// This is WinQuake's `PF_lightstyle` (`pr_cmds.c`). Clients that are active or spawned get a
+    /// `ServerCommand.lightStyle` message with the style number and its pattern.
+    ///
+    /// - Parameter machine: The virtual machine whose arguments are the style number and its pattern string.
+    /// - Throws: `VirtualMachineError.Fault` when the pattern isn't a valid string.
     private mutating func lightStyle(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         try levelBuiltins.perform(.lightStyle, machine: &machine)
         guard machine.isLevelActive else { return }
@@ -82,8 +114,14 @@ extension ServerRuntime {
         }
     }
 
-    /// PF_cvar_set through `Cvar_Set`: only registered variables change, and changes to the
-    /// variables players care about are announced.
+    /// Sets a console variable for the `cvar_set` builtin.
+    ///
+    /// This is WinQuake's `PF_cvar_set` through `Cvar_Set`: only registered variables change, and a change
+    /// to a variable players care about is announced to them. An unknown name prints a message and changes
+    /// nothing.
+    ///
+    /// - Parameter machine: The virtual machine whose arguments are the variable's name and new value.
+    /// - Throws: `VirtualMachineError.Fault` when either argument isn't a valid string.
     private mutating func setConsoleVariable(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let name = try machine.strings.string(machine.globals.argument(0))
         let value = try machine.strings.string(machine.globals.argument(1))

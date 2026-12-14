@@ -6,6 +6,15 @@ import QuakeAssets
 import QuakeImages
 
 /// One `quaketool assets` capture.
+///
+/// `ToolCommand` makes one from the command line's options with ``init(options:)``, then calls ``run(files:)``
+/// against the game's search path. Each kind produces the text table that the matching mode of vkQuake's
+/// capture program writes, so the two outputs can be compared byte for byte.
+///
+/// ```swift
+/// let capture = try AssetCapture(options: ["--kind": "images", "--names": "names.txt"])
+/// let table = try capture.run(files: files)
+/// ```
 enum AssetCapture {
     /// `--kind paths --probes <file>`: for each path in the file, the pack or folder the search path finds it
     /// in (`<folder>/<pack>` or `<folder>`), or `-` when it is absent (T12.1).
@@ -16,6 +25,11 @@ enum AssetCapture {
     /// width, height, `rgba` or `indexed`, and an FNV-1a hash of the pixels, or `-` when absent (T12.5).
     case images(names: URL)
 
+    /// Creates the capture a command line asks for.
+    ///
+    /// - Parameter options: The command line's options by name: `--kind` picks the capture, and `--probes`,
+    ///   `--maps` or `--names` give the input file that kind reads.
+    /// - Throws: `ToolCommand.UsageError` when `--kind` is missing or unknown, or its input file isn't named.
     init(options: [String: String]) throws {
         switch options["--kind"] {
         case "paths":
@@ -36,6 +50,13 @@ enum AssetCapture {
         }
     }
 
+    /// Returns the capture's output table as UTF-8 text.
+    ///
+    /// Each line of the input file gives one line, or for `.bsp` one block, of output.
+    ///
+    /// - Parameter files: The game's search path to look things up in.
+    /// - Returns: The bytes of the table to write out.
+    /// - Throws: The file error when the input file can't be read as UTF-8 text.
     func run(files: GameFileSystem) throws -> [UInt8] {
         switch self {
         case .paths(let probes):
@@ -50,11 +71,24 @@ enum AssetCapture {
         }
     }
 
+    /// Returns where the search path finds a file, for the `paths` kind.
+    ///
+    /// - Parameters:
+    ///   - path: The file's path under the game folders.
+    ///   - files: The game's search path.
+    /// - Returns: `<folder>/<pack>` or `<folder>`, or `-` when the file is absent.
     private static func source(of path: String, in files: GameFileSystem) -> String {
         guard let file = try? files.file(path) else { return "-" }
         return file.source == file.folder ? file.folder : "\(file.folder)/\(file.source)"
     }
 
+    /// Returns the table line for one image, for the `images` kind.
+    ///
+    /// - Parameters:
+    ///   - name: The image's name without an extension.
+    ///   - files: The game's search path.
+    /// - Returns: The name, width, height, format and FNV-1a hash of the pixels in hexadecimal, separated by
+    ///   tabs, or the name and `-` when the image is absent or doesn't decode. The line ends with a newline.
     private static func image(_ name: String, in files: GameFileSystem) -> String {
         guard let image = try? files.image(named: name) else { return "\(name)\t-\n" }
         let hash = image.pixels.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }

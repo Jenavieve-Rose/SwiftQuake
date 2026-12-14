@@ -5,20 +5,32 @@ import QuakeAssets
 import QuakeFoundation
 
 extension GameClient {
-    /// The most entities drawn in one frame (`MAX_VISEDICTS`).
-    static let maximumVisibleEntities = EngineProfile.classic.limits.visibleEntities.capacity
 
-    /// `MAX_VISEDICTS`: WinQuake drops entities past 256; vkQuake's list grows.
+    /// The most moving entities and beam segments this level draws in one frame (`MAX_VISEDICTS`).
+    ///
+    /// WinQuake drops entities past 256. vkQuake's list grows, so under the extended profile this is
+    /// `Int.max`, which means no limit. Without a ``levelProfile`` the cap is WinQuake's.
     var visibleEntityCapacity: Int {
         let limit = (levelProfile ?? .classic).limits.visibleEntities
         return limit.overflow == .grows ? .max : limit.capacity
     }
 
-    /// Finishes the host frame: places entities, effects and the camera and returns the snapshot.
+    /// Finishes the host frame: places entities, effects and the camera, and returns the snapshot.
+    ///
     /// Returns `nil` before the server has described a level.
     ///
-    /// - Parameter pitchDrift: the settings `V_DriftPitch` reads, for a client that recenters the
-    ///   view pitch itself; it drifts after the entities are placed, as `V_CalcRefdef` does.
+    /// ```swift
+    /// if let frame = try client.makeFrame(delta: hostFrameTime) {
+    ///     renderer.draw(frame)
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - delta: The host frame's duration, in seconds.
+    ///   - pitchDrift: The settings `V_DriftPitch` reads, for a client that recentres the view pitch itself;
+    ///     it drifts after the entities are placed, as `V_CalcRefdef` does. `nil` leaves the pitch alone.
+    /// - Returns: The frame to draw and hear, or `nil` before a level has started.
+    /// - Throws: Any error from assembling the frame, such as a model the level doesn't have.
     public mutating func makeFrame(delta: Double, pitchDrift: MoveSettings? = nil) throws -> RenderFrame? {
         guard let world = state.world else { return nil }
         let fraction = interpolationFraction()
@@ -41,7 +53,14 @@ extension GameClient {
         return try finishFrame(world: world, visible: visible, fraction: fraction, delta: delta)
     }
 
-    /// Where between the last two server messages the client is (`CL_LerpPoint`); may adjust client time.
+    /// Returns where between the last two server messages the client is (`CL_LerpPoint`).
+    ///
+    /// It may adjust client time: when the fraction falls more than 1% outside 0...1, the client's time snaps
+    /// back to the previous or latest server time. A gap of more than a tenth of a second between messages
+    /// (a dropped packet or the start of a demo) is treated as a tenth of a second. With no server motion to
+    /// interpolate, client time is the server time and the fraction is 1.
+    ///
+    /// - Returns: A fraction from 0 (the previous message) to 1 (the latest).
     private mutating func interpolationFraction() -> Float {
         var span = Float(state.serverTime - state.previousServerTime)
         if span == 0 || !interpolatesMotion {
@@ -65,6 +84,14 @@ extension GameClient {
     }
 
     /// Moves every server entity to its interpolated place and starts its effects (`CL_RelinkEntities`).
+    ///
+    /// An entity missing from the latest message loses its model. The player's own entity isn't included in
+    /// the result, and the list stops at ``visibleEntityCapacity``: 256, or no limit under the extended profile.
+    ///
+    /// - Parameters:
+    ///   - fraction: How far between the previous and latest server messages the client is, from 0 to 1.
+    ///   - world: The level, which says which models rotate or leave trails.
+    /// - Returns: The poses of the entities to draw this frame.
     private mutating func relinkEntities(fraction: Float, world: ClientWorld) -> [EntityPose] {
         let spin = AngleMath.reduced(Float(100 * state.time))
         var visible: [EntityPose] = []
@@ -102,6 +129,10 @@ extension GameClient {
         return visible
     }
 
+    /// Returns the client's state in the form the view calculator reads.
+    ///
+    /// - Parameter delta: The host frame's duration, in seconds.
+    /// - Returns: The input for ``ViewCalculator``.
     private func viewInput(delta: Double) -> ViewCalculator.Input {
         ViewCalculator.Input(
             time: state.time, oldTime: state.oldTime, delta: delta, viewAngles: state.viewAngles,
@@ -110,8 +141,12 @@ extension GameClient {
             stats: state.stats)
     }
 
-    /// SCR_SetUpToDrawConsole: the console covers the screen until sign-on, then reaches half way down while
-    /// it has the keyboard; it slides at `scr_conspeed`, 300 lines a second.
+    /// Slides the console to where it should be (`SCR_SetUpToDrawConsole`).
+    ///
+    /// The console covers the screen until sign-on, then reaches half way down while it has the keyboard. It
+    /// slides at `scr_conspeed`, 300 lines a second.
+    ///
+    /// - Parameter delta: The host frame's duration, in seconds.
     private mutating func slideConsole(delta: Double) {
         guard isSignedOn else {
             consoleHeight = 200

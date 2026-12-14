@@ -108,6 +108,8 @@ schemes:
       # T7.6 records a GPU capture; Metal allows that outside Xcode only with this set.
       environmentVariables:
         MTL_CAPTURE_ENABLED: "1"
+        # The engine's modules are frameworks here, and their shader bundles are beside them, not inside.
+        PACKAGE_RESOURCE_BUNDLE_PATH: $(BUILT_PRODUCTS_DIR)
       targets:
         - SwiftQuakeTests
         - package: SwiftQuakeEngine/QuakeTestSupportTests
